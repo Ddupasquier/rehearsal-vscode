@@ -67,7 +67,8 @@ default; installation requires an explicit option and never starts a database.
 
 ### Core compatibility and upgrades
 
-Extension **0.1.29** targets **Core 2.3.0** for SQLite file workflows. Check the
+Starter **0.1.30** preserves the SQLite workflow introduced in **0.1.29 / Core 2.3.0**;
+its documentation refresh does not change runtime behavior. Check the
 [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/) for
 published availability before selecting either version. Its opt-in PostgreSQL Drizzle review, introduced in
 **0.1.27 / Core 2.2.0**, requires **Drizzle Kit 0.31.11, ORM 0.45.4 and pg 8.23.1**, with format 4 baselines
@@ -97,7 +98,7 @@ for safe setup and baseline inputs.
 
 ### SQLite file workflows
 
-Starter 0.1.29 consumes Core 2.3.0's explicit SQLite target. SQLite uses a separate
+SQLite support, introduced in Starter 0.1.29, consumes Core 2.3.0's explicit target. SQLite uses a separate
 owned file and needs no container engine. Configure the source, SQL history and
 privacy decisions with the [SQLite guide](https://ddupasquier.github.io/rehearsal-db/sqlite/).
 The dashboard distinguishes **file enabled** from **paused**. Pausing preserves
@@ -115,28 +116,28 @@ SQLite; use the released capability catalog for current qualification limits.
 
 ### Direct GitHub installation
 
-The reviewed VSIX is an alternative to Marketplace. For **0.1.29**, use the official
-[0.1.29 GitHub release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.29)
-only when it publishes `rehearsal-db-0.1.29.vsix` and `SHA256SUMS`. A draft or source
+The reviewed VSIX is an alternative to Marketplace. For **0.1.30**, use the official
+[0.1.30 GitHub release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.30)
+only when it publishes `rehearsal-db-0.1.30.vsix` and `SHA256SUMS`. A draft or source
 version does not prove availability. If either asset is absent, publication has not
 completed; do not substitute an engineering candidate's checksum. Marketplace may
 list a different version.
-The [previous 0.1.28 release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.28)
+The [previous 0.1.29 release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.29)
 retains its original assets for rollback.
 
-1. Download `rehearsal-db-0.1.29.vsix` and `SHA256SUMS` from the same official release.
+1. Download `rehearsal-db-0.1.30.vsix` and `SHA256SUMS` from the same official release.
 2. Calculate the downloaded VSIX's SHA-256:
 
    **macOS**
 
    ```sh
-   shasum -a 256 /path/to/rehearsal-db-0.1.29.vsix
+   shasum -a 256 /path/to/rehearsal-db-0.1.30.vsix
    ```
 
    **Linux**
 
    ```sh
-   sha256sum /path/to/rehearsal-db-0.1.29.vsix
+   sha256sum /path/to/rehearsal-db-0.1.30.vsix
    ```
 
 3. Compare the result with `SHA256SUMS`. **Stop if they differ.**
@@ -146,7 +147,7 @@ retains its original assets for rollback.
 If the `code` command is available, step 4 can instead use:
 
 ```sh
-code --install-extension /absolute/path/to/rehearsal-db-0.1.29.vsix --force
+code --install-extension /absolute/path/to/rehearsal-db-0.1.30.vsix --force
 ```
 
 [Back to navigation](#on-this-page)
@@ -667,7 +668,7 @@ GitHub VSIX installations update automatically only after the separate opt-in ab
 version, compatible core version, and SHA-256. Install a replacement with:
 
 ```bash
-code --install-extension /absolute/path/to/rehearsal-db-0.1.29.vsix --force
+code --install-extension /absolute/path/to/rehearsal-db-0.1.30.vsix --force
 ```
 
 Read the bundled [license](../LICENSE), [privacy statement](../PRIVACY.md), and
