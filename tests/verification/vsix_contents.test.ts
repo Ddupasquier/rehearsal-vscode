@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertArchiveContents,
   resolveVerificationVsCodeCli,
+  verifyInstalledIdentity,
 } from "../../scripts/verification/verify-private-vsix.js";
 
 const publicArchive = [
@@ -78,6 +79,26 @@ describe("public VSIX archive boundary", () => {
 });
 
 describe("private VSIX verifier CLI selection", () => {
+  it("requires the exact installed version after an upgrade or rollback", () => {
+    expect(() =>
+      verifyInstalledIdentity(
+        "rehearsal-db.rehearsal-db@0.1.30\n",
+        "rehearsal-db.rehearsal-db@0.1.30",
+      ),
+    ).not.toThrow();
+    expect(() =>
+      verifyInstalledIdentity(
+        "rehearsal-db.rehearsal-db@0.1.30\n",
+        "rehearsal-db.rehearsal-db@0.1.29",
+      ),
+    ).toThrow("unexpected identity/version");
+    expect(() =>
+      verifyInstalledIdentity(
+        "other.rehearsal-db@0.1.29\n",
+        "rehearsal-db.rehearsal-db@0.1.29",
+      ),
+    ).toThrow("unexpected identity/version");
+  });
   it.each([undefined, "", "1"])(
     "ignores inherited marker/default %s",
     (value) => {

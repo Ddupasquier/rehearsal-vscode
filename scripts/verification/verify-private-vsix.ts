@@ -31,7 +31,19 @@ const run = async (
     cwd: repositoryRoot,
     encoding: "utf8",
     maxBuffer: outputLimit,
+    timeout: 120_000,
   });
+
+export const verifyInstalledIdentity = (
+  output: string,
+  expectedIdentity: string,
+): void => {
+  const identities = output.split(/\r?\n/u).map((entry) => entry.trim());
+  if (!identities.includes(expectedIdentity))
+    throw new Error(
+      "Isolated VS Code installation reported an unexpected identity/version.",
+    );
+};
 
 export const assertArchiveContents = (entries: readonly string[]): void => {
   const required = [
@@ -69,13 +81,22 @@ export const assertArchiveContents = (entries: readonly string[]): void => {
 };
 
 const main = async (): Promise<void> => {
-  const temporaryRoot = await mkdtemp(
-    resolve(tmpdir(), "rehearsal-vscode-private-install-"),
-  );
   const suppliedCandidate = process.argv[2];
   const previousCandidate = process.argv[3]
     ? resolve(process.cwd(), process.argv[3]!)
     : undefined;
+  const rollback = process.argv[4] === "--rollback";
+  if (
+    process.argv.length > 5 ||
+    (process.argv[4] && !rollback) ||
+    (rollback && !previousCandidate)
+  )
+    throw new Error(
+      "Rollback verification requires candidate and previous VSIX paths followed by --rollback.",
+    );
+  const temporaryRoot = await mkdtemp(
+    resolve(tmpdir(), "rehearsal-vscode-private-install-"),
+  );
   const expectedManifest = JSON.parse(
     await readFile(resolve(repositoryRoot, "package.json"), "utf8"),
   ) as ExtensionManifest;
@@ -171,10 +192,27 @@ const main = async (): Promise<void> => {
       .split(/\r?\n/u)
       .map((entry) => entry.trim())
       .filter(Boolean);
-    if (!installed.includes(expectedIdentity)) {
-      throw new Error(
-        `Isolated VS Code installation did not report ${expectedIdentity} (received: ${installed.join(", ") || "nothing"}).`,
-      );
+    verifyInstalledIdentity(installed.join("\n"), expectedIdentity);
+
+    if (rollback) {
+      await run(vscodeCli, [
+        "--user-data-dir",
+        userDataPath,
+        "--extensions-dir",
+        extensionsPath,
+        "--install-extension",
+        previousCandidate!,
+        "--force",
+      ]);
+      const previous = await run(vscodeCli, [
+        "--user-data-dir",
+        userDataPath,
+        "--extensions-dir",
+        extensionsPath,
+        "--list-extensions",
+        "--show-versions",
+      ]);
+      verifyInstalledIdentity(previous.stdout, upgradeFrom!);
     }
 
     await run(vscodeCli, [
@@ -219,6 +257,7 @@ const main = async (): Promise<void> => {
             ? vsixPath
             : "generated for verification",
           upgradeFrom,
+          rollbackTo: rollback ? upgradeFrom : null,
           vscodeCli,
           isolation: {
             userData: true,
