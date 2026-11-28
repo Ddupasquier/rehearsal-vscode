@@ -63,7 +63,7 @@ review or disable them before migrating if desired. Project config, credentials,
 baselines and database/Storage data are neither copied nor modified for migration.
 No migration report or account association is uploaded. The new extension refuses to
 activate if VS Code still reports the legacy extension; it does not silently uninstall,
-disable or rename it. Follow the [manual migration steps](README.md#move-from-a-preview-through-0118).
+disable or rename it. Follow the [manual migration steps](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#move-from-a-preview-through-0118).
 
 ## When networking can happen
 

@@ -24,7 +24,7 @@ bypassing the refusal. Do not attach private SQL or raw provider output to a pub
 If the CLI tutorial works but the dashboard reports **Project package link needs repair**,
 install a project-local copy with npm's `--install-links` option, a reviewed tarball or
 the published package, then refresh. Preserve the same project, baseline and data; this
-package-link repair needs no database reset. See the [README recovery steps](README.md#what-the-workbench-shows).
+package-link repair needs no database reset. See the [workbench recovery steps](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#what-the-workbench-shows).
 
 ## Automatic-update recovery
 
@@ -53,7 +53,7 @@ Open an issue at <https://github.com/Ddupasquier/rehearsal-db/issues> and includ
 
 - Rehearsal extension, core, VS Code, Node.js, and operating-system versions;
 - the redacted report and the exact step that failed; and
-- whether the problem is repeatable in Rehearsal Test Lab.
+- whether the problem is repeatable in the [public disposable tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/).
 
 Existing accepted commercial-preview orders retain their best-effort priority handling
 and initial-response target of three business days; this is not a service-level agreement.
