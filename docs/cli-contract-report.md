@@ -779,11 +779,15 @@ VSCODE_CLI=/absolute/owned-code/bin/code ../run editor npm run verify:vsix -- \
   /absolute/rehearsal-db-0.1.26.vsix /absolute/rehearsal-db-0.1.25.vsix
 ```
 
-This is not rollback or enforced-offline proof. The smallest rollback exercise is the
-same isolated profile and local hash-verified artifacts: install current, verify its
-reported identity/version, install the reviewed previous VSIX with `--force`, verify
-that previous version, then uninstall and verify absence. It needs a bounded extension
-of the existing helper, preserving its manifest checks and cleanup, rather than a new
-installer. Offline acceptance additionally needs caller-owned network denial around
-that local-file sequence; disabled update preferences alone do not establish offline
-operation. Neither check becomes a new mandatory gate, and neither has run here.
+Append `--rollback` after the previous VSIX path to verify the previous-to-current
+upgrade, reinstall the previous local VSIX with `--force`, verify its exact identity
+and version, then uninstall and verify absence in that same isolated profile. Each
+child command has a two-minute deadline. This uses the existing installer and retains
+its manifest checks and private directories.
+
+Rollback does not by itself establish enforced-offline operation. Offline acceptance
+additionally needs caller-owned network denial around that local-file sequence and
+an independent check that the denial is effective; disabled update preferences alone
+are insufficient. Neither option creates a new mandatory gate. Record actual runs,
+artifact hashes, Code version, network-denial mechanism and limitations in release
+evidence rather than treating this procedure as proof that a candidate passed.
