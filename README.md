@@ -14,7 +14,7 @@
   <a href="https://ddupasquier.github.io/rehearsal-db/capabilities/">Released capabilities</a> ·
   <a href="https://ddupasquier.github.io/rehearsal-db/roadmap/">Public roadmap</a> ·
   <a href="#get-started">Get started</a> ·
-  <a href="docs/extension-guide.md">Detailed guide</a>
+  <a href="https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md">Detailed guide</a>
 </p>
 
 Rehearsal helps you review migrations, test them against a disposable local database,
@@ -41,7 +41,7 @@ records published versions and verified scope. The
 intended, queued and paused work. New database targets and container engines take
 priority over further ORM integrations.
 
-Starter **0.1.29** pairs with **Core 2.3.0** for
+SQLite support was introduced in Starter **0.1.29** with **Core 2.3.0** for
 [SQLite file workflows](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#sqlite-file-workflows).
 Check the catalog for published availability and the guide for the qualified runtime.
 

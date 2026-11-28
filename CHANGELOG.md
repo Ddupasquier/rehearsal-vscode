@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.30 — Documentation and support links
+
+- Repair the Marketplace's Detailed guide link and use public documentation links
+  that also work from the installed extension README.
+- Refresh bundled privacy, security and support links, retaining the free Starter
+  license, no-telemetry boundary and existing platform qualification limits.
+- Runtime behavior and dependencies are unchanged from 0.1.29.
+
 ## 0.1.29 — SQLite file workflows
 
 - Target Core 2.3.0 for SQLite capabilities, versioned baselines and opaque owned-file status
