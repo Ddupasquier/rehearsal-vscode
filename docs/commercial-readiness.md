@@ -71,9 +71,11 @@ approved customer records, not automatic telemetry, project contents or database
 ## Distribution and release gates
 
 **Starter technical distribution** can proceed independently of a paid cohort. The
-Starter grant requires no payment service or future Pro seller/refund decision. Public
-GitHub prereleases already exist; a new Starter artifact needs its own exact release
-approval. Marketplace publication still needs separate approval,
+Starter grant requires no payment service or future Pro seller/refund decision.
+Starter is available through GitHub and Marketplace; see the [current published
+capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/).
+A new Starter artifact needs its own exact release approval. Each Marketplace
+publication still needs separate approval,
 publisher/account recovery controls, reviewed license/privacy/support information and
 tested installation, upgrade, rollback, uninstall and offline behavior. A Marketplace
 `Free` or `Trial` label is metadata, not an entitlement system.

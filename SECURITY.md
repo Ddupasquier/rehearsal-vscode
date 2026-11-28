@@ -20,7 +20,7 @@ save work, uninstall the legacy extension, reload and install the verified canon
 package. This release does not silently uninstall/disable another extension, inspect
 or copy its private Memento state, or alter project config, keys, baselines or database
 data. Shared user settings remain unchanged; review those settings before migration.
-See the [manual migration guide](README.md#move-from-a-preview-through-0118).
+See the [manual migration guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#move-from-a-preview-through-0118).
 
 ## Fail-closed rules
 
@@ -80,7 +80,7 @@ explicit native-editor action, not included in diagnostics, exports or saved vie
 No line/column, rollback, successful cleanup, SQL rewrite or retry is inferred from a
 failed migration or its attempted-input attribution.
 
-The source candidate's optional static Migration Insights is a different contract, not
+The released optional static Migration Insights is a different contract, not
 a fabricated failed-execution receipt. Only explicit manifest capability
 `migrationInsights: 1` plus `migrationReview: 1` enables `inspect insights --json` in a
 trusted idle refresh. The closed parser binds its schema, inspector version, complete
@@ -101,7 +101,7 @@ must exist in that exact document; positions are never clamped or inferred. No a
 SQL execution, database contact, approval bypass or new paid-feature gate is added.
 
 Native model text may differ from disk bytes only by the explicit one-leading-BOM and
-line-ending projection documented in [architecture](docs/architecture.md#optional-static-migration-insights-source-candidate).
+line-ending projection documented in [architecture](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/architecture.md#optional-static-migration-insights).
 Raw disk SHA/identity is still verified twice and dirty buffers remain refused. Document
 BOMs are not broadly stripped; additional decoding differences fail closed. Scanner
 positions are already BOM-decoded and are never shifted again. This also avoids false
