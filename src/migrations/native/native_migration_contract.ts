@@ -6,7 +6,90 @@ export interface DrizzleMigrationIdentity {
   readonly when: number;
   readonly tag: string;
 }
-export type MigrationCutoff = string | DrizzleMigrationIdentity;
+export interface Prisma8MigrationIdentity {
+  readonly kind: "prisma8";
+  readonly migrationHash: string;
+  readonly to: string;
+}
+export type NativeMigrationIdentity =
+  DrizzleMigrationIdentity | Prisma8MigrationIdentity;
+export type MigrationCutoff = string | NativeMigrationIdentity;
+export interface Prisma8MigrationToolBinding {
+  readonly schemaVersion: 1;
+  readonly kind: "prisma8";
+  readonly ormVersion: "8.0.0-rc.25";
+  readonly provider: "postgresql";
+  readonly contractSha256: string;
+  readonly storageHash: string;
+  readonly profileHash: string;
+  readonly historySha256: string;
+  readonly toolchainSha256: string;
+}
+export const parsePrisma8MigrationIdentity = (
+  value: unknown,
+): Prisma8MigrationIdentity => {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new ContractError("Invalid Prisma 8 graph identity.");
+  const x = value as Record<string, unknown>;
+  if (
+    Object.keys(x).sort().join(",") !== "kind,migrationHash,to" ||
+    x.kind !== "prisma8" ||
+    typeof x.migrationHash !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(x.migrationHash) ||
+    typeof x.to !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(x.to)
+  )
+    throw new ContractError("Invalid Prisma 8 graph identity.");
+  return { kind: "prisma8", migrationHash: x.migrationHash, to: x.to };
+};
+export const parseNativeMigrationIdentity = (
+  value: unknown,
+): NativeMigrationIdentity =>
+  value &&
+  typeof value === "object" &&
+  "kind" in value &&
+  value.kind === "prisma8"
+    ? parsePrisma8MigrationIdentity(value)
+    : parseDrizzleMigrationIdentity(value);
+export const parsePrisma8MigrationToolBinding = (
+  value: unknown,
+): Prisma8MigrationToolBinding => {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new ContractError("Invalid Prisma 8 tool binding.");
+  const x = value as Record<string, unknown>;
+  const hashes = [
+    "contractSha256",
+    "storageHash",
+    "profileHash",
+    "historySha256",
+    "toolchainSha256",
+  ] as const;
+  const keys = ["schemaVersion", "kind", "ormVersion", "provider", ...hashes];
+  if (
+    Object.keys(x).length !== keys.length ||
+    Object.keys(x).some((k) => !keys.includes(k)) ||
+    x.schemaVersion !== 1 ||
+    x.kind !== "prisma8" ||
+    x.ormVersion !== "8.0.0-rc.25" ||
+    x.provider !== "postgresql" ||
+    hashes.some(
+      (k) =>
+        typeof x[k] !== "string" || !/^[a-f0-9]{64}$/u.test(x[k] as string),
+    )
+  )
+    throw new ContractError("Unsupported or invalid Prisma 8 tool binding.");
+  return {
+    schemaVersion: 1,
+    kind: "prisma8",
+    ormVersion: "8.0.0-rc.25",
+    provider: "postgresql",
+    contractSha256: x.contractSha256 as string,
+    storageHash: x.storageHash as string,
+    profileHash: x.profileHash as string,
+    historySha256: x.historySha256 as string,
+    toolchainSha256: x.toolchainSha256 as string,
+  };
+};
 export interface DrizzleMigrationToolBinding {
   readonly schemaVersion: 1;
   readonly kind: "drizzle";
@@ -91,10 +174,12 @@ export const parseDrizzleMigrationToolBinding = (
 };
 export const migrationIdentityKey = (entry: {
   readonly version?: string | undefined;
-  readonly nativeIdentity?: DrizzleMigrationIdentity | undefined;
+  readonly nativeIdentity?: NativeMigrationIdentity | undefined;
 }): string =>
   entry.nativeIdentity
-    ? `drizzle:${entry.nativeIdentity.idx}:${entry.nativeIdentity.when}:${entry.nativeIdentity.tag}`
+    ? entry.nativeIdentity.kind === "prisma8"
+      ? `prisma8:${entry.nativeIdentity.migrationHash}:${entry.nativeIdentity.to}`
+      : `drizzle:${entry.nativeIdentity.idx}:${entry.nativeIdentity.when}:${entry.nativeIdentity.tag}`
     : (entry.version ?? "");
 export const describeMigrationCutoff = (
   value: MigrationCutoff | string | undefined | null,
@@ -102,13 +187,26 @@ export const describeMigrationCutoff = (
   typeof value === "string"
     ? value
     : value
-      ? `Drizzle #${value.idx} (${value.when}, ${value.tag})`
+      ? value.kind === "prisma8"
+        ? `Prisma 8 ${value.migrationHash.slice(0, 12)} → ${value.to.slice(0, 12)}`
+        : `Drizzle #${value.idx} (${value.when}, ${value.tag})`
       : "Unavailable";
 export const sameDrizzleIdentity = (a: unknown, b: unknown): boolean => {
   try {
     return (
       JSON.stringify(parseDrizzleMigrationIdentity(a)) ===
       JSON.stringify(parseDrizzleMigrationIdentity(b))
+    );
+  } catch {
+    return false;
+  }
+};
+
+export const sameNativeIdentity = (a: unknown, b: unknown): boolean => {
+  try {
+    return (
+      JSON.stringify(parseNativeMigrationIdentity(a)) ===
+      JSON.stringify(parseNativeMigrationIdentity(b))
     );
   } catch {
     return false;

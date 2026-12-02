@@ -1,6 +1,6 @@
 import type {
   MigrationCutoff,
-  DrizzleMigrationIdentity,
+  NativeMigrationIdentity,
 } from "../../migrations/native/native_migration_contract.js";
 import type { NativeMigrationToolBinding } from "../../migrations/review/migration_review.js";
 import {
@@ -115,7 +115,7 @@ export interface ProjectSnapshot {
     readonly rowCount: number;
     readonly migrationCount: number;
     readonly verification: string;
-    readonly formatVersion?: 1 | 2 | 3 | 4 | 6;
+    readonly formatVersion?: 1 | 2 | 3 | 4 | 6 | 7;
     readonly engine?: SqliteBaselineEngine;
     readonly nativeMigrations?: NativeMigrationToolBinding;
     readonly migrationCutoff?: MigrationCutoff | null;
@@ -129,7 +129,7 @@ export interface ProjectSnapshot {
       readonly generationId: string;
       readonly createdAt: string | null;
       readonly active: boolean;
-      readonly formatVersion: 1 | 2 | 3 | 4 | 6;
+      readonly formatVersion: 1 | 2 | 3 | 4 | 6 | 7;
       readonly engine?: SqliteBaselineEngine;
       readonly nativeMigrations?: NativeMigrationToolBinding;
       readonly rowCount: number;
@@ -146,7 +146,7 @@ export interface ProjectSnapshot {
       | string
       | {
           readonly version?: string | undefined;
-          readonly nativeIdentity?: DrizzleMigrationIdentity;
+          readonly nativeIdentity?: NativeMigrationIdentity;
           readonly name: string;
           readonly filename: string;
           readonly sha256: string;
@@ -200,7 +200,7 @@ export interface ProjectSnapshot {
     readonly configurationSha256: string | null;
     readonly baseline: {
       readonly generationId: string;
-      readonly formatVersion: 1 | 2 | 3 | 4 | 6 | null;
+      readonly formatVersion: 1 | 2 | 3 | 4 | 6 | 7 | null;
       readonly nativeMigrations?: NativeMigrationToolBinding;
       readonly migrationCutoff: MigrationCutoff | null;
       readonly migrationHistorySha256: string | null;
@@ -260,6 +260,7 @@ export interface SnapshotClient {
       readonly resourceManagerSchema?: 1 | null;
       readonly migrationReviewSchema?: 1 | null;
       readonly drizzleMigrationsSchema?: 1 | null;
+      readonly prisma8MigrationsSchema?: 1 | null;
       readonly migrationInsightsSchema?: 1 | null;
       readonly configurationReviewSchema?: 1 | null;
       readonly engineLifecycleSchema?: 1 | null;
@@ -302,6 +303,7 @@ export const processSnapshotClient: SnapshotClient = {
         resourceManagerSchema: resolved.resourceManagerSchema,
         migrationReviewSchema: resolved.migrationReviewSchema,
         drizzleMigrationsSchema: resolved.drizzleMigrationsSchema ?? null,
+        prisma8MigrationsSchema: resolved.prisma8MigrationsSchema ?? null,
         migrationInsightsSchema: resolved.migrationInsightsSchema,
         configurationReviewSchema: resolved.configurationReviewSchema,
         engineLifecycleSchema: resolved.engineLifecycleSchema,
@@ -321,6 +323,7 @@ export const processSnapshotClient: SnapshotClient = {
       resourceManagerSchema: resolved.resourceManagerSchema,
       migrationReviewSchema: resolved.migrationReviewSchema,
       drizzleMigrationsSchema: resolved.drizzleMigrationsSchema ?? null,
+      prisma8MigrationsSchema: resolved.prisma8MigrationsSchema ?? null,
       migrationInsightsSchema: resolved.migrationInsightsSchema,
       configurationReviewSchema: resolved.configurationReviewSchema,
       engineLifecycleSchema: resolved.engineLifecycleSchema,
@@ -787,7 +790,10 @@ export const inspectProject = async ({
     }
     const sqliteTarget =
       observedDatabaseCapabilities?.engine.family === "sqlite";
-    const runtimeContract = { sqliteTarget };
+    const runtimeContract = {
+      prisma8Migrations: version.prisma8MigrationsSchema === 1,
+      sqliteTarget,
+    };
     if (doctor.result.status === "not_ready") {
       let configurationMetadata: ConfigurationMetadata | undefined;
       let resources: ResourceInventoryData | undefined;
@@ -1022,6 +1028,15 @@ export const inspectProject = async ({
     if (parsedMigrationReview) {
       if (
         parsedMigrationReview.targets.some(
+          (t) => t.migrationTool?.kind === "prisma8",
+        ) &&
+        version.prisma8MigrationsSchema !== 1
+      )
+        throw new ContractError(
+          "This Core package does not advertise the supported Prisma 8 migration contract. Update Core and refresh.",
+        );
+      if (
+        parsedMigrationReview.targets.some(
           (t) => t.migrationTool?.kind === "drizzle",
         ) &&
         version.drizzleMigrationsSchema !== 1
@@ -1081,6 +1096,14 @@ export const inspectProject = async ({
         parsedMigrationInsights = { state: "unavailable" };
       }
     }
+    if (
+      baselineExecution.result.data.formatVersion === 7 &&
+      (version.prisma8MigrationsSchema !== 1 ||
+        parsedMigrationReview?.targets[0]?.migrationTool?.kind !== "prisma8")
+    )
+      throw new ContractError(
+        "Core does not advertise the supported Prisma 8 migration contract. Update Core and refresh.",
+      );
     if (
       baselineExecution.result.data.formatVersion === 4 &&
       (version.drizzleMigrationsSchema !== 1 ||

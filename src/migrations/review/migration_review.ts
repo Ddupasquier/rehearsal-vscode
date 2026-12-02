@@ -1,5 +1,10 @@
 import {
   parseDrizzleMigrationToolBinding,
+  parsePrisma8MigrationToolBinding,
+  parsePrisma8MigrationIdentity,
+  sameNativeIdentity,
+  type NativeMigrationIdentity,
+  type Prisma8MigrationToolBinding,
   parseDrizzleMigrationIdentity,
   migrationIdentityKey,
   sameDrizzleIdentity,
@@ -49,7 +54,9 @@ export const parsePrismaMigrationToolBinding = (
   };
 };
 export type NativeMigrationToolBinding =
-  PrismaMigrationToolBinding | DrizzleMigrationToolBinding;
+  | PrismaMigrationToolBinding
+  | DrizzleMigrationToolBinding
+  | Prisma8MigrationToolBinding;
 export const parseNativeMigrationToolBinding = (
   value: unknown,
 ): NativeMigrationToolBinding =>
@@ -57,7 +64,11 @@ export const parseNativeMigrationToolBinding = (
   typeof value === "object" &&
   (value as { kind?: unknown }).kind === "drizzle"
     ? parseDrizzleMigrationToolBinding(value)
-    : parsePrismaMigrationToolBinding(value);
+    : value &&
+        typeof value === "object" &&
+        (value as { kind?: unknown }).kind === "prisma8"
+      ? parsePrisma8MigrationToolBinding(value)
+      : parsePrismaMigrationToolBinding(value);
 /** Producer bytes may differ across platforms; history identity must not. */
 export const matchingNativeMigrationHistory = (
   baseline: NativeMigrationToolBinding | undefined,
@@ -66,6 +77,12 @@ export const matchingNativeMigrationHistory = (
   if (baseline === undefined || current === undefined)
     return baseline === current;
   if (baseline.kind !== current.kind) return false;
+  if (baseline.kind === "prisma8" && current.kind === "prisma8")
+    return (
+      baseline.ormVersion === current.ormVersion &&
+      baseline.provider === current.provider &&
+      baseline.profileHash === current.profileHash
+    );
   if (baseline.kind === "drizzle" && current.kind === "drizzle")
     return (
       baseline.kitVersion === current.kitVersion &&
@@ -87,7 +104,7 @@ export interface MigrationReviewEntry {
   readonly id: string;
   readonly target: string;
   readonly version?: string;
-  readonly nativeIdentity?: DrizzleMigrationIdentity;
+  readonly nativeIdentity?: NativeMigrationIdentity;
   readonly name: string;
   readonly filename: string;
   readonly sha256: string;
@@ -174,7 +191,8 @@ export const parseMigrationReviewPlan = (
         "Native migration provider does not match its target.",
       );
     if (
-      migrationTool?.kind === "drizzle" &&
+      (migrationTool?.kind === "drizzle" ||
+        migrationTool?.kind === "prisma8") &&
       (target.baselinePrefixVerification !== "exact-native-semantic-prefix" ||
         typeof target.baselineHistorySha256 !== "string" ||
         !/^[a-f0-9]{64}$/u.test(target.baselineHistorySha256))
@@ -184,6 +202,7 @@ export const parseMigrationReviewPlan = (
       );
     if (
       migrationTool?.kind !== "drizzle" &&
+      migrationTool?.kind !== "prisma8" &&
       (target.baselinePrefixVerification !== undefined ||
         target.baselineHistorySha256 !== undefined)
     )
@@ -194,18 +213,33 @@ export const parseMigrationReviewPlan = (
     if (total > 10000)
       throw new Error("Migration review exceeds its bounded size.");
     let suffix: "candidate" | "applied_to_current_runtime" | null = null;
+    const graphHashes = new Set<string>(),
+      graphDestinations = new Set<string>();
     const entries = rawEntries.map((rawEntry, index): MigrationReviewEntry => {
       const entry = record(rawEntry);
       const nativeIdentity =
         migrationTool?.kind === "drizzle"
           ? parseDrizzleMigrationIdentity(entry.nativeIdentity)
-          : undefined;
+          : migrationTool?.kind === "prisma8"
+            ? parsePrisma8MigrationIdentity(entry.nativeIdentity)
+            : undefined;
+      if (nativeIdentity?.kind === "prisma8") {
+        if (
+          graphHashes.has(nativeIdentity.migrationHash) ||
+          graphDestinations.has(nativeIdentity.to)
+        )
+          throw new ContractError(
+            "Migration graph repeats an edge or destination.",
+          );
+        graphHashes.add(nativeIdentity.migrationHash);
+        graphDestinations.add(nativeIdentity.to);
+      }
       const version = nativeIdentity ? undefined : text(entry.version, 14);
       if (
         nativeIdentity
           ? Object.hasOwn(entry, "version") ||
             Object.hasOwn(entry, "timestamp") ||
-            nativeIdentity.idx !== index
+            (nativeIdentity.kind === "drizzle" && nativeIdentity.idx !== index)
           : entry.nativeIdentity !== undefined
       )
         throw new ContractError(
@@ -230,7 +264,7 @@ export const parseMigrationReviewPlan = (
         entry.dependsOn.length !== (index ? 1 : 0) ||
         (index &&
           entry.dependsOn[0] !==
-            `${name}:${migrationIdentityKey(record(rawEntries[index - 1]) as { version?: string; nativeIdentity?: DrizzleMigrationIdentity })}`) ||
+            `${name}:${migrationIdentityKey(record(rawEntries[index - 1]) as { version?: string; nativeIdentity?: NativeMigrationIdentity })}`) ||
         !Array.isArray(entry.warnings) ||
         entry.warnings.some((w) => w !== "sql_safety_not_inferred")
       )
@@ -252,13 +286,19 @@ export const parseMigrationReviewPlan = (
       const filename = text(entry.filename);
       if (
         (migrationTool?.kind === "drizzle"
-          ? filename !== `${nativeIdentity!.tag}.sql` ||
-            migrationName !== nativeIdentity!.tag
-          : migrationTool
-            ? !isSafeNativeMigrationFilename(filename) ||
-              filename !== `${version}_${migrationName}/migration.sql`
-            : !isSafeMigrationFilename(filename) ||
-              filename !== `${version}_${migrationName}.sql`) ||
+          ? filename !==
+              `${(nativeIdentity as DrizzleMigrationIdentity).tag}.sql` ||
+            migrationName !== (nativeIdentity as DrizzleMigrationIdentity).tag
+          : migrationTool?.kind === "prisma8"
+            ? !/^app\/[A-Za-z0-9][A-Za-z0-9_-]{0,190}$/u.test(filename) ||
+              filename !== `app/${migrationName}` ||
+              entry.sha256 !==
+                (nativeIdentity as { migrationHash: string }).migrationHash
+            : migrationTool
+              ? !isSafeNativeMigrationFilename(filename) ||
+                filename !== `${version}_${migrationName}/migration.sql`
+              : !isSafeMigrationFilename(filename) ||
+                filename !== `${version}_${migrationName}.sql`) ||
         (status === "candidate"
           ? entry.warnings.length !== 1
           : entry.warnings.length !== 0)
@@ -286,9 +326,13 @@ export const parseMigrationReviewPlan = (
       entries.some(
         (e, i) =>
           i > 0 &&
-          (e.nativeIdentity
-            ? e.nativeIdentity.when <= entries[i - 1]!.nativeIdentity!.when
-            : e.version! <= entries[i - 1]!.version!),
+          (e.nativeIdentity?.kind === "prisma8"
+            ? false
+            : e.nativeIdentity?.kind === "drizzle"
+              ? e.nativeIdentity.when <=
+                (entries[i - 1]!.nativeIdentity as DrizzleMigrationIdentity)
+                  .when
+              : e.version! <= entries[i - 1]!.version!),
       )
     )
       throw new Error("Migration history is not strictly ordered.");
@@ -298,7 +342,7 @@ export const parseMigrationReviewPlan = (
       baselineGenerationId: text(target.baselineGenerationId),
       candidateSha256: digest(target.candidateSha256),
       ...(migrationTool ? { migrationTool } : {}),
-      ...(migrationTool?.kind === "drizzle"
+      ...(migrationTool?.kind === "drizzle" || migrationTool?.kind === "prisma8"
         ? {
             baselineHistorySha256: digest(target.baselineHistorySha256),
             baselinePrefixVerification: "exact-native-semantic-prefix" as const,
@@ -352,7 +396,7 @@ export const assertMatchingMigrationCandidates = (
     return (
       (entry.nativeIdentity
         ? candidate.version === undefined &&
-          sameDrizzleIdentity(candidate.nativeIdentity, entry.nativeIdentity)
+          sameNativeIdentity(candidate.nativeIdentity, entry.nativeIdentity)
         : candidate.nativeIdentity === undefined &&
           candidate.version === entry.version) &&
       candidate.name === entry.name &&
@@ -407,13 +451,17 @@ export const matchingDrizzleBaselineReview = (
     | undefined,
   target: MigrationReviewPlan["targets"][number],
 ): boolean => {
-  if (target.migrationTool?.kind !== "drizzle") return true;
+  if (
+    target.migrationTool?.kind !== "drizzle" &&
+    target.migrationTool?.kind !== "prisma8"
+  )
+    return true;
   const represented = target.entries.filter(
     (e) => e.status === "represented_by_baseline",
   );
   return (
     !!baseline &&
-    baseline.nativeMigrations?.kind === "drizzle" &&
+    baseline.nativeMigrations?.kind === target.migrationTool.kind &&
     matchingNativeMigrationHistory(
       baseline.nativeMigrations,
       target.migrationTool,
@@ -422,7 +470,7 @@ export const matchingDrizzleBaselineReview = (
     target.baselineHistorySha256 === baseline.migrationHistorySha256 &&
     represented.length === baseline.migrationCount &&
     represented.length > 0 &&
-    sameDrizzleIdentity(
+    sameNativeIdentity(
       baseline.migrationCutoff,
       represented.at(-1)!.nativeIdentity,
     )

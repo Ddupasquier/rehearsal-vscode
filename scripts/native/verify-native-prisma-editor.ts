@@ -1,3 +1,4 @@
+import { parsePrisma8EditorReceipt } from "./prisma8-editor-receipt.js";
 /** Explicit opt-in Ubuntu hosted acceptance. Never installs/downloads Code or starts databases. */
 import assert from "node:assert/strict";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
@@ -653,6 +654,138 @@ async function drive(
     }
     await navigate("migrations");
     await screenshot("prisma-migrations");
+    if (phase.migrationKind === "prisma8") {
+      observePhase("ui-prisma8-graph");
+      assert.ok(
+        Array.isArray(phase.nativeRows) &&
+          phase.nativeRows.length >= 2 &&
+          phase.nativeRows.length <= 20,
+      );
+      assert.match(phase.searchHash, /^[a-f0-9]{64}$/u);
+      const context = await find(
+        "#migrations [data-migration-row][data-native-hash]",
+      );
+      const visibleRows = () =>
+        evaluate(
+          context,
+          `[...document.querySelectorAll('#migrations [data-migration-row]')].filter(row=>!row.hidden&&row.getBoundingClientRect().height>0).map(row=>({hash:row.dataset.nativeHash,to:row.dataset.nativeTo}))`,
+        );
+      await waitOwned(
+        async () =>
+          JSON.stringify(await visibleRows()) ===
+          JSON.stringify(
+            phase.nativeRows.map((row: { hash: string; to: string }) => ({
+              hash: row.hash,
+              to: row.to,
+            })),
+          ),
+      );
+      assert.equal(
+        await evaluate(
+          context,
+          "document.querySelectorAll('#migrations [data-open-reviewed-migration],#migrations [data-open-migration-insight]').length",
+        ),
+        0,
+      );
+      assert.equal(
+        await evaluate(
+          context,
+          "document.getElementById('migrations').textContent.includes('Static Migration Insights is unavailable')",
+        ),
+        true,
+      );
+      await screenshot("prisma8-graph");
+      assert.equal(
+        await evaluate(
+          context,
+          "(()=>{const input=document.getElementById('migration-search');input.focus();return document.activeElement===input;})()",
+        ),
+        true,
+      );
+      await send(
+        "Input.insertText",
+        { text: phase.searchHash },
+        context.session,
+      );
+      await waitOwned(async () => {
+        const rows = await visibleRows();
+        return rows.length === 1 && rows[0].hash === phase.searchHash;
+      });
+      const checkboxSelector = `#migrations [data-native-hash="${phase.searchHash}"] input[data-migration-review]`;
+      assert.equal(
+        await evaluate(
+          context,
+          `(()=>{const input=document.querySelector(${JSON.stringify(checkboxSelector)});input.focus();return document.activeElement===input&&!input.checked;})()`,
+        ),
+        true,
+      );
+      for (const type of ["keyDown", "keyUp"])
+        await send(
+          "Input.dispatchKeyEvent",
+          {
+            type,
+            key: " ",
+            code: "Space",
+            windowsVirtualKeyCode: 32,
+            ...(type === "keyDown" ? { text: " ", unmodifiedText: " " } : {}),
+          },
+          context.session,
+        );
+      await waitOwned(() =>
+        evaluate(
+          context,
+          `document.querySelector(${JSON.stringify(checkboxSelector)})?.checked===true`,
+        ),
+      );
+      await screenshot("prisma8-filtered");
+      assert.equal(
+        await evaluate(
+          context,
+          "(()=>{const input=document.getElementById('migration-search');input.focus();return document.activeElement===input;})()",
+        ),
+        true,
+      );
+      for (const type of ["keyDown", "keyUp"])
+        await send(
+          "Input.dispatchKeyEvent",
+          {
+            type,
+            key: "a",
+            code: "KeyA",
+            windowsVirtualKeyCode: 65,
+            modifiers: 2,
+          },
+          context.session,
+        );
+      for (const type of ["keyDown", "keyUp"])
+        await send(
+          "Input.dispatchKeyEvent",
+          {
+            type,
+            key: "Backspace",
+            code: "Backspace",
+            windowsVirtualKeyCode: 8,
+          },
+          context.session,
+        );
+      await waitOwned(
+        async () =>
+          JSON.stringify(await visibleRows()) ===
+          JSON.stringify(
+            phase.nativeRows.map((row: { hash: string; to: string }) => ({
+              hash: row.hash,
+              to: row.to,
+            })),
+          ),
+      );
+      await screenshot("prisma8-restored");
+      await writeFile(
+        join(root, "ui-done.json"),
+        JSON.stringify({ complete: true }),
+        { mode: 0o600 },
+      );
+      return;
+    }
     if (phase.sourceId !== undefined) {
       assert.match(phase.sourceId, /^[a-f0-9]{64}$/);
       await activate(`[data-open-reviewed-migration="${phase.sourceId}"]`);
@@ -810,18 +943,32 @@ export const parseNativeEditorAcceptanceArguments = (
   ];
   const args = new Map<string, string>();
   for (const raw of values) {
-    const match = /^--([a-z-]+)=(.+)$/u.exec(raw);
+    const match = /^--([a-z][a-z0-9-]*)=(.+)$/u.exec(raw);
     assert.ok(
       match &&
         (names.includes(match[1]!) ||
-          (scenario === "prisma-review" && match[1] === "migration-kind")) &&
+          (scenario === "prisma-review" &&
+            ["migration-kind", "prisma8-receipt"].includes(match[1]!))) &&
         !args.has(match[1]!),
     );
     args.set(match[1]!, match[2]!);
   }
-  assert.equal(args.size, names.length + (args.has("migration-kind") ? 1 : 0));
+  assert.equal(
+    args.size,
+    names.length +
+      (args.has("migration-kind") ? 1 : 0) +
+      (args.has("prisma8-receipt") ? 1 : 0),
+  );
+  assert.equal(
+    args.has("prisma8-receipt"),
+    args.get("migration-kind") === "prisma8",
+  );
+  if (args.has("prisma8-receipt"))
+    assert.ok(isAbsolute(args.get("prisma8-receipt")!));
   if (args.has("migration-kind"))
-    assert.ok(["prisma", "drizzle"].includes(args.get("migration-kind")!));
+    assert.ok(
+      ["prisma", "drizzle", "prisma8"].includes(args.get("migration-kind")!),
+    );
   for (const name of ["vsix-sha", "core-sha", "electron-sha"])
     assert.match(args.get(name)!, /^[a-f0-9]{64}$/u);
   assert.match(args.get("code-version")!, /^\d+\.\d+\.\d+$/u);
@@ -857,6 +1004,11 @@ export async function runNativeEditorAcceptance(
   const args = parseNativeEditorAcceptanceArguments(values, scenario);
   const migrationKind = args.get("migration-kind") ?? "prisma";
   const get = (name: string) => args.get(name)!;
+  const receiptPath = args.get("prisma8-receipt"),
+    receiptBytes = receiptPath ? await regular(receiptPath, 128 * 1024) : null;
+  const prisma8Receipt = receiptBytes
+    ? parsePrisma8EditorReceipt(JSON.parse(receiptBytes.toString("utf8")))
+    : undefined;
   const approved = await realpath(process.env.REHEARSAL_DEVELOPMENT_ROOT!);
   await nativeStorageRoot();
   const workspace = await realpath(get("workspace"));
@@ -991,10 +1143,18 @@ export async function runNativeEditorAcceptance(
     if (scenario !== "real-consumer") {
       assert.equal(
         coreManifest.rehearsalContracts?.[
-          migrationKind === "drizzle" ? "drizzleMigrations" : "nativeMigrations"
+          migrationKind === "prisma8"
+            ? "prisma8Migrations"
+            : migrationKind === "drizzle"
+              ? "drizzleMigrations"
+              : "nativeMigrations"
         ],
         1,
       );
+    }
+    if (prisma8Receipt) {
+      assert.equal(prisma8Receipt.coreArtifactSha256, get("core-sha"));
+      assert.equal(prisma8Receipt.coreVersion, coreManifest.version);
     }
     if (scenario === "real-consumer") {
       phase = "initial-consumer-preservation";
@@ -1065,7 +1225,9 @@ export async function runNativeEditorAcceptance(
       "native-editor-reads.cjs",
       scenario === "real-consumer"
         ? "native-real-consumer-test.cjs"
-        : "native-prisma-review-test.cjs",
+        : migrationKind === "prisma8"
+          ? "native-prisma8-review-test.cjs"
+          : "native-prisma-review-test.cjs",
     ])
       await copyFile(resolve(__dirname, name), join(harness, name));
     await writeFile(
@@ -1091,10 +1253,13 @@ export async function runNativeEditorAcceptance(
         scenario:
           scenario === "real-consumer"
             ? scenario
-            : migrationKind === "drizzle"
-              ? "drizzle-review"
-              : "prisma-review",
+            : migrationKind === "prisma8"
+              ? "prisma8-review"
+              : migrationKind === "drizzle"
+                ? "drizzle-review"
+                : "prisma-review",
         migrationKind,
+        ...(prisma8Receipt ? { prisma8Receipt } : {}),
         root,
         evidence,
         resultPath,
@@ -1188,6 +1353,11 @@ export async function runNativeEditorAcceptance(
     });
     closed = true;
     phase = "final-payload-comparison";
+    if (receiptPath && receiptBytes)
+      assert.equal(
+        sha(await regular(receiptPath, 128 * 1024)),
+        sha(receiptBytes),
+      );
     assert.equal(
       await sameFiles(join(coreFrozen, "package"), coreRoot),
       coreFiles,
@@ -1227,6 +1397,7 @@ export async function runNativeEditorAcceptance(
         electronSha256: get("electron-sha"),
         codeVersion: get("code-version"),
         migrationKind,
+        ...(prisma8Receipt ? { prisma8Review: result } : {}),
         coreFiles,
         extensionFiles,
         ownedProcessGroupClosed: closed,
@@ -1336,6 +1507,9 @@ export async function runNativeEditorAcceptance(
       "consumer-returned.png",
       "prisma-migrations.png",
       "prisma-native-sql.png",
+      "prisma8-graph.png",
+      "prisma8-filtered.png",
+      "prisma8-restored.png",
       "drizzle-reviewed-input.png",
       "prisma-failure.png",
       "phase.json",

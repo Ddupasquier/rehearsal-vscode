@@ -791,3 +791,25 @@ an independent check that the denial is effective; disabled update preferences a
 are insufficient. Neither option creates a new mandatory gate. Record actual runs,
 artifact hashes, Code version, network-denial mechanism and limitations in release
 evidence rather than treating this procedure as proof that a candidate passed.
+
+## Starter 0.1.31 / Core 2.4.0 Prisma 8 contract
+
+This pair adds `prisma8Migrations: 1` independently from the existing Prisma
+Migrate 7.10.1 `nativeMigrations: 1` and Drizzle contracts. The exact ORM toolchain
+and PostgreSQL packages are pinned to `8.0.0-rc.25`; no stable Prisma 8 compatibility
+is inferred. Exact packaged native/editor acceptance belongs to the corresponding release records; this contract description alone does not qualify an artifact or host.
+
+The editor accepts only negotiated PostgreSQL format 7 baselines and closed
+`{kind: "prisma8", migrationHash, to}` identities. It binds the represented graph
+prefix to the separately read baseline history digest, count and cutoff, and binds
+current candidates to the full reviewed plan. Appended heads and platform-specific
+producer toolchain bytes may change; the baseline profile and represented prefix
+must continue to match. Existing Prisma format 3 and Drizzle format 4 retain their
+separate meanings and validation.
+
+The initial compiled scope is one linear app-space graph without extensions,
+invariant-bearing migrations or policy changes. Graph rows are undated, preserve
+Core order and remain searchable by hashes. They do not produce SQL navigation or
+lexical SQL Insights. The extension never imports Prisma SDK internals or evaluates
+project Prisma configuration or author TypeScript. Core owns process cancellation,
+deadlines, database execution and exact marker/ledger verification.

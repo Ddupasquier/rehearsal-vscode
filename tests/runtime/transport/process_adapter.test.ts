@@ -898,3 +898,23 @@ it.skipIf(process.platform === "win32")(
     });
   },
 );
+
+it("negotiates Prisma 8 separately from existing Prisma and Drizzle capabilities", async () => {
+  const root = await workspace("throw new Error('manifest-only');", "2.4.0", {
+    nativeMigrations: 1,
+    drizzleMigrations: 1,
+    prisma8Migrations: 1,
+  });
+  expect(await resolveWorkspaceRehearsal(root)).toMatchObject({
+    drizzleMigrationsSchema: 1,
+    prisma8MigrationsSchema: 1,
+  });
+  const older = await workspace("throw new Error('manifest-only');", "2.3.1", {
+    nativeMigrations: 1,
+    drizzleMigrations: 1,
+  });
+  expect(await resolveWorkspaceRehearsal(older)).toMatchObject({
+    drizzleMigrationsSchema: 1,
+    prisma8MigrationsSchema: null,
+  });
+});

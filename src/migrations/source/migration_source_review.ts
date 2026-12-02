@@ -37,7 +37,9 @@ export const findReviewedMigration = (
     ? (plan.targets
         .flatMap((t) => t.entries)
         .find(
-          (e) => e.nativeIdentity && migrationSourceReviewId(plan, e) === id,
+          (e) =>
+            e.nativeIdentity?.kind === "drizzle" &&
+            migrationSourceReviewId(plan, e) === id,
         ) ?? null)
     : null;
 export const reviewedMigrationSourceCommand = (
@@ -45,7 +47,7 @@ export const reviewedMigrationSourceCommand = (
   entry: MigrationReviewEntry,
 ): readonly string[] => {
   if (
-    !entry.nativeIdentity ||
+    entry.nativeIdentity?.kind !== "drizzle" ||
     !plan.targets.some(
       (t) => t.migrationTool?.kind === "drizzle" && t.entries.includes(entry),
     )
@@ -75,7 +77,7 @@ export const parseReviewedMigrationSource = (
     x.evidence !== "reviewed_source_input" ||
     x.target !== entry.target ||
     x.candidateSha256 !== plan.candidateSha256 ||
-    !entry.nativeIdentity ||
+    entry.nativeIdentity?.kind !== "drizzle" ||
     !sameDrizzleIdentity(x.nativeIdentity, entry.nativeIdentity) ||
     x.filename !== entry.filename ||
     x.sha256 !== entry.sha256 ||

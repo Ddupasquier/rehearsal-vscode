@@ -889,3 +889,29 @@ and exact native identity correlation. No SDK/private Core imports, project
 execution, source regeneration or lifecycle ownership moves into the editor.
 SQL/Prisma formats 1/2/3 retain their existing validation. Exact packaged native
 Drizzle/SDK/Lab execution remains unverified until separately observed.
+
+### Prisma 8 compiled graph review
+
+Starter 0.1.31 negotiates Core 2.4.0 `prisma8Migrations: 1` independently from
+`nativeMigrations` and `drizzleMigrations`. The exact ORM toolchain version is
+`8.0.0-rc.25`; this is a release candidate, not a stable Prisma 8 claim. Existing
+Prisma Migrate 7.10.1 and Drizzle contracts remain separate.
+
+`native_migration_contract.ts` owns the closed `{kind: "prisma8", migrationHash, to}`
+identity and versioned PostgreSQL binding. Format 7 requires that identity, the
+negotiated capability and PostgreSQL. `migration_review.ts` binds each public
+row to its complete candidate digest and Core-verified ordered semantic prefix.
+A valid append changes the current contract, storage head and full history digest;
+it must preserve the baseline profile, represented prefix count and final
+represented hash identity. The current platform toolchain may differ from the
+baseline producer's bytes. These cross-view checks do not replace Core's raw
+manifest, operations and endpoint-snapshot verification.
+
+The editor displays graph order without inventing timestamps. Undated graph rows
+remain searchable by migration and destination hashes; date filters exclude them.
+The webview and host share the same bounded display filter. Compiled rows never
+produce the Drizzle SQL navigation action, and optional lexical SQL Insights is
+unavailable for them. Core alone validates the pinned SDK, replays compiled JSON
+inside its owned process boundary and verifies the disposable database ledger.
+The editor never evaluates `prisma.config.ts` or migration author TypeScript.
+Exact packaged Prisma 8 editor/native qualification is tracked with the release evidence; unit parsing and this architecture description do not establish it.
