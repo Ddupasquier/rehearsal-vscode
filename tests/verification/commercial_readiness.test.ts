@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { commercialReadinessFailures } from "../../scripts/verification/verify-commercial-readiness.js";
@@ -22,6 +23,38 @@ const contents = new Map<string, string>(
 );
 
 describe("Starter distribution metadata", () => {
+  it("keeps private machine and tracker records out of public documentation", () => {
+    const deleted = new Set(
+      execFileSync("git", ["ls-files", "-z", "--deleted", "--", "*.md"], {
+        cwd: root,
+        encoding: "utf8",
+      }).split("\0"),
+    );
+    const files = execFileSync("git", ["ls-files", "-z", "--", "*.md"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+      .split("\0")
+      .filter(
+        (file) => file && !deleted.has(file) && !/(?:^|\/)notes\//u.test(file),
+      );
+    const privateRecords = [
+      /\/Users\/(?!you(?:\/|$))[^/\s`]+\//u,
+      /\/Volumes\/[^/\s]+\/(?:Development|development)\//u,
+      /https:\/\/github\.com\/users\/[^/\s]+\/projects\/\d+(?:[?#/\s)]|$)/u,
+      /\b(?:PVTI|DI|PVTSSF)_[A-Za-z0-9_]+\b/u,
+      /\.dev-task\/data|\bdt b (?:open|gate)\b/u,
+    ];
+    for (const file of files) {
+      const content = readFileSync(resolve(root, file), "utf8");
+      for (const pattern of privateRecords)
+        expect(
+          pattern.test(content),
+          `${file}: private operational record`,
+        ).toBe(false);
+    }
+  });
+
   it("accepts current free Starter documents without paid activation or checkout proof", () => {
     expect(commercialReadinessFailures({ manifest, contents })).toEqual([]);
     expect(manifest.pricing).toBe("Free");

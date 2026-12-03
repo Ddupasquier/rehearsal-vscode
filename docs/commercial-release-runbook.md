@@ -1,24 +1,20 @@
 # Extension release runbook
 
-The [commercial-readiness guide](commercial-readiness.md) owns the planned tier matrix.
-Versions supplied with the [Starter license](../LICENSE) permit indefinite no-charge
-personal and commercial development use of all included features, without a trial,
-account or activation. Pro remains unimplemented. Historical previews retain their
-bundled terms and checksums. This runbook grants no release or legal authority.
+**Audience: release maintainers.** This guide owns qualification and delivery.
+[Product editions](commercial-readiness.md) owns Starter rights and future Pro
+decisions. This runbook grants no release or legal authority. Historical artifacts
+retain their bundled terms and checksums.
 
 ## Choose the release route
 
-- **Starter technical distribution:** no paid cohort or payment setup is required.
-  Preserve the approved Starter grant and support/privacy information. Marketplace publication separately needs
-  owner approval, verified publisher identity, account security and recovery controls.
-- **Pro paid launch:** additionally approve price, trial trigger/duration, update term,
-  seller identity, checkout/refunds, support and the chosen entitlement/offline behavior.
-  Verify expiry/license-loss recovery and continued Starter/CLI access before charging.
-  The first entitlement rollout must also include the owner-only complimentary-grant
-  flow in the edition guide; gifts must not require checkout or count as paid conversion.
+- **Starter technical distribution:** preserve its free grant, support, and privacy
+  information. No paid cohort or payment setup is required. Marketplace publication
+  separately requires owner approval, publisher identity, account security, and recovery.
+- **Paid distribution:** not implemented. Separate commercial/legal approval and
+  qualification are required before accepting payment; Starter checks do not authorize it.
 
-Neither route changes the complete MIT CLI. Public GitHub distribution does not imply
-Marketplace or paid-launch approval. Do not describe a planned tier as enforced today.
+Neither route changes the MIT CLI. GitHub distribution does not imply Marketplace
+or paid-launch approval. Pro remains unimplemented.
 
 For public Markdown-only maintenance outside artifact qualification, use
 `npm run docs:check`. Existing CI jobs run that proof once on Node 24 without
@@ -35,19 +31,19 @@ existing coverage. Required check names and publication approvals remain unchang
    [suite capability catalog](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/capabilities.md)
    and [public roadmap](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/roadmap.md)
    changes. Keep candidate additions labelled unreleased until publication is verified.
-2. Run `npm run check` and `npm run commercial:verify`. The latter checks bundled
+2. Review public copy for current claims, a clear audience and unnecessary repetition.
+   Keep private machine/tracker/recovery records and business-planning notes out of
+   public docs and the VSIX; retain necessary safety, privacy and license information.
+   Run `npm run check` and `npm run commercial:verify`. The latter checks bundled
    documents and metadata, not checkout, legal approval or entitlement behavior.
 3. Run `npm run test:lab -- /absolute/path/to/core.tgz` and complete applicable
    real-consumer checks without changing that consumer's tracked files. Retain separate
    native/accessibility, security and manual gates; do not replace them with a green build.
-4. Package once with `npm run package:vsix -- --out /absolute/path/to/rehearsal-VERSION.vsix`.
-5. Verify that exact file with `npm run verify:vsix -- /absolute/path/to/rehearsal-VERSION.vsix`.
+4. Package once with `npm run package:vsix -- --out /absolute/path/to/rehearsal-db-VERSION.vsix`.
+5. Verify that exact file with `npm run verify:vsix -- /absolute/path/to/rehearsal-db-VERSION.vsix`.
    Append the previous reviewed VSIX as the second path to verify an upgrade.
-6. Confirm clean install, upgrade, rollback, uninstall and offline behavior. For Pro,
-   also test the approved trial/entitlement failure paths and non-destructive recovery;
-   unimplemented behavior remains a blocker for that launch, not passing evidence.
-   Include complimentary issuance/import, repeat and invalid imports, explicit version/
-   expiry rights, honest offline/revocation behavior and private issuer-key isolation.
+6. Confirm clean install, upgrade, rollback, uninstall, and offline behavior. Reuse
+   exact-artifact evidence where still valid; missing required acceptance remains open.
 7. Record extension/core versions, SHA-256 values, supported platforms, limitations and
    acceptance paths. Preserve the tested files and the previous reviewed rollback artifact.
    **README and documentation updates are required release deliverables.** Review the
@@ -77,10 +73,10 @@ signing keys, payment secrets, customer details or license records in Git.
 The existing opt-in updater verifier takes an exact private candidate, an older reviewed
 canonical public VSIX, the reviewed official target VSIX, and an existing Code runtime.
 Supply absolute canonical artifact paths inside approved development storage and all
-four SHA-256 values. On this machine, run it through the suite launcher:
+four SHA-256 values. From the extension checkout, use the declared project runtime:
 
 ```sh
-../run editor node --import tsx scripts/native/verify-automatic-updates.ts \
+node --import tsx scripts/native/verify-automatic-updates.ts \
   --candidate=/absolute/candidate.vsix --candidate-sha=CANDIDATE_SHA256 \
   --previous=/absolute/previous.vsix --previous-sha=PREVIOUS_SHA256 \
   --target=/absolute/official-target.vsix --target-sha=TARGET_SHA256 \
@@ -101,19 +97,16 @@ A preflight pressure refusal allocates no test fixture or report and launches no
 Code host; retry explicitly after pressure returns to normal. A later pressure refusal
 retains already allocated fixture/recovery state.
 
-By default, the three sequential native hosts keep their evidence separate:
+The three sequential native hosts prove distinct boundaries:
 
-- The exact candidate activates from its installed payload. Real child-process
-  reservations exercise recovery/refusal; real native warning buttons open Extensions
-  and Settings and return to Rehearsal. Synthetic future metadata is used only for the
-  blocked warning, before artifact download.
-- Candidate installer modules run against the actual older installed version/path and
-  install the official newer target. The installed extension's own automatic options
-  stay off to prevent a competing updater. Explicit fixture permission exercises the
-  installer component, not the complete saved-opt-in/startup flow.
-- Restarting only that disposable profile loads the exact official target and proves
-  recovery of a deliberately abandoned dispatched reservation. This crash-state fixture
-  does not claim that VS Code actually crashed during the preceding install.
+- Candidate payload activation and real child-process reservation recovery/refusal,
+  including native warning actions and return navigation. Synthetic future metadata
+  stops at a refusal before download.
+- Candidate installer components against the older installed extension, using the
+  official downloader/installer. That installation's own update options stay off;
+  this does not prove the complete saved-opt-in/startup flow.
+- Loaded official-target restart and abandoned dispatched-reservation recovery.
+  The controlled crash-state fixture is not an observed editor crash.
 
 For a missing proof, `--lanes=candidate` runs only the candidate host;
 `--lanes=historical` runs the install and restart hosts in the same disposable profile.
@@ -133,7 +126,7 @@ state remains available for recovery.
 A private candidate sharing a public version has a distinct checksum and is never a
 replacement public artifact. This verifier does not establish a complete candidate
 activation upgrade, native accessibility, CLI automatic updates or database behavior.
-Qualification and publication still follow the existing exact-artifact release steps.
+Qualification and publication follow the exact-artifact steps above.
 
 ## Maintained packaging dependency
 

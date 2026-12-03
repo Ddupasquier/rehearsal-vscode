@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.32 — Clearer documentation
+
+- Shorten the README and workbench guide, consolidate reference information, and
+  remove internal development records from public documentation.
+- Clarify privacy, support and release guidance; identify the Prisma 8 integration
+  as an RC profile alongside retained Prisma 7 support.
+- Add privacy regression coverage to the existing documentation checks.
+  Runtime behavior and dependencies are unchanged from 0.1.31.
+
 ## 0.1.31 — Prisma 8 compiled graph review
 
 - Add separate negotiated Prisma 8 rc.25 graph identities and format 7 baseline review alongside existing Prisma Migrate 7.10.1 and Drizzle support.
