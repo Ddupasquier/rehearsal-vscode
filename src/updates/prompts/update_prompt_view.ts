@@ -1,4 +1,6 @@
 /** Update-choice presentation only. No editor, network or installation capability. */
+import { isPublishedVersion } from "../advisory/update_advisory.js";
+
 export interface AutomaticUpdatePreferences {
   readonly extension: boolean;
   readonly cli: boolean;
@@ -74,12 +76,12 @@ export const validateUpdatePromptContent = (
       (!record(value.core) ||
         (value.core.installed !== null &&
           !boundedText(value.core.installed, 80)) ||
-        !boundedText(value.core.available, 80) ||
+        !isPublishedVersion(value.core.available) ||
         typeof value.core.eligible !== "boolean")) ||
     (value.extension !== null &&
       (!record(value.extension) ||
         !boundedText(value.extension.installed, 80) ||
-        !boundedText(value.extension.available, 80)))
+        !isPublishedVersion(value.extension.available)))
   )
     throw new Error("The update prompt is invalid or too large.");
 };
@@ -133,6 +135,11 @@ export const renderUpdatePromptDocument = (
     primary = false,
   ) =>
     `<button id="${id}" type="button" class="button button--${primary ? "primary" : "secondary"}" data-update-choice="${choice}">${label}</button>`;
+  const releaseLink = (component: "core" | "extension", version: string) =>
+    `https://github.com/Ddupasquier/rehearsal-${component === "core" ? "db" : "vscode"}/releases/tag/v${encodeURIComponent(version)}`;
+  const link = (url: string, label: string) =>
+    `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  const hasUpdates = content.core !== null || content.extension !== null;
   return `<!doctype html>
 <html lang="en"><head>
   <meta charset="UTF-8" />
@@ -141,10 +148,10 @@ export const renderUpdatePromptDocument = (
   <link rel="stylesheet" href="${escapeHtml(assets.stylesheetUri)}" />
   <title>Rehearsal updates</title>
 </head><body class="review-panel"><main class="review-panel__main">
-  <header class="review-panel__header"><p class="eyebrow">Rehearsal · ${escapeHtml(content.workspaceName)}</p><h1 id="update-prompt-heading" tabindex="-1">Keep Rehearsal up to date</h1><p>Review available updates and choose how future updates work. CLI and extension preferences are independent.</p><p>Release channel: <strong>${content.channel === "preview" ? "Preview" : "Stable"}</strong></p></header>
+  <header class="review-panel__header"><p class="eyebrow">Rehearsal · ${escapeHtml(content.workspaceName)}</p><h1 id="update-prompt-heading" tabindex="-1">${hasUpdates ? "New Rehearsal updates available" : "Keep Rehearsal up to date"}</h1><p>Review available updates and choose how future updates work. CLI and extension preferences are independent.</p><p>Release channel: <strong>${content.channel === "preview" ? "Preview" : "Stable"}</strong></p></header>
   <div class="resource-list update-release-list">
-    ${content.core === null ? "" : `<section class="surface"><div class="surface-heading"><span><small>Rehearsal CLI</small><h2>${escapeHtml(content.core.installed ?? "Installed version not verified")} → ${escapeHtml(content.core.available)}</h2></span></div><p>${content.core.eligible ? "A compatible published CLI update is available for this project." : "This CLI update needs manual compatibility or installation review. It will not be installed automatically from this prompt."}</p></section>`}
-    ${content.extension === null ? "" : `<section class="surface"><div class="surface-heading"><span><small>VS Code extension</small><h2>${escapeHtml(content.extension.installed)} → ${escapeHtml(content.extension.available)}</h2></span></div><p>Only a verified official VSIX is eligible for installation. Updating does not force a reload of this window.</p></section>`}
+    ${content.core === null ? "" : `<section class="surface"><div class="surface-heading"><span><small>Rehearsal CLI</small><h2>${escapeHtml(content.core.installed ?? "Installed version not verified")} → ${escapeHtml(content.core.available)}</h2></span></div><p>${content.core.eligible ? "A compatible published CLI update is available for this project." : "This CLI update needs manual compatibility or installation review. It will not be installed automatically from this prompt."}</p><p>${link(releaseLink("core", content.core.available), "CLI release notes")} · ${link("https://ddupasquier.github.io/rehearsal-db/updating/", "How to update the CLI")}</p></section>`}
+    ${content.extension === null ? "" : `<section class="surface"><div class="surface-heading"><span><small>VS Code extension</small><h2>${escapeHtml(content.extension.installed)} → ${escapeHtml(content.extension.available)}</h2></span></div><p>A newer extension version is available. Only a verified official VSIX is eligible for installation. Updating does not force a reload of this window.</p><p>${link(releaseLink("extension", content.extension.available), "Extension release notes")} · ${link("https://ddupasquier.github.io/rehearsal-db/updating/#vs-code-extension", "How to update the extension")}</p></section>`}
   </div>
   <section class="surface"><h2>Your update preferences</h2>
     <div class="update-preference"><label class="resource-protection"><input id="automatic-extension" type="checkbox"${content.automatic.extension ? " checked" : ""} aria-describedby="automatic-extension-description" /><span>Automatically keep the Rehearsal extension up to date</span></label>

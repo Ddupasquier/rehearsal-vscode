@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Make available CLI and extension updates clear in the update notice, with links
+  to their release notes and update instructions.
+
 ## 0.1.32 — Clearer documentation
 
 - Shorten the README and workbench guide, consolidate reference information, and
