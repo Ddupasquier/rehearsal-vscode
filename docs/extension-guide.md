@@ -47,6 +47,10 @@ default; installation requires an explicit option and never starts a database.
 
 ### Install from Marketplace
 
+Starter **0.1.31** is available on the official Marketplace listing and through the
+[official GitHub VSIX](#direct-github-installation). Both channels distribute the
+same verified artifact.
+
 1. Open your application's folder in VS Code—the one containing `package.json` and
    your migrations. If it does not already use Rehearsal, run this in that project's terminal:
 
@@ -72,7 +76,9 @@ Starter **0.1.31 / Core 2.4.0** adds the separately negotiated
 **Prisma Migrate 7.10.1** support. SQLite retains the workflow introduced in
 **0.1.29 / Core 2.3.0**. Check the
 [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/) and
-published artifacts before selecting either version.
+published artifacts before selecting either version. Core **2.4.0** is published
+on npm under `latest`; the new Prisma 8 workflows require that compatible Core
+release. Starter **0.1.31** is published on both the Marketplace and GitHub.
 
 PostgreSQL Drizzle review, introduced in **0.1.27 / Core 2.2.0**, requires
 **Drizzle Kit 0.31.11, ORM 0.45.4 and pg 8.23.1**, with format 4 baselines and
@@ -128,9 +134,14 @@ navigation are unavailable for compiled operations. Core performs the rehearsal
 inside its owned disposable database and bounded process; the editor never loads
 `prisma.config.ts` or migration author TypeScript.
 
-Native Windows execution remains unsupported. Existing WSL 2 preview evidence
-for earlier SQL/PostgreSQL workflows does not qualify the new Prisma 8 path;
-Prisma 8 host-specific acceptance is recorded with its release evidence; do not infer it from another workflow.
+The qualified native Prisma 8 scope for this exact release is **Ubuntu 24.04 x64,
+PostgreSQL 17, Node.js 24 and VS Code 1.143.0**, as recorded in its
+[exact-artifact release evidence](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.31).
+This does not qualify other hosts, Node lines or Prisma versions. The pinned
+**8.0.0-rc.25** packages, fixed profile and supported graph restrictions above
+remain required. Native Windows execution remains unsupported. Existing WSL 2
+preview evidence for earlier SQL/PostgreSQL workflows does not qualify Prisma 8;
+macOS and WSL 2 Prisma 8 native execution remain unqualified.
 
 ### SQLite file workflows
 
@@ -152,14 +163,14 @@ SQLite; use the released capability catalog for current qualification limits.
 
 ### Direct GitHub installation
 
-The reviewed VSIX is an alternative to Marketplace. For **0.1.31**, use the official
+The reviewed VSIX is an alternative to Marketplace. For **0.1.31**, the official
 [0.1.31 GitHub release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.31)
-only when it publishes `rehearsal-db-0.1.31.vsix` and `SHA256SUMS`. A draft or source
-version does not prove availability. If either asset is absent, publication has not
-completed; do not substitute an engineering candidate's checksum. Marketplace may
-list a different version.
-The [previous 0.1.29 release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.29)
-retains its original assets for rollback.
+provides `rehearsal-db-0.1.31.vsix` and `SHA256SUMS`. Download both from that release
+and verify the checksum before installation; do not substitute an engineering
+candidate's checksum. Marketplace **0.1.31** and this GitHub release distribute
+the same verified VSIX.
+The [previous 0.1.30 release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.30)
+retains its original VSIX and `SHA256SUMS` assets for rollback.
 
 1. Download `rehearsal-db-0.1.31.vsix` and `SHA256SUMS` from the same official release.
 2. Calculate the downloaded VSIX's SHA-256:
