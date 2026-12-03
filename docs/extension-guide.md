@@ -146,6 +146,9 @@ Use Marketplace **Update**, a verified GitHub VSIX, or **Rehearsal: Check for
 Updates**. The dashboard's **Extension** badge shows the loaded extension version
 separately from **Core**. Unchecked/offline availability remains unknown; an
 installed update may need a later reload before it becomes the loaded version.
+From Starter 0.1.33, when a newer CLI or extension release is confirmed, the notice shows both
+versions and links to that release's notes and update instructions. Opening a link
+does not install anything or save automatic-update preferences.
 
 Optional metadata checks need consent. Checks alone do not authorize installation.
 The update prompt offers independent extension and CLI automatic-update choices,

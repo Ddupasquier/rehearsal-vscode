@@ -104,6 +104,102 @@ afterEach(() => {
 });
 
 describe("independent update preferences view", () => {
+  it("shows newer versions with their exact official release and update guidance links", () => {
+    const html = renderUpdatePromptDocument(content(), assets);
+    expect(html).toContain("New Rehearsal updates available");
+    expect(html).toContain("1.0.0 → 1.0.1");
+    expect(html).toContain("0.1.17 → 0.1.18");
+    const links = [
+      ...html.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/gu),
+    ].map(([, href, label]) => ({ href, label }));
+    expect(links).toEqual([
+      {
+        href: "https://github.com/Ddupasquier/rehearsal-db/releases/tag/v1.0.1",
+        label: "CLI release notes",
+      },
+      {
+        href: "https://ddupasquier.github.io/rehearsal-db/updating/",
+        label: "How to update the CLI",
+      },
+      {
+        href: "https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.18",
+        label: "Extension release notes",
+      },
+      {
+        href: "https://ddupasquier.github.io/rehearsal-db/updating/#vs-code-extension",
+        label: "How to update the extension",
+      },
+    ]);
+    expect(
+      html.match(/target="_blank" rel="noopener noreferrer"/gu),
+    ).toHaveLength(4);
+  });
+  it.each(["core", "extension"] as const)(
+    "omits links for %s when that component has no available update",
+    (component) => {
+      const html = renderUpdatePromptDocument(
+        { ...content(), [component]: null },
+        assets,
+      );
+      expect(html).not.toContain(
+        component === "core" ? "CLI release notes" : "Extension release notes",
+      );
+      expect(html).toContain(
+        component === "core" ? "Extension release notes" : "CLI release notes",
+      );
+    },
+  );
+  it("does not imply an available release when only configuring preferences", () => {
+    const html = renderUpdatePromptDocument(
+      { ...content(), core: null, extension: null },
+      assets,
+    );
+    expect(html).toContain("Keep Rehearsal up to date");
+    expect(html).not.toContain("New Rehearsal updates available");
+    expect(html).not.toContain("release notes");
+  });
+  it.each(["core", "extension"] as const)(
+    "rejects invalid %s release versions before constructing external links",
+    (component) => {
+      for (const available of [
+        '1.0.1" onclick="bad()',
+        "https://example.invalid/",
+        "1.0.1/../../other",
+        "01.0.1",
+        "1.0.1-rc.01",
+        "1.0.1\n",
+      ]) {
+        const current = content();
+        expect(() =>
+          renderUpdatePromptDocument(
+            {
+              ...current,
+              [component]: { ...current[component], available },
+            },
+            assets,
+          ),
+        ).toThrow();
+      }
+    },
+  );
+  it("retains the exact checked prerelease version in official release links", () => {
+    const html = renderUpdatePromptDocument(
+      {
+        ...content(),
+        core: {
+          installed: "1.0.1-rc.1",
+          available: "1.0.1-rc.2",
+          eligible: true,
+        },
+        extension: null,
+        channel: "preview",
+      },
+      assets,
+    );
+    expect(html).toContain(
+      'href="https://github.com/Ddupasquier/rehearsal-db/releases/tag/v1.0.1-rc.2"',
+    );
+  });
   it("starts with independent unchecked opt-ins and explains their separate scope", () => {
     const html = renderUpdatePromptDocument(content(), assets);
     expect(html).toContain(
