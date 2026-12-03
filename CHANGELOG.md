@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.33 — Update notices
 
 - Make available CLI and extension updates clear in the update notice, with links
   to their release notes and update instructions.
