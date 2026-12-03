@@ -23,23 +23,33 @@ project readiness and local resource status.
 
 ## Available in free Starter
 
-| Your next step              | What you can do today                                                                                                                                                                                                                          |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Understand your project** | Review detected settings, compatibility and readiness, then follow [guided setup](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#project-setup-and-runtime-review).                                         |
-| **Review migrations**       | Filter SQL, Prisma and Drizzle migrations, record review, inspect [static warnings](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#static-migration-insights) and open exact SQL inputs.                    |
-| **Rehearse changes**        | Run a full rehearsal, apply approved migrations without a reset, verify databases or open a [hands-on application session](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#what-the-workbench-shows).        |
-| **Keep useful evidence**    | Browse baselines and privacy, Storage and data-shape evidence; compare summaries and [export redacted reports](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#what-the-workbench-shows).                    |
-| **Recover and cancel**      | Follow persistent failure explanations, open unchanged attempted inputs and track or cancel [editor-owned operations](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#what-the-workbench-shows).             |
-| **Manage resources**        | Inspect ownership and available usage metrics, review protection settings and [preview cleanup](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#project-setup-and-runtime-review).                           |
-| **Use SQLite files**        | Review SQLite readiness and baselines, then enable or pause the owned file [without a VM](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#sqlite-file-workflows).                                            |
-| **Shut down the VM**        | Review affected workloads, confirm [supported VM shutdown](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#vm-shutdown), then return with **Back to Rehearsal**.                                             |
-| **Configure and update**    | Review exact configuration diffs, save display profiles and choose independent [extension/Core update preferences](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#keep-the-canonical-installation-current). |
+| Your next step              | What you can do today                                                                                                                                                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Understand your project** | Review detected settings, compatibility and readiness, then follow [guided setup](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#project-setup-and-runtime-review).                                               |
+| **Review migrations**       | Filter SQL, Prisma Migrate 7.10.1, Prisma 8 and Drizzle migrations, record review, inspect [static warnings](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#static-migration-insights) and open exact SQL inputs. |
+| **Rehearse changes**        | Run a full rehearsal, apply approved migrations without a reset, verify databases or open a [hands-on application session](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#what-the-workbench-shows).              |
+| **Keep useful evidence**    | Browse baselines and privacy, Storage and data-shape evidence; compare summaries and [export redacted reports](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#what-the-workbench-shows).                          |
+| **Recover and cancel**      | Follow persistent failure explanations, open unchanged attempted inputs and track or cancel [editor-owned operations](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#what-the-workbench-shows).                   |
+| **Manage resources**        | Inspect ownership and available usage metrics, review protection settings and [preview cleanup](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#project-setup-and-runtime-review).                                 |
+| **Use SQLite files**        | Review SQLite readiness and baselines, then enable or pause the owned file [without a VM](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#sqlite-file-workflows).                                                  |
+| **Shut down the VM**        | Review affected workloads, confirm [supported VM shutdown](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#vm-shutdown), then return with **Back to Rehearsal**.                                                   |
+| **Configure and update**    | Review exact configuration diffs, save display profiles and choose independent [extension/Core update preferences](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#keep-the-canonical-installation-current).       |
 
 The [complete capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
 records published versions and verified scope. The
 [public roadmap](https://ddupasquier.github.io/rehearsal-db/roadmap/) separately identifies
 intended, queued and paused work. New database targets and container engines take
 priority over further ORM integrations.
+
+**Prisma 8 and Prisma Migrate 7.10.1 are supported separately.** Starter **0.1.31**
+uses Core **2.4.0** to review compiled PostgreSQL migration graphs from the pinned
+Prisma ORM **8.0.0-rc.25** toolchain. This is a release-candidate Prisma profile,
+not a stable Prisma 8 compatibility claim. Existing Prisma Migrate 7.10.1 SQL
+history and format 3 baselines remain available alongside the new format 7 graphs.
+See [Prisma compatibility](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#prisma-8-compiled-graphs)
+for configuration, qualified scope and limitations. Confirm published availability
+using the Marketplace badge and official releases; a source version alone is not a
+published release.
 
 SQLite support was introduced in Starter **0.1.29** with **Core 2.3.0** for
 [SQLite file workflows](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#sqlite-file-workflows).

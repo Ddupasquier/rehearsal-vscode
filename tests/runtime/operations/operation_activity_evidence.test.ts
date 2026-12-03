@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
+import { pathToFileURL } from "node:url";
+import {
+  ownedProcessState,
+  retireOwnedProcessGroup,
+} from "../../../src/runtime/transport/process_adapter.js";
 import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -60,6 +66,123 @@ function evidence() {
   };
 }
 
+/** The reader's deadline begins after the TypeScript loader has reported readiness. */
+async function runBoundedActivityReader(
+  path: string,
+  moduleUrl = pathToFileURL(
+    resolve("scripts/native/verify-operation-activity.ts"),
+  ).href,
+) {
+  const child = spawn(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "-e",
+      `
+    let reader;
+    const finish = (phase, code) => process.send({ phase }, () => { process.disconnect(); process.exitCode = code; });
+    try {
+      const loaded=await import(process.argv[1]);
+      reader=loaded.readOperationActivityEvidence ?? loaded.default?.readOperationActivityEvidence;
+      if(typeof reader!=="function")throw new Error("Reader unavailable");
+    } catch { finish("startup-failed",1); }
+    if(reader){
+      process.once("message", async message => {
+        if(message!=="read"){finish("invalid-request",1);return;}
+        try {await reader(process.argv[2],process.argv[3]);finish("accepted",0);}
+        catch {finish("refused",1);}
+      });
+      process.send({phase:"ready"});
+    }
+  `,
+      moduleUrl,
+      path,
+      sha256,
+    ],
+    {
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      detached: process.platform !== "win32",
+    },
+  );
+  const closed = once(child, "close");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let killed = false,
+    readerStarted = false,
+    phase = "starting";
+  let failure: Error | undefined;
+  const kill = () => {
+    killed = true;
+    if (child.pid) {
+      try {
+        if (process.platform === "win32") child.kill("SIGKILL");
+        else process.kill(-child.pid, "SIGKILL");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+      }
+    }
+  };
+  const deadline = (milliseconds: number, message: string) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      failure = new Error(message);
+      kill();
+    }, milliseconds);
+  };
+  deadline(
+    10000,
+    "Activity evidence reader did not become ready within its startup bound.",
+  );
+  child.on("message", (message) => {
+    if (!message || typeof message !== "object" || !("phase" in message))
+      return;
+    const observed = message.phase;
+    if (observed === "ready" && phase === "starting") {
+      phase = "reading";
+      readerStarted = true;
+      deadline(
+        3000,
+        "Activity evidence FIFO read exceeded its unchanged three-second bound.",
+      );
+      child.send("read");
+    } else if (
+      ["refused", "accepted", "startup-failed", "invalid-request"].includes(
+        String(observed),
+      )
+    )
+      phase = String(observed);
+  });
+  try {
+    const [code, signal] = await closed;
+    if (failure) throw failure;
+    if (child.pid) {
+      try {
+        process.kill(child.pid, 0);
+        throw new Error(
+          "Activity evidence reader process remained alive after close.",
+        );
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+      }
+    }
+    return { code, signal, killed, readerStarted, phase };
+  } finally {
+    clearTimeout(timer);
+    if (child.exitCode === null && child.signalCode === null) {
+      kill();
+      await closed;
+    }
+    if (process.platform !== "win32")
+      await retireOwnedProcessGroup({
+        probe: () => ownedProcessState(child),
+        send: (signal) => {
+          if (child.pid) process.kill(-child.pid, signal);
+        },
+      });
+  }
+}
+
 describe("independent installed-activity evidence consumer", () => {
   it.skipIf(process.platform === "win32")(
     "refuses a no-writer FIFO without waiting for data or hanging the reader",
@@ -68,23 +191,34 @@ describe("independent installed-activity evidence consumer", () => {
       try {
         const fifo = join(root, "report.pipe");
         await promisify(execFile)("mkfifo", [fifo], { timeout: 3000 });
-        const result = await promisify(execFile)(
-          process.execPath,
-          [
-            "--import",
-            "tsx",
-            resolve("scripts/native/verify-operation-activity.ts"),
-            fifo,
-            sha256,
-          ],
-          { timeout: 3000, killSignal: "SIGKILL", maxBuffer: 4096 },
-        ).catch((error: unknown) => error);
-        expect(result).toMatchObject({ code: 1, killed: false, signal: null });
+        const result = await runBoundedActivityReader(fifo);
+        expect(result).toEqual({
+          code: 1,
+          signal: null,
+          killed: false,
+          readerStarted: true,
+          phase: "refused",
+        });
       } finally {
         await rm(root, { recursive: true, force: true });
       }
     },
+    15000,
   );
+  it("fails closed when the bounded child cannot load its reader, without requesting input", async () => {
+    expect(
+      await runBoundedActivityReader(
+        "unused",
+        "file:///nonexistent/rehearsal-activity-reader.mjs",
+      ),
+    ).toEqual({
+      code: 1,
+      signal: null,
+      killed: false,
+      readerStarted: false,
+      phase: "startup-failed",
+    });
+  }, 15000);
   it("bounds regular-file reads and refuses symlinks or oversized reports", async () => {
     const root = await mkdtemp(join(tmpdir(), "rehearsal-activity-evidence-"));
     try {

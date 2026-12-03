@@ -1,7 +1,7 @@
 import {
   migrationIdentityKey,
   sameDrizzleIdentity,
-  type DrizzleMigrationIdentity,
+  type NativeMigrationIdentity,
 } from "../native/native_migration_contract.js";
 /** Optional, bounded static warnings. Never SQL validity or database safety evidence. */
 import { createHash } from "node:crypto";
@@ -69,7 +69,7 @@ export interface MigrationInsightFinding {
 }
 export interface MigrationInsightEntry extends MigrationSourceInput {
   readonly version?: string;
-  readonly nativeIdentity?: DrizzleMigrationIdentity;
+  readonly nativeIdentity?: NativeMigrationIdentity;
   readonly verdict: Verdict;
   readonly coverage: "recognized_lexical_rules" | "incomplete";
   readonly unknownReasons: readonly UnknownReason[];
@@ -156,6 +156,10 @@ export const parseMigrationInsights = (
   plan: MigrationReviewPlan,
   inspectorVersion: string,
 ): MigrationInsights => {
+  if (plan.targets.some((target) => target.migrationTool?.kind === "prisma8"))
+    throw new Error(
+      "SQL Migration Insights is unavailable for Prisma 8 compiled operations.",
+    );
   if (
     Buffer.byteLength(JSON.stringify(value) ?? "") >
     MIGRATION_INSIGHTS_OUTPUT_BYTES

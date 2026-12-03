@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.31 — Prisma 8 compiled graph review
+
+- Add separate negotiated Prisma 8 rc.25 graph identities and format 7 baseline review alongside existing Prisma Migrate 7.10.1 and Drizzle support.
+- Preserve Core-verified graph order and bind the reviewed baseline prefix to current candidate evidence. Hash identities are never displayed as timestamp versions.
+- Keep SQL Insights and direct SQL navigation unavailable for compiled operations. Core owns execution; the editor does not load Prisma configuration or author TypeScript.
+- Require Core 2.4.0 and its independent Prisma 8 capability. Existing Prisma 7.10.1, Drizzle and SQLite workflows retain their separate contracts; qualified host scope is recorded with each release.
+
 ## 0.1.30 — Documentation and support links
 
 - Repair the Marketplace's Detailed guide link and use public documentation links

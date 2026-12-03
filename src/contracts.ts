@@ -1,6 +1,6 @@
 import type {
   MigrationCutoff,
-  DrizzleMigrationIdentity,
+  NativeMigrationIdentity,
 } from "./migrations/native/native_migration_contract.js";
 import type { NativeMigrationToolBinding } from "./migrations/review/migration_review.js";
 import {
@@ -75,7 +75,7 @@ export interface CandidateTarget {
 
 export interface CandidateMigration {
   readonly version?: string;
-  readonly nativeIdentity?: DrizzleMigrationIdentity;
+  readonly nativeIdentity?: NativeMigrationIdentity;
   readonly name: string;
   readonly filename: string;
   readonly sha256: string;
@@ -92,7 +92,7 @@ export interface CandidatesData {
 }
 
 export interface BaselineData {
-  readonly formatVersion?: 1 | 2 | 3 | 4 | 6;
+  readonly formatVersion?: 1 | 2 | 3 | 4 | 6 | 7;
   readonly engine?: SqliteBaselineEngine;
   readonly nativeMigrations?: NativeMigrationToolBinding;
   readonly generationId: string;
@@ -112,7 +112,7 @@ export interface BaselineData {
     readonly generationId: string;
     readonly createdAt: string | null;
     readonly active: boolean;
-    readonly formatVersion: 1 | 2 | 3 | 4 | 6;
+    readonly formatVersion: 1 | 2 | 3 | 4 | 6 | 7;
     readonly engine?: SqliteBaselineEngine;
     readonly nativeMigrations?: NativeMigrationToolBinding;
     readonly rowCount: number;
@@ -762,6 +762,7 @@ const parseRuntimeEndpoint = (
 };
 
 export interface RuntimeContractOptions {
+  readonly prisma8Migrations?: boolean;
   /** Set only after the installed package and target-scoped report both negotiate SQLite. */
   readonly sqliteTarget?: boolean;
 }

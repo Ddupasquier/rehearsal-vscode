@@ -1,8 +1,8 @@
 {
   "name": "rehearsal-db",
   "displayName": "Rehearsal DB",
-  "description": "See whether database changes are ready for a safe local rehearsal without memorizing CLI commands.",
-  "version": "0.1.30",
+  "description": "Rehearse SQL, Prisma 7, Prisma 8 and Drizzle database changes against isolated local data in VS Code.",
+  "version": "0.1.31",
   "private": true,
   "publisher": "rehearsal-db",
   "license": "SEE LICENSE IN LICENSE",

@@ -14,6 +14,7 @@ const scenarios = Object.freeze({
   "real-consumer": () => require("./native-real-consumer-test.cjs"),
   "sqlite-review": () => require("./native-sqlite-test.cjs"),
   "prisma-review": () => require("./native-prisma-review-test.cjs"),
+  "prisma8-review": () => require("./native-prisma8-review-test.cjs"),
   "workbench-review": () => require("./native-workbench-review-test.cjs"),
   "presentation-review": () => require("./native-workbench-review-test.cjs"),
   "configuration-guidance": () => require("./native-workbench-review-test.cjs"),

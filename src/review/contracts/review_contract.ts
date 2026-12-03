@@ -1,5 +1,5 @@
 import {
-  parseDrizzleMigrationIdentity,
+  parseNativeMigrationIdentity,
   type MigrationCutoff,
 } from "../../migrations/native/native_migration_contract.js";
 import { parseNativeMigrationToolBinding } from "../../migrations/review/migration_review.js";
@@ -341,7 +341,7 @@ const createdAt = (value: unknown): string | null => {
   return value;
 };
 const cutoff = (value: unknown): MigrationCutoff => {
-  if (typeof value !== "string") return parseDrizzleMigrationIdentity(value);
+  if (typeof value !== "string") return parseNativeMigrationIdentity(value);
   if (typeof value !== "string" || !/^\d{14}$/u.test(value))
     throw new ContractError("Baseline migration boundary is invalid.");
   return value;
@@ -349,13 +349,14 @@ const cutoff = (value: unknown): MigrationCutoff => {
 const formatVersion = (
   value: unknown,
   options: RuntimeContractOptions,
-): 1 | 2 | 3 | 4 | 6 => {
+): 1 | 2 | 3 | 4 | 6 | 7 => {
   if (
     value !== 1 &&
     value !== 2 &&
     value !== 3 &&
     value !== 4 &&
-    !(value === 6 && options.sqliteTarget === true)
+    !(value === 6 && options.sqliteTarget === true) &&
+    !(value === 7 && options.prisma8Migrations === true)
   )
     throw new ContractError("Baseline format is unsupported.");
   return value;
@@ -405,13 +406,23 @@ const baselineNativeMetadata = (
     throw new ContractError(
       "Baseline family does not match its reviewed target.",
     );
-  if (input.formatVersion === 3 || input.formatVersion === 4) {
+  if (
+    input.formatVersion === 3 ||
+    input.formatVersion === 4 ||
+    input.formatVersion === 7
+  ) {
     const nativeMigrations = parseNativeMigrationToolBinding(
       input.nativeMigrations,
     );
     if (
       (input.formatVersion === 4) !== (nativeMigrations.kind === "drizzle") ||
-      (input.formatVersion === 4) !==
+      (input.formatVersion === 7) !== (nativeMigrations.kind === "prisma8") ||
+      (input.formatVersion === 7 &&
+        (options.prisma8Migrations !== true ||
+          expectedProvider !== "postgresql" ||
+          parseNativeMigrationIdentity(input.migrationCutoff).kind !==
+            "prisma8")) ||
+      [4, 7].includes(input.formatVersion) !==
         (typeof input.migrationCutoff === "object")
     )
       throw new ContractError(

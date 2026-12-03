@@ -14,7 +14,7 @@ export interface ComparisonSubject {
   readonly label: string;
   readonly kind: "target" | "baseline";
   readonly provider: "supabase" | "postgresql" | "sqlite" | null;
-  readonly formatVersion: 1 | 2 | 3 | 4 | 6 | null;
+  readonly formatVersion: 1 | 2 | 3 | 4 | 6 | 7 | null;
   readonly baselineGenerationId: string | null;
   readonly migrationCutoff: string | null;
   readonly migrationHistorySha256: string | null;
