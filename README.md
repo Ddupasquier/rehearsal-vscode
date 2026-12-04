@@ -24,6 +24,10 @@ the dashboard shows readiness, the next useful action, and local resource status
 - Inspect local resources and preview cleanup before confirming changes.
 - Use SQLite file workflows without a container VM.
 
+With **Starter 1.1** and compatible **Core 2.6**, [offline review](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#project-setup-and-runtime-review)
+keeps validated PostgreSQL/Supabase metadata visible while setup remains **NOT READY**.
+Older Core versions retain their existing setup guidance.
+
 Inspection is read-only. Database operations and cleanup retain their review and
 confirmation steps. Static SQL warnings help review; they do not prove safety and
 are unavailable for Prisma 8 compiled graphs.

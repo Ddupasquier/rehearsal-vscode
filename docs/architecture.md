@@ -312,6 +312,25 @@ Tree and dashboard share cancellable loading with the last completed snapshot re
 Timeouts preserve independently proven facts and offer explicit recovery; placeholders
 and unavailable evidence never become inferred success.
 
+### Capability-negotiated offline review
+
+`runtime/reports/command_capabilities_contract.ts` reads exactly
+`commandCapabilities: 1`. Its configuration-independent `inspect capabilities --json`
+query supplies permission to attempt specific offline reads, never project readiness.
+Unknown, older or invalid contracts retain Doctor's existing setup guidance.
+
+On qualified POSIX hosts, a NOT READY project can retain configuration, baseline,
+candidate and migration-plan review only after every required offline result and its
+version, configuration, privacy scope and migration identities validate. Activity is
+checked before and after inspection. SQLite keeps its separate database-capability
+contract; the general catalog's container-runtime requirements describe PostgreSQL and
+Supabase, not SQLite readiness.
+
+The snapshot remains NOT READY. Offline review exposes no database state, application
+URL, runtime mutation or source-navigation control, and recorded receipts cannot become
+current proof. Native Windows transport guards and older-Core compatibility remain
+unchanged. Installed, rendered, native and accessibility evidence stay separate.
+
 ### Operation dispatch
 
 Allowlisted user actions preview the exact public command and affected writes before a

@@ -78,6 +78,16 @@ export const sandboxSessionPresentation = (
 };
 
 export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
+  if (
+    snapshot.availability === "not_ready" &&
+    snapshot.offlineInspection?.state === "available"
+  )
+    return {
+      label: "Offline review available",
+      detail:
+        "Baseline and migration metadata were inspected. Runtime readiness is still not proven.",
+      tone: "warning",
+    };
   const sqlite = snapshot.databaseCapabilities?.engine.family === "sqlite";
   switch (snapshot.availability) {
     case "loading":

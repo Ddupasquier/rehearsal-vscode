@@ -77,6 +77,26 @@ const completedRun = (proof: boolean): RecentOperationProgress => ({
 });
 
 describe("dashboard guidance", () => {
+  it("labels offline metadata review without granting runtime readiness or completed proof", () => {
+    const offline = snapshot({
+      availability: "not_ready",
+      offlineInspection: { state: "available" },
+      readiness: { state: "NOT READY", passed: 1, failed: 1, checks: [] },
+    });
+    expect(statusFor(offline)).toMatchObject({
+      label: "Offline review available",
+      tone: "warning",
+    });
+    expect(statusFor(offline).detail).toContain("still not proven");
+    expect(verifiedRuntimeState(offline)).toBe("unknown");
+    expect(
+      journeyFor(offline).find((step) => step.label === "Run")?.state,
+    ).toBe("waiting");
+    expect(
+      journeyFor(offline).find((step) => step.label === "Verify")?.state,
+    ).toBe("waiting");
+  });
+
   const unavailable: readonly [
     ProjectSnapshot["availability"],
     string,

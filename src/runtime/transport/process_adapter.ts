@@ -82,6 +82,8 @@ export interface ResolvedRehearsal {
   readonly resourceManagerSchema: 1 | null;
   readonly migrationReviewSchema: 1 | null;
   readonly drizzleMigrationsSchema?: 1 | null;
+  readonly commandCapabilitiesSchema?: 1 | null;
+  readonly commandCapabilitiesAdvertised?: boolean;
   readonly prisma8MigrationsSchema?: 1 | null;
   readonly migrationInsightsSchema: 1 | null;
   readonly configurationReviewSchema: 1 | null;
@@ -291,6 +293,11 @@ export const resolveWorkspaceRehearsal = async (
     resourceManagerSchema: contracts.resourceManager === 1 ? 1 : null,
     migrationReviewSchema: contracts.migrationReview === 1 ? 1 : null,
     drizzleMigrationsSchema: contracts.drizzleMigrations === 1 ? 1 : null,
+    commandCapabilitiesSchema: contracts.commandCapabilities === 1 ? 1 : null,
+    commandCapabilitiesAdvertised: Object.hasOwn(
+      contracts,
+      "commandCapabilities",
+    ),
     prisma8MigrationsSchema: contracts.prisma8Migrations === 1 ? 1 : null,
     migrationInsightsSchema: contracts.migrationInsights === 1 ? 1 : null,
     configurationReviewSchema: contracts.configurationReview === 1 ? 1 : null,

@@ -32,22 +32,23 @@ activity never authorizes signalling another operation. Raw output is not logged
 
 ## Read-only command map
 
-| Need                   | Public command                            | Accepted evidence                                |
-| ---------------------- | ----------------------------------------- | ------------------------------------------------ |
-| Installed package      | `--version --json`                        | Exact name/version                               |
-| Operation barrier      | `activity --json`                         | Busy/idle state, bounded stages and receipts     |
-| Project setup          | `discover --json`                         | Detected facts, suggestions, human decisions     |
-| Readiness              | `doctor --json`                           | Checks and explicit ready/not-ready state        |
-| Reviewed configuration | `explain --json`                          | Validated config and local environment metadata  |
-| Baseline               | `inspect baseline --json`                 | Generation, scope, history, aggregate counts     |
-| Candidate set          | `candidates --json`                       | Complete target/file set and exact digest        |
-| Migration plan         | `inspect plan --json`                     | Independently bound ordered review rows          |
-| Runtime                | `status --json`                           | Per-target structured runtime state              |
-| Resources              | `environments --json`, `resources --json` | Ownership-proven inventory and available metrics |
-| Static SQL findings    | `inspect insights --json`                 | Exact current-plan-bound lexical warnings        |
-| Reviewed SQL source    | `inspect source … --json`                 | Exact current identity/hash; no caller path      |
-| Database features      | `database capabilities --json`            | Validated engine/backend and feature set         |
-| Engine status          | `engine status --json`                    | Selected endpoint and separate VM state          |
+| Need                     | Public command                            | Accepted evidence                                                 |
+| ------------------------ | ----------------------------------------- | ----------------------------------------------------------------- |
+| Installed package        | `--version --json`                        | Exact name/version                                                |
+| Operation barrier        | `activity --json`                         | Busy/idle state, bounded stages and receipts                      |
+| Offline read eligibility | `inspect capabilities --json`             | Advertised command requirements, never readiness or current proof |
+| Project setup            | `discover --json`                         | Detected facts, suggestions, human decisions                      |
+| Readiness                | `doctor --json`                           | Checks and explicit ready/not-ready state                         |
+| Reviewed configuration   | `explain --json`                          | Validated config and local environment metadata                   |
+| Baseline                 | `inspect baseline --json`                 | Generation, scope, history, aggregate counts                      |
+| Candidate set            | `candidates --json`                       | Complete target/file set and exact digest                         |
+| Migration plan           | `inspect plan --json`                     | Independently bound ordered review rows                           |
+| Runtime                  | `status --json`                           | Per-target structured runtime state                               |
+| Resources                | `environments --json`, `resources --json` | Ownership-proven inventory and available metrics                  |
+| Static SQL findings      | `inspect insights --json`                 | Exact current-plan-bound lexical warnings                         |
+| Reviewed SQL source      | `inspect source … --json`                 | Exact current identity/hash; no caller path                       |
+| Database features        | `database capabilities --json`            | Validated engine/backend and feature set                          |
+| Engine status            | `engine status --json`                    | Selected endpoint and separate VM state                           |
 
 Optional commands require their explicit manifest capability and valid dependent
 contracts. Activity is checked before and after project inspection. Busy, stale,
