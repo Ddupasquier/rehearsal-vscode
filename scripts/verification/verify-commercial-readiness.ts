@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
+import { isPublishedVersion } from "../../src/updates/advisory/update_advisory.js";
 
 const root = resolve(__dirname, "../..");
 const requiredFiles = [
@@ -27,6 +28,11 @@ export const commercialReadinessFailures = ({
   manifest: Readonly<Record<string, unknown>>;
   contents: ReadonlyMap<string, string>;
 }): string[] => {
+  const version = manifest.version;
+  const reviewedRelease =
+    isPublishedVersion(version) &&
+    ((manifest.preview === true && /^0\.1\.\d+$/u.test(version)) ||
+      (manifest.preview === false && /^1\.\d+\.\d+$/u.test(version)));
   const commands = Array.isArray(
     (manifest.contributes as { commands?: unknown } | undefined)?.commands,
   )
@@ -39,13 +45,12 @@ export const commercialReadinessFailures = ({
     : [];
   const failures = [
     manifest.private !== true &&
-      "package must remain private before reviewed publication",
-    manifest.preview !== true && "preview metadata is required",
+      "extension package must remain private to prevent npm publication",
+    !reviewedRelease &&
+      "Starter metadata must pair preview true with 0.1.x or preview false with stable 1.x",
     manifest.pricing !== "Free" && "Starter pricing metadata must be Free",
     manifest.license !== "SEE LICENSE IN LICENSE" &&
       "manifest license is incorrect",
-    !/^0\.1\.\d+$/u.test(String(manifest.version)) &&
-      "unexpected Starter preview version",
     ...requiredCommands.map(
       (command) => !commands.includes(command) && `missing command ${command}`,
     ),

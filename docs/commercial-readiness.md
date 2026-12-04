@@ -23,6 +23,11 @@ restrict rights already granted, make Core database capabilities paid-only, inte
 operations, or lock/delete data. Safety, stop, cancellation, recovery, and essential
 evidence remain available. Historical artifacts retain their original terms/checksums.
 
+Starter 1.0.0 is the first non-preview product release. Its supported scope is
+unchanged; Prisma 8 RC and WSL 2 compatibility-preview limits remain specific to
+those profiles. Metadata pairs stable 1.x versions with `preview: false`; historical
+0.1.x previews use `preview: true`. Publication still needs exact-artifact verification.
+
 <a id="required-complimentary-pro-access"></a>
 <a id="complimentary-pro-access-requirement"></a>
 <a id="decisions-still-required"></a>
