@@ -132,7 +132,8 @@ const main = async (): Promise<void> => {
       manifest.name !== expectedManifest.name ||
       manifest.version !== expectedManifest.version ||
       manifest.license !== "SEE LICENSE IN LICENSE" ||
-      manifest.preview !== true ||
+      typeof manifest.preview !== "boolean" ||
+      manifest.preview !== expectedManifest.preview ||
       manifest.pricing !== "Free"
     ) {
       throw new Error(

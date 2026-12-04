@@ -1,6 +1,6 @@
 # Support
 
-Rehearsal for VS Code Starter is free preview software for local development.
+Rehearsal for VS Code Starter is free software for local development.
 Support is best effort through the issue tracker. No purchase or account is
 required. Rehearsal is not a backup system or production emergency service.
 

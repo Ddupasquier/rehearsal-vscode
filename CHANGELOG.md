@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 — Stable Starter
+
+- Graduate Starter from the product-wide Preview label while retaining the free
+  license, best-effort support and existing compatibility limits.
+- Follow stable extension updates; Prisma 8 RC and WSL 2 retain their separate
+  qualification limits.
+
 ## 0.1.33 — Update notices
 
 - Make available CLI and extension updates clear in the update notice, with links

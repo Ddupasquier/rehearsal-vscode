@@ -75,6 +75,62 @@ describe("Starter distribution metadata", () => {
     );
   });
 
+  it.each([
+    { version: "0.1.0", preview: true },
+    { version: "0.1.33", preview: true },
+    { version: "1.0.0", preview: false },
+    { version: "1.2.3", preview: false },
+  ])(
+    "accepts the reviewed release pair $version / preview $preview",
+    (release) => {
+      expect(
+        commercialReadinessFailures({
+          manifest: { ...manifest, ...release },
+          contents,
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  it.each([
+    { version: "0.1.33", preview: false },
+    { version: "1.0.0", preview: true },
+    { version: "1.0.0", preview: "false" },
+    { version: "1.0.0", preview: undefined },
+    { version: "1.0.0-rc.1", preview: false },
+    { version: "1.0.0-rc.1", preview: true },
+    { version: "1.01.0", preview: false },
+    { version: "1.0.0+unreviewed", preview: false },
+    { version: "2.0.0", preview: false },
+    { version: 1, preview: false },
+  ])(
+    "rejects an unsupported release pair $version / preview $preview",
+    (release) => {
+      expect(
+        commercialReadinessFailures({
+          manifest: { ...manifest, ...release },
+          contents,
+        }),
+      ).toContain(
+        "Starter metadata must pair preview true with 0.1.x or preview false with stable 1.x",
+      );
+    },
+  );
+
+  it.each([
+    { version: "0.1.33", preview: true },
+    { version: "1.0.0", preview: false },
+  ])("keeps $version private to npm", (release) => {
+    expect(
+      commercialReadinessFailures({
+        manifest: { ...manifest, ...release, private: false },
+        contents,
+      }),
+    ).toContain(
+      "extension package must remain private to prevent npm publication",
+    );
+  });
+
   it("rejects timed-trial metadata for Starter", () => {
     expect(
       commercialReadinessFailures({

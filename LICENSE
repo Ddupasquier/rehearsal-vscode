@@ -40,10 +40,10 @@ The extension is designed to operate locally and does not include telemetry. Use
 links, package-manager operations, and third-party tools may use their own network services
 and terms. The extension does not provide database hosting, backups, or production support.
 
-6. Preview limitations
+6. Compatibility and support
 
-This is preview software. Features, compatibility, and file formats may change before a
-stable release. Unless an order says otherwise, support is best effort and no service-level
+Supported environments and compatibility limits are described in the documentation
+for each release. Unless an order says otherwise, support is best effort and no service-level
 agreement is included.
 
 7. Warranty and liability
