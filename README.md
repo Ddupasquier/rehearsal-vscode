@@ -6,27 +6,33 @@
 
 <p align="center"><strong>Test database changes before applying them.</strong></p>
 
-Rehearsal helps you review migrations, test them against a disposable local database,
-and understand the result—all from VS Code. The dashboard shows your next step,
-project readiness and local resource status.
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db"><img alt="VS Code Marketplace version" src="https://img.shields.io/visual-studio-marketplace/v/rehearsal-db.rehearsal-db?style=flat-square&label=Starter&labelColor=1c2a34&color=287b5c" /></a>
+</p>
+
+Rehearsal helps you review migrations, try them against disposable local data, and
+inspect the result without leaving VS Code. It uses your project's Rehearsal CLI;
+the dashboard shows readiness, the next useful action, and local resource status.
 
 ## What you can do
 
-- **Review migrations:** browse pending changes and optional static warnings before running them.
-- **Rehearse locally:** test changes against a baseline and review failures and reports.
-- **Manage environments:** open, verify, stop or reset project sandboxes with reviewed actions.
-- **Control resources:** inspect containers and disk usage, then review cleanup before confirming it.
-- **Configure your project:** review detected settings and an exact diff before saving changes.
+- Review SQL, Prisma Migrate **7.10.1**, the pinned **Prisma 8.0.0-rc.25** compiled
+  graph profile, and Drizzle migrations. Each has its own
+  [compatibility limits](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
+- Rehearse changes, verify a database, or open a hands-on application session.
+- Browse baselines, compare environment evidence, and export redacted reports.
+- Inspect local resources and preview cleanup before confirming changes.
+- Use SQLite file workflows without a container VM.
 
-The extension uses your project's Rehearsal CLI. Inspection is read-only; database
-operations and destructive cleanup retain their review and confirmation steps.
-Static warnings help with review; they do not prove a migration is safe.
+Inspection is read-only. Database operations and cleanup retain their review and
+confirmation steps. Static SQL warnings help review; they do not prove safety and
+are unavailable for Prisma 8 compiled graphs.
 
 ## Get started
 
-1. Install [**Rehearsal DB** from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db)
-   (publisher **rehearsal-db**, extension ID `rehearsal-db.rehearsal-db`).
-2. Open your application folder. If Rehearsal is not already installed, run this in its terminal:
+1. Install [**Rehearsal DB**](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db)
+   from publisher **rehearsal-db** (ID `rehearsal-db.rehearsal-db`).
+2. Open your application folder. If it does not already use Rehearsal, run:
 
    ```sh
    npm install --save-dev @rehearsal-db/core
@@ -35,43 +41,35 @@ Static warnings help with review; they do not prove a migration is safe.
 3. Open the Command Palette → **Rehearsal: Open Dashboard**.
 4. Follow **Next best step** to configure your project and baseline.
 
-See [Getting started](https://ddupasquier.github.io/rehearsal-db/getting-started/)
-for baseline setup, or the [installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/)
-for distribution options. Older previews through 0.1.18 need a
-[one-time extension migration](docs/extension-guide.md#move-from-a-preview-through-0118).
+Use the [getting-started guide](https://ddupasquier.github.io/rehearsal-db/getting-started/)
+for baseline setup and the [workbench guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md)
+for daily use. The [installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/)
+covers GitHub VSIX downloads, upgrades, and migration from older previews.
 
-## Requirements and availability
+## Requirements
 
-Use desktop **VS Code 1.101+** on **macOS or Linux**, with **Node.js 22, 24 or 26**
-selected in your project terminal. Container-backed rehearsals also need a supported
-local container engine. Windows uses the **WSL 2 compatibility preview**, with the
-project and tools inside Linux; native Windows execution is unsupported.
+Desktop **VS Code 1.101+** on **macOS or Linux**, with project **Node.js 22, 24 or 26**.
+Container-backed workflows need a supported local engine. Windows uses the **WSL 2
+compatibility preview** with the project and tools inside Linux; native Windows
+execution is unsupported. Individual database and ORM workflows have narrower
+[tested environments](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
 
-**0.1.25 is a release candidate targeting Core 2.0.0.** Source versions do not mean
-publication is complete. Check the [release assets](https://github.com/Ddupasquier/rehearsal-vscode/releases)
-and [upgrade guidance](docs/extension-guide.md#install-and-open-your-project) before upgrading.
+Prisma 8 support is specifically the release-candidate **8.0.0-rc.25** profile,
+alongside retained Prisma Migrate 7.10.1 support. It requires Core **2.4.0** and
+Starter **0.1.31**. See the [Prisma 8 workflow](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#prisma-8-compiled-graphs)
+for its graph restrictions. The [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
+lists current releases and qualification scope.
 
-The candidate adds a prominent **Shut down VM…** control with a workload review and
-confirmation, plus **Back to Rehearsal**. VM shutdown initially supports **macOS Apple
-Silicon, Colima 0.10.3, VZ and the default profile** with a compatible core. It stops
-the shared VM, including other projects' workloads, while preserving data volumes.
-Use **Stop project services** when you only want to stop this project's services.
+## Free Starter and privacy
 
-The separate **0.1.27 source candidate** adds explicit pinned PostgreSQL Drizzle
-journal review, native format 4 baselines and exact reviewed SQL navigation through
-a compatible Core contract. It is not a publication or real SDK/native acceptance
-claim; see the [contract scope](docs/cli-contract-report.md#0127--core-drizzle-contract-candidate).
+All included Starter features are yours **indefinitely at no charge** for personal
+or commercial development. No account, card, or trial is required. Core is MIT-licensed.
 
-## Free Starter, optional updates
+The extension includes no telemetry. Optional release checks need consent; automatic
+extension and CLI updates have separate opt-ins, both off by default. Updates never
+force an editor reload or run a migration.
 
-Starter's included features remain yours **indefinitely at no charge** for personal
-or commercial development. No account, card or trial is required. Core is MIT-licensed;
-future optional Pro features do not revoke existing Starter rights.
-
-The extension includes no telemetry. Release checks require consent; automatic
-extension and compatible CLI updates have separate opt-ins, both off by default.
-No update forces an editor reload or runs a migration.
-
-[Detailed guide](docs/extension-guide.md) ·
-[Privacy](PRIVACY.md) · [License](LICENSE) · [Support](SUPPORT.md) ·
-[Contributing](docs/extension-guide.md#contributing-and-local-development)
+[Privacy](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/PRIVACY.md) ·
+[License](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/LICENSE) ·
+[Support](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/SUPPORT.md) ·
+[Contributing](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#contributing-and-local-development)

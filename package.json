@@ -1,12 +1,12 @@
 {
   "name": "rehearsal-db",
   "displayName": "Rehearsal DB",
-  "description": "See whether database changes are ready for a safe local rehearsal without memorizing CLI commands.",
-  "version": "0.1.28",
+  "description": "Rehearse SQL, Prisma 7, Prisma 8 RC and Drizzle database changes against isolated local data in VS Code.",
+  "version": "1.0.0",
   "private": true,
   "publisher": "rehearsal-db",
   "license": "SEE LICENSE IN LICENSE",
-  "preview": true,
+  "preview": false,
   "pricing": "Free",
   "galleryBanner": {
     "color": "#17252e",
@@ -231,14 +231,15 @@
     }
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json && tsx scripts/build/flat-runtime.ts",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "test": "vitest run",
-    "preview": "tsx scripts/preview-workspace.ts",
-    "test:lab": "tsx scripts/verify-test-lab.ts",
-    "verify:vsix": "tsx scripts/verify-private-vsix.ts",
-    "verify:controller": "tsx scripts/verify-packaged-controller.ts",
-    "commercial:verify": "tsx scripts/verify-commercial-readiness.ts",
+    "preview": "tsx scripts/preview/preview-workspace.ts",
+    "test:lab": "tsx scripts/verification/verify-test-lab.ts",
+    "verify:vsix": "tsx scripts/verification/verify-private-vsix.ts",
+    "verify:controller": "tsx scripts/verification/verify-packaged-controller.ts",
+    "commercial:verify": "tsx scripts/verification/verify-commercial-readiness.ts",
+    "docs:check": "npm run commercial:verify && vitest run tests/verification/commercial_readiness.test.ts && prettier --check \"*.md\" \"docs/**/*.md\"",
     "package:vsix": "npm run build && vsce package",
     "check": "npm run typecheck && npm test && npm run build && npm run verify:controller && npm run format:check",
     "format": "prettier --write .",
@@ -247,13 +248,14 @@
   "devDependencies": {
     "@types/node": "22.20.5",
     "@types/vscode": "1.96.0",
-    "@vscode/vsce": "4.0.0",
+    "@vscode/vsce": "4.1.1",
     "prettier": "^3.9.0",
     "tsx": "^4.20.0",
     "typescript": "7.0.2",
     "vitest": "^5.0.0"
   },
   "overrides": {
-    "@azure/msal-node": "7.1.1"
+    "@azure/msal-node": "7.1.1",
+    "minimatch": "11.0.10"
   }
 }

@@ -1,24 +1,90 @@
 # Changelog
 
-## Unreleased — 0.1.28 offline review candidate
+## Unreleased
 
-- Review validated baseline and migration metadata when runtime readiness is missing, only when Core explicitly advertises the compatible offline contract. Keep NOT READY visible and runtime actions unavailable.
-- Preserve existing source-navigation and native Windows safeguards. Older or unknown Core contracts retain their existing compatible inspection path.
-- Source and controller checks are not native rendering, accessibility or integrated release acceptance; exact installed-pair verification remains separate.
+- Keep validated configuration, baseline and migration review available when Core
+  advertises offline inspection, while runtime readiness remains unproven.
 
-## Unreleased — 0.1.27 Drizzle review candidate
+## 1.0.0 — Stable Starter
+
+- Graduate Starter from the product-wide Preview label while retaining the free
+  license, best-effort support and existing compatibility limits.
+- Follow stable extension updates; Prisma 8 RC and WSL 2 retain their separate
+  qualification limits.
+
+## 0.1.33 — Update notices
+
+- Make available CLI and extension updates clear in the update notice, with links
+  to their release notes and update instructions.
+
+## 0.1.32 — Clearer documentation
+
+- Shorten the README and workbench guide, consolidate reference information, and
+  remove internal development records from public documentation.
+- Clarify privacy, support and release guidance; identify the Prisma 8 integration
+  as an RC profile alongside retained Prisma 7 support.
+- Add privacy regression coverage to the existing documentation checks.
+  Runtime behavior and dependencies are unchanged from 0.1.31.
+
+## 0.1.31 — Prisma 8 compiled graph review
+
+- Add separate negotiated Prisma 8 rc.25 graph identities and format 7 baseline review alongside existing Prisma Migrate 7.10.1 and Drizzle support.
+- Preserve Core-verified graph order and bind the reviewed baseline prefix to current candidate evidence. Hash identities are never displayed as timestamp versions.
+- Keep SQL Insights and direct SQL navigation unavailable for compiled operations. Core owns execution; the editor does not load Prisma configuration or author TypeScript.
+- Require Core 2.4.0 and its independent Prisma 8 capability. Existing Prisma 7.10.1, Drizzle and SQLite workflows retain their separate contracts; qualified host scope is recorded with each release.
+
+## 0.1.30 — Documentation and support links
+
+- Repair the Marketplace's Detailed guide link and use public documentation links
+  that also work from the installed extension README.
+- Refresh bundled privacy, security and support links, retaining the free Starter
+  license, no-telemetry boundary and existing platform qualification limits.
+- Runtime behavior and dependencies are unchanged from 0.1.29.
+
+## 0.1.29 — SQLite file workflows
+
+- Target Core 2.3.0 for SQLite capabilities, versioned baselines and opaque owned-file status
+  independently from PostgreSQL/Supabase features. SQLite views avoid container,
+  Auth/Storage and PostgreSQL-only inspection.
+- Describe SQLite enable/pause/discard as file lifecycle operations. Preserve
+  actionable readiness failures when VS Code's runtime lacks the qualified binding;
+  no Node installation or runtime switch occurs automatically.
+- Show the confirmed SQLite target in Configuration while keeping static discovery
+  suggestions separate. Existing PostgreSQL/Supabase contracts retain their meanings.
+- Keep missing or invalid configuration in setup guidance with capability-aware Core.
+  Read discovery and Doctor before configuration-dependent capabilities or container inspection.
+- Preserve PostgreSQL/Supabase readiness and resource guidance with their existing Doctor reports.
+
+## 0.1.28 — Update recovery
+
+- Explain blocked automatic extension updates and open the relevant native Extensions
+  or Settings view, with a path back to Rehearsal.
+- Recover abandoned reservations only with current ownership and loaded-installation
+  proof; preserve live, malformed, changed and uncertain installation state.
+- Preserve rewritten or replaced temporary VSIX and lock files using both content
+  hashes and file identity, including rapid same-size changes on Windows.
+- Keep Core and extension update consent separate, verify official artifact origin,
+  and retain recovery after uncertain installer outcomes.
+
+- Make shipped Starter capabilities easier to discover in the README, with links
+  to the complete released-capability catalog and separate public roadmap.
+- Require README and documentation updates with every release, and verify the
+  published pages before marking a release complete.
+
+## 0.1.27 — Drizzle journal review
 
 - Review explicit PostgreSQL Drizzle Kit 0.31.11 / ORM 0.45.4 / pg 8.23.1 journal identities and format 4 baselines through the public Core contract. Preserve journal order and exact SQL bytes without rewriting migrations.
 - Open exact reviewed SQL inputs and optional static findings with current candidate/identity/hash checks. Older or unsupported Core contracts refuse native review with update guidance.
-- Candidate source and focused checks do not establish real SDK, rendered editor or database acceptance; paired Lab and exact packaged native evidence remain separate.
+- Keep native migration execution in Core. The reviewed native editor scope is PostgreSQL 17 on Ubuntu 24.04 x64 with Node 24 and VS Code 1.143.0; other SDK/host combinations remain unqualified.
 
-## 0.1.26 — Native migration review candidate
+## 0.1.26 — Native migration review
 
 - Understand opt-in Core Prisma 7.10.1/PostgreSQL migration paths and format 3
   baselines while preserving strict SQL history validation.
 - Keep source navigation bound to the full native path and exact reviewed bytes;
   the extension continues to use Core for migration execution.
-- Independent installed-package and native editor acceptance is pending. Core 2.0.0
+- Qualify native Prisma review for PostgreSQL 17 on Ubuntu 24.04 x64 with Node 24
+  and VS Code 1.143.0; other SDK/host combinations remain unqualified. Core 2.0.x
   and earlier do not provide this native migration capability.
 
 ## 0.1.25 — VM shutdown and Back navigation

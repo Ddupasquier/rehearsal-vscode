@@ -1,15 +1,15 @@
 import * as vscode from "vscode";
-import { RehearsalTreeProvider } from "./tree_provider.js";
-import { RehearsalWorkspacePanels } from "./workspace_panel.js";
-import { RehearsalWorkspaceActions } from "./workspace_actions.js";
-import { AutomaticDashboardController } from "./automatic_dashboard.js";
-import { createUpdateAdvisory } from "./update_advisory_host.js";
-import { RehearsalReviewPanels } from "./review_panel.js";
-import { AutomaticUpdateScheduler } from "./automatic_update_scheduler.js";
-import { readAutomaticUpdateSettings } from "./automatic_update_settings.js";
-import { openBundledDocument } from "./bundled_documents.js";
-import { LEGACY_EXTENSION_ID } from "./extension_identity.js";
-import { createLegacyExtensionGuard } from "./extension_migration.js";
+import { RehearsalTreeProvider } from "./workspace/tree/tree_provider.js";
+import { RehearsalWorkspacePanels } from "./workspace/dashboard/workspace_panel.js";
+import { RehearsalWorkspaceActions } from "./workspace/actions/workspace_actions.js";
+import { AutomaticDashboardController } from "./workspace/dashboard/automatic_dashboard.js";
+import { createUpdateAdvisory } from "./updates/advisory/update_advisory_host.js";
+import { RehearsalReviewPanels } from "./review/panels/review_panel.js";
+import { AutomaticUpdateScheduler } from "./updates/automatic/automatic_update_scheduler.js";
+import { readAutomaticUpdateSettings } from "./updates/automatic/automatic_update_settings.js";
+import { openBundledDocument } from "./workspace/dashboard/bundled_documents.js";
+import { LEGACY_EXTENSION_ID } from "./updates/identity/extension_identity.js";
+import { createLegacyExtensionGuard } from "./updates/identity/extension_migration.js";
 
 const DOCUMENTATION_URL = "https://ddupasquier.github.io/rehearsal-db/";
 

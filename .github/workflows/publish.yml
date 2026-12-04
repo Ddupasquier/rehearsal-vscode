@@ -1,0 +1,88 @@
+name: Publish Marketplace
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published, qualified stable tag (for example v1.0.0)
+        required: true
+        type: string
+      expected_sha256:
+        description: SHA-256 of the exact qualified VSIX
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-rehearsal-db
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'Ddupasquier/rehearsal-vscode' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify and download the qualified public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_HOST: github.com
+        run: node --import tsx scripts/release/marketplace.ts prepare
+      - uses: actions/upload-artifact@v7
+        with:
+          name: marketplace-vsix-${{ github.run_id }}
+          path: ${{ runner.temp }}/marketplace-vsix/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: prepare
+    if: github.repository == 'Ddupasquier/rehearsal-vscode' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: marketplace-vsix-${{ github.run_id }}
+          path: ${{ runner.temp }}/marketplace-vsix/
+      - name: Verify the locked publishing client
+        run: |
+          npm audit --audit-level=high
+          npm audit signatures
+          test "$(npx --no-install vsce --version)" = '4.1.1'
+      - name: Recheck release source and exact transferred bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_HOST: github.com
+        run: node --import tsx scripts/release/marketplace.ts verify
+      - name: Publish the existing archive using Trusted Publishing
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          env -u VSCE_PAT npx --no-install vsce publish --oidc --packagePath "$RUNNER_TEMP/marketplace-vsix/rehearsal-db-${RELEASE_TAG#v}.vsix"

@@ -1,653 +1,345 @@
 # Rehearsal extension guide
 
-Detailed installation, updates, feature behavior and contributor instructions.
-For a quick start, see the [extension overview](../README.md).
+This guide explains the VS Code workbench. Start with the [README](../README.md)
+for an overview or the [installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/)
+for Marketplace, GitHub VSIX, prerequisites, and Windows/WSL setup.
 
 ## On this page
 
-- [Install and open your project](#install-and-open-your-project)
-- [Install from a GitHub VSIX](#direct-github-installation)
-- [Set up Node.js](#node-setup-and-runtime-selection)
+- [Open your project](#install-and-open-your-project)
+- [Compatibility and updates](#core-compatibility-and-upgrades)
+- [Prisma 8 compiled graphs](#prisma-8-compiled-graphs)
+- [SQLite files](#sqlite-file-workflows)
 - [Move from an older preview](#move-from-a-preview-through-0118)
-- [Manage updates](#keep-the-canonical-installation-current)
 - [Use the workbench](#what-the-workbench-shows)
-- [Shut down the VM](#vm-shutdown--0125-release-candidate)
-- [Contribute and test locally](#contributing-and-local-development)
-- [Licensing and support](#licensing-and-planned-editions)
-- [Supported environments](#product-boundary)
+- [Set up and manage resources](#project-setup-and-runtime-review)
+- [Shut down the VM](#vm-shutdown)
+- [Contribute](#contributing-and-local-development)
+- [License and support](#licensing-and-planned-editions)
 
 ## Install and open your project
 
 ### Before you start
 
-| Requirement      | What you need                                                      |
-| ---------------- | ------------------------------------------------------------------ |
-| Editor           | Desktop VS Code 1.101 or newer                                     |
-| Operating system | macOS or Linux; Windows uses the WSL 2 preview below               |
-| Project runtime  | Node.js 22, 24 or 26 in the project terminal                       |
-| Database runtime | A supported local container engine for container-backed rehearsals |
-| Project          | Your application folder, containing `package.json` and migrations  |
+Use desktop VS Code with a trusted local application folder and a project-local
+`@rehearsal-db/core` installation. Container-backed workflows need a supported
+local engine; SQLite does not. You do not need this source repository or Test Lab.
 
-You do **not** need the extension source checkout, an extension build or Test Lab.
-See [Node setup](#node-setup-and-runtime-selection) if your terminal is not ready.
+The [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+owns exact runtime, database, ORM, and tested-host requirements.
 
 ### Windows: use WSL 2
 
-For Windows desktop use, open the project with **Remote - WSL** in a WSL 2 Linux
-distribution and install Rehearsal into that Linux extension host. Keep project files,
-Linux Node and the local Docker engine on the Linux side, not under `/mnt/c`. Follow
-the [Windows setup guide](https://ddupasquier.github.io/rehearsal-db/getting-started/#windows-use-a-wsl-2-linux-workspace).
-Since 0.1.21, native Windows inspection and foreground actions refuse before any CLI child
-process is launched; its guidance is not a claim that native Windows database runtime works.
-WSL remains a compatibility preview: Linux/WSL core fixture proof does not certify a
-native Remote-WSL editor walkthrough or Supabase/Auth/Storage in that environment.
-Optional [OS-specific setup helpers](https://github.com/Ddupasquier/rehearsal-db/blob/main/installers/README.md)
-provide separate Windows/WSL, macOS and Linux entry points. They check prerequisites by
-default; installation requires an explicit option and never starts a database.
+Use **Remote - WSL**, with the extension, project files, Linux Node, and engine
+inside the same WSL 2 distribution. Keep the project on its Linux filesystem,
+not `/mnt/c`. Follow [Windows setup](https://ddupasquier.github.io/rehearsal-db/getting-started/#windows-use-a-wsl-2-linux-workspace).
+WSL is a compatibility preview; native Windows execution is unsupported.
 
 ### Install from Marketplace
 
-1. Open your application's folder in VS Code—the one containing `package.json` and
-   your migrations. If it does not already use Rehearsal, run this in that project's terminal:
+Install [Rehearsal DB](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db)
+(ID `rehearsal-db.rehearsal-db`) and open your application's folder. Install Core
+there if needed:
 
-   ```bash
-   npm install --save-dev @rehearsal-db/core
-   ```
+```sh
+npm install --save-dev @rehearsal-db/core
+```
 
-2. Open **Extensions** and search **`@id:rehearsal-db.rehearsal-db`**, or open the
-   [official Rehearsal DB listing](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db).
-   Confirm publisher **`rehearsal-db`** and the full extension ID, then choose **Install**.
-   The legacy ID `rehearsal-db.rehearsal` is a different package; follow the migration
-   steps below if it is already installed. For a direct download instead, use the
-   verified GitHub VSIX instructions below.
-3. Review Workspace Trust. Open the Command Palette and choose
-   **Rehearsal: Open Dashboard**, or use the dashboard button in the Rehearsal sidebar.
-4. Follow **Next best step**. Review detected facts and the active configuration;
-   operational actions still show their exact CLI command and required confirmations.
+Choose **Rehearsal: Open Dashboard** from the Command Palette, then follow
+**Next best step**. The dashboard also opens from the Rehearsal sidebar. A trusted
+single-folder project opens it once per editor session; turn off
+`rehearsal.openDashboardAutomatically` if you prefer manual opening. Multi-root
+workspaces require you to choose the project.
 
 ### Core compatibility and upgrades
 
-The **0.1.25 release candidate** targets core **2.0.0**; `0.1.0-rc.4` remains
-the minimum core contract. A source version is not proof of npm publication.
-Before explicitly upgrading a 1.x project, review the core
-[upgrade notes](https://github.com/Ddupasquier/rehearsal-db/blob/main/CHANGELOG.md):
-omitted lifecycle settings now stop database targets after a run or application
-exit, preserving data volumes and reconstruction receipts. Explicit
-`keep-until-stop` remains available. Automatic CLI updates do not cross major versions.
-The new persistent migration diagnoses require core 1.0.2; an older compatible
-package cannot supply that evidence.
-Confirm the target appears on npm before selecting it. Follow [Getting started](https://ddupasquier.github.io/rehearsal-db/getting-started/)
-for safe setup and baseline inputs.
+The extension checks the installed Core's versioned capabilities before offering
+features. A compatible older Core may lack newer features without being broken.
+See the [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
+for published versions and the
+[compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+for exact supported combinations. Prisma Migrate **7.10.1** and the pinned
+**Prisma 8.0.0-rc.25** profile remain separate workflows.
+
+An incompatible Core shows **Update Rehearsal** with the exact package-manager
+command and affected files. Approve the review to run it in the project terminal.
+External package updates are detected without reloading VS Code. Before a manual
+1.x → 2.x Core upgrade, read the [upgrade notes](https://github.com/Ddupasquier/rehearsal-db/blob/main/CHANGELOG.md):
+omitted lifecycle settings now stop targets after a run or application exit while
+preserving data volumes. Explicit `keep-until-stop` remains available. Automatic
+CLI updates do not cross major versions.
+
+### Prisma 8 compiled graphs
+
+Starter **0.1.31 / Core 2.4.0** supports the exact Prisma ORM and PostgreSQL
+**8.0.0-rc.25** toolchain alongside Prisma Migrate **7.10.1**. This is a
+release-candidate profile, not a general stable Prisma 8 compatibility claim.
+Rehearsal does not upgrade your Prisma dependencies automatically.
+
+The initial scope is one connected, linear PostgreSQL application-space graph
+from empty state with default policies. Branches, extension spaces,
+invariant-bearing migrations, and policy changes are unsupported. See
+[configuration](https://ddupasquier.github.io/rehearsal-db/configuration/) and
+[compatibility](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+for exact inputs and tested hosts. The native release qualification is Ubuntu
+24.04 x64, PostgreSQL 17, Node 24, and VS Code 1.143.0; macOS and WSL Prisma 8
+native execution remain unqualified.
+
+The dashboard preserves Core's graph order and hash identities. Graph rows are
+searchable by hash and excluded from date filters because they have no timestamp.
+They use format 7 baselines; Prisma Migrate 7.10.1 retains SQL history and format 3.
+Compiled graphs do not offer SQL Insights, impact measurement, or direct SQL source
+navigation. Core executes the rehearsal; the editor never evaluates Prisma
+configuration or migration author TypeScript.
+
+### SQLite file workflows
+
+Configure SQLite using the [SQLite guide](https://ddupasquier.github.io/rehearsal-db/sqlite/).
+The dashboard distinguishes **file enabled** from **paused**. Pausing preserves
+sandbox edits and does not close another application's SQLite connections.
+Discard is the separate reviewed operation that removes the owned file.
+
+Inspection uses VS Code's runtime, which can differ from terminal Node. If its
+SQLite binding is unavailable, the dashboard stays **NOT READY** with guidance;
+Rehearsal does not install or switch Node. PostgreSQL analysis, Supabase Auth/Storage,
+container cleanup, and VM controls do not apply to SQLite. Exact binding and host
+qualification lives in the [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
 
 ### Direct GitHub installation
 
-The reviewed VSIX is an alternative to Marketplace. Source **0.1.25** is a release
-candidate until the official [0.1.25 GitHub release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.25)
-provides `rehearsal-db-0.1.25.vsix` and `SHA256SUMS`. If those assets are absent,
-publication has not completed; do not substitute an engineering candidate's checksum.
-The [previous 0.1.24 release](https://github.com/Ddupasquier/rehearsal-vscode/releases/tag/v0.1.24)
-retains its original assets and does not contain the new VM controls.
-
-1. Download `rehearsal-db-0.1.25.vsix` and `SHA256SUMS` from the same official release.
-2. Calculate the downloaded VSIX's SHA-256:
-
-   **macOS**
-
-   ```sh
-   shasum -a 256 /path/to/rehearsal-db-0.1.25.vsix
-   ```
-
-   **Linux**
-
-   ```sh
-   sha256sum /path/to/rehearsal-db-0.1.25.vsix
-   ```
-
-3. Compare the result with `SHA256SUMS`. **Stop if they differ.**
-4. In VS Code, choose **Extensions → … → Install from VSIX…** and select the verified file.
-5. Save your work and reload the extension host only if VS Code asks.
-
-If the `code` command is available, step 4 can instead use:
-
-```sh
-code --install-extension /absolute/path/to/rehearsal-db-0.1.25.vsix --force
-```
-
-[Back to navigation](#on-this-page)
+For a verified VSIX download, checksum instructions, upgrade, or rollback, use the
+[installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/). Download
+only from [official releases](https://github.com/Ddupasquier/rehearsal-vscode/releases)
+and stop if the checksum differs. Save your work before any requested reload.
 
 ### Node setup and runtime selection
 
-Read-only dashboard inspection runs the workspace's installed Rehearsal CLI with
-VS Code's bundled Node executable. It does not need to discover a second Node
-installation on your `PATH`. Foreground actions run the reviewed `npx`, `npm` or other
-package-manager command in a normal project-scoped integrated terminal, where your
-shell's selected Node runtime applies.
-
-Before installing core or starting a foreground action, open a terminal in the project
-and check:
-
-```bash
-node --version
-npm --version
-```
-
-Use a current patched Node 22, 24 or 26 release. Follow the project's existing runtime
-selector and version-manager instructions rather than changing its version globally.
-If Node is absent or the selected version is unsupported, use the
-[official Node downloads](https://nodejs.org/en/download) or the project's existing
-manager, then open a new integrated terminal and check again. On Windows/WSL, install
-and select Linux Node inside the same WSL distribution, not the Windows executable.
-
-Rehearsal does not install Node automatically, source your shell startup files, change
-version-manager aliases or silently replace the project's selected runtime. The
-[OS setup helpers](https://github.com/Ddupasquier/rehearsal-db/blob/main/installers/README.md)
-offer prerequisite checks and separately requested setup; a detected runtime is not
-permission to start a database.
+Read-only inspection uses VS Code's bundled Node. Reviewed foreground actions use
+Node selected in your project terminal. Check `node --version` and `npm --version`
+there before installing Core or running a command. Follow the project's existing
+runtime selector and the [setup guide](https://ddupasquier.github.io/rehearsal-db/getting-started/).
+Rehearsal does not install Node, change version-manager aliases, or replace your
+selected runtime automatically.
 
 ### Move from a preview through 0.1.18
 
-Earlier GitHub previews use **`rehearsal-db.rehearsal`**, a different VS Code identity.
-Public 0.1.18 downloads and checksums remain unchanged. Its updater looks for the old
-`rehearsal-<version>.vsix` name, so it does not silently install the new identity from
-`rehearsal-db-<version>.vsix`. Complete this one-time migration yourself:
+Older previews use the different ID `rehearsal-db.rehearsal`. The current extension
+refuses activation while VS Code still reports that legacy ID.
 
-1. Finish every Rehearsal command in your open project windows. For an open sandbox
-   app, press **Ctrl+C** once in its owning terminal and wait for the normal shell prompt
-   and configured lifecycle result. Save your work before proceeding.
-2. If using a direct download, prepare the reviewed canonical VSIX and verify its
-   checksum using [Direct GitHub installation](#direct-github-installation).
-3. In VS Code's Extensions view, search **`@id:rehearsal-db.rehearsal`**. Open that
-   legacy extension's gear menu and choose **Uninstall**. Do not choose a database
-   discard/reset action or **Reset Saved Editor State** as part of migration.
-4. Save any remaining files, then run **Developer: Reload Window**. Ensure the legacy
-   extension is no longer installed in each profile where you intend to use the new one.
-5. Install **Rehearsal DB** from the official Marketplace listing, or use **Install
-   from VSIX…** with the verified canonical package. Check its full ID is
-   **`rehearsal-db.rehearsal-db`**, then reload if VS Code asks. Reopen the dashboard
-   and review your update preferences.
+1. Finish Rehearsal commands in every project window and save your work. Close a
+   sandbox application normally from its owning terminal and wait for completion.
+2. Uninstall `rehearsal-db.rehearsal` through Extensions, then reload the window.
+   Do not reset/discard a database or clear editor state for this migration.
+3. Install the official `rehearsal-db.rehearsal-db` package, reload if requested,
+   reopen the dashboard, and review update preferences.
 
-The canonical extension refuses activation while VS Code still reports the legacy ID.
-An installed extension that is not currently active is not necessarily disabled.
-Uninstalling and reloading is the supported path above; if both IDs are still reported,
-resolve the old installation before retrying. Rehearsal never silently disables or
-uninstalls another extension or interrupts an active session for this migration.
-
-Project configuration, keys, baseline files and database/Storage data are not migrated,
-reset or deleted by this identity change. Shared VS Code user settings, including
-`rehearsal.automaticUpdates`, remain as you set them; review or turn them off before
-migration if desired. Private per-extension view preferences, activity history and
-metadata-check consent are not copied from the legacy extension. Re-select view
-preferences and review consent in the new installation. For rollback, first finish work,
-uninstall the canonical extension and reload before installing your retained, verified
-legacy VSIX. Never run both identities together.
+Project configuration, keys, baselines, and database/Storage data are unchanged.
+Shared `rehearsal.*` user settings keep their values, including automatic-update
+flags. Private view preferences, activity receipts, and metadata-check consent are
+not copied; choose them again. For rollback, finish work, uninstall the current
+identity, reload, and install a retained verified legacy VSIX. Never run both IDs
+together. Historical downloads keep their original terms and checksums.
 
 ### Keep the canonical installation current
 
-To update manually, choose **Update** on the official Marketplace listing, or follow
-[Direct GitHub installation](#direct-github-installation) with the next reviewed VSIX.
-You can also opt in to **Keep this extension up to date** in the Rehearsal update prompt.
-Rehearsal downloads the official release, verifies its checksum, package identity and
-compatibility, then hands it to VS Code's installer. It never forces a reload.
-Canonical updates accept only `rehearsal-db-<version>.vsix` with embedded identity
-`rehearsal-db.rehearsal-db`; they cannot silently switch back to a legacy package.
-Keep the previous reviewed file for rollback.
-An ordinary core-package update is different: the dashboard detects it automatically,
-without reloading the VS Code window. [Support](../SUPPORT.md) explains how to report problems.
+Use Marketplace **Update**, a verified GitHub VSIX, or **Rehearsal: Check for
+Updates**. The dashboard's **Extension** badge shows the loaded extension version
+separately from **Core**. Unchecked/offline availability remains unknown; an
+installed update may need a later reload before it becomes the loaded version.
+From Starter 0.1.33, when a newer CLI or extension release is confirmed, the notice shows both
+versions and links to that release's notes and update instructions. Opening a link
+does not install anything or save automatic-update preferences.
 
-Use **Check for updates** in the dashboard or **Rehearsal: Check for Updates** in the
-Command Palette for an optional release check. The first trusted opening offers informed
-opt-in: npm/GitHub see ordinary connection information, but receive no project data or
-installed versions. Metadata-only daily checks run at project opening. Automatic-update
-opt-ins additionally check daily while the window remains open. You can
-defer or skip a release, or disable checks with **Rehearsal: Configure Update Checks**.
-Checks alone never authorize installation. The update prompt has independent, initially
-off extension and CLI auto-update checkboxes. Choose **Save preferences** to remember
-them, or edit your user settings:
+Optional metadata checks need consent. Checks alone do not authorize installation.
+The update prompt offers independent extension and CLI automatic-update choices,
+both initially off. Save preferences or edit machine-scoped user settings:
 
 ```json
 "rehearsal.automaticUpdates": { "extension": true, "cli": false }
 ```
 
-Enable `cli` separately for compatible registry-backed npm packages in trusted idle
-projects. CLI updates preserve the dependency group, pin the exact checked version and
-update the lockfile with install scripts disabled. Dirty dependency files, busy terminals,
-unknown completion and another window's update defer installation. No migration, database
-lifecycle action or forced editor reload is requested. Turning either flag off revokes
-future automatic work for that component. Project settings cannot authorize installation.
-Compatible does not mean newest; breaking CLI upgrades, local/candidate builds and
-unverified provenance require manual review. Offline or failed verification preserves the
-existing installation and provides recovery guidance rather than claiming success.
+Project settings cannot opt you in. Turning either flag off revokes its future
+automatic work. Metadata-only checks occur at project opening, at most daily;
+enabled automatic options also check daily while the editor stays open.
+**Rehearsal: Configure Update Checks** manages these preferences.
 
-The dashboard's top-right **Extension** badge always shows the loaded extension
-version, separately from **Core**. A confirmed update shows installed → newest;
-select the badge to check or review updates. Offline or unchecked availability is
-unknown—not “up to date.” Release results update in place without refreshing the view.
-
-[Back to navigation](#on-this-page)
+Extension updates verify the official VSIX, checksum, identity, and compatibility.
+Compatible registry-backed npm CLI updates preserve the dependency group and pin
+an exact version with install scripts disabled. Active/unknown work, dirty
+dependency files, concurrent updates, or unverifiable artifacts defer installation.
+Other package managers, candidate/local packages, and breaking upgrades need manual
+review. Updates never run migrations, change database lifecycle, or force reload.
+See [Privacy](../PRIVACY.md) for network disclosures and [Support](../SUPPORT.md)
+for interrupted or blocked updates.
 
 ## What the workbench shows
 
-Overview distinguishes a command that is currently running from the database's
-running/stopped state and the last recorded rehearsal result. A completed run can leave
-the database running without another command being active. Recorded CLI proof requires
-the completed primary proof stage; it is historical evidence, not a new check of the
-current configuration or migrations. Database-only projects offer **Verify database**
-and migration review without asking you to configure a browser application. Optional
-application launch remains available when the project actually configures it.
+| Page               | Use it to                                                                  |
+| ------------------ | -------------------------------------------------------------------------- |
+| Overview           | Follow the next step, inspect readiness, and start a reviewed workflow.    |
+| Project setup      | Review detected facts, suggestions, and decisions you must make.           |
+| Migrations         | Search, filter, and review the complete migration plan.                    |
+| Environments       | Inspect local ownership, resources, lifecycle, and protection.             |
+| Data & auth        | Review aggregate baseline, privacy, Storage, and authentication evidence.  |
+| Configuration      | Propose supported settings and inspect an exact diff before saving.        |
+| Activity & reports | Follow operations, inspect failures, compare evidence, and export reports. |
 
-With core 1.0.2, **Activity & reports** retains bounded migration failure explanations
-and safe next steps after refresh. Recognized provider evidence can distinguish a syntax
-error from, for example, existing rows violating a new constraint. Unsupported or
-ambiguous evidence stays unknown. SQL, row values, connection strings and raw provider
-details are not included in these diagnostics. When core proves the exact attempted
-project-local migration input, **Open exact migration input** opens only the unchanged,
-reviewed file in VS Code. Changed or dirty files require a fresh review; an attempted
-input is not a proven SQL origin and no line or column is guessed. Rehearsal never
-rewrites or retries the migration automatically. Follow the main
-[failure-and-fix tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/) to review
-a fresh candidate, observe a safe failure, correct it and verify the result.
+Current command activity, database state, and the last rehearsal result are
+separate. A running database is not proof of a successful run. Recorded proof is
+historical and does not verify today's configuration or migrations. Database-only
+projects offer **Verify database** without requiring an application.
+
+Migration checkmarks record your review; they never select, reorder, or exclude
+migrations from execution. Up to 1,000 checked IDs survive refresh. Display
+profiles select targets and an optional browser address; they do not create a
+runtime or change execution scope.
+
+### Failures and application sessions
+
+After refresh, **Activity & reports** shows Core's redacted migration explanations
+and next steps when available. Unknown evidence stays unknown. **Open exact migration
+input** opens only the unchanged local file recorded by Core. Changed or dirty
+files require fresh review. An attempted input does not prove an exact SQL error
+location; the extension never guesses one, rewrites SQL, or retries automatically.
+Try the [failure-and-fix tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/).
+
+During a hands-on session, Overview distinguishes opening, running, and closing
+when Core provides phase evidence. Missing evidence says **Sandbox session open**.
+Project inspection waits until the session closes; the application itself is not
+paused. Enter the loopback URL shown by the owning terminal to **Open application**.
+A saved address is a preference, not proof the app is listening.
+
+Activity can cancel only a command this extension started, after confirmation.
+A terminal without confirmed exit remains **Unverified**; finish the command and
+close that terminal before retrying. Rehearsal never interrupts another command
+to reuse its terminal. Live monitoring is bounded to five minutes; reaching that
+limit does not stop/reset the application or mark the check failed.
 
 ### Static Migration Insights
 
-Extension 0.1.24 with core 1.2.0 adds optional **Static Migration Insights** inside each
-pending migration's disclosure on **Migrations**. Earlier releases do not include it.
-It appears only when a supported workspace core explicitly advertises
-the versioned Insights contract and its complete plan matches the current candidate
-digest, baseline, targets and exact file hashes. Older compatible cores keep the ordinary
-review and rehearsal controls unchanged.
+When Core advertises the feature, pending SQL migrations show optional static
+warnings for destructive changes, broad writes, and constraints. **No detected
+warning does not prove safety or valid SQL.** Unsupported or bounded input stays
+unknown; data impact, locks, permissions, and production behavior need separate
+review and testing. Compiled Prisma 8 graphs do not use this analysis.
 
-Insights can flag destructive operations, broad updates/deletes, new constraints and
-NOT NULL requirements with fixed explanations and review suggestions. Unsupported,
-malformed or bounded input is **unknown**, not safe. **No detected warning is neither a
-safety verdict nor proof that SQL syntax is valid.** Data impact, permissions, locks and
-production behavior still require review and proof in your disposable runtime.
+Analysis reads local SQL without execution, database contact, or engine startup.
+Findings contain no SQL bodies or row values. **Open exact migration at finding**
+verifies unchanged bytes and a clean buffer before navigating to a lexical position.
+Changed, dirty, missing, or redirected files require fresh inspection.
 
-Core reads bounded project-local SQL without executing it, starting an engine or
-contacting a database. SQL bodies, identifiers and row values are not included in
-findings. **Open exact migration at finding** verifies unchanged UTF-8 bytes and an
-unchanged clean editor buffer before navigating to a reported lexical line/column.
-Changed, dirty, missing or redirected input requires a fresh inspection; it is never
-automatically fixed or run. This static position is separate from failure attribution,
-which still does not guess a provider error location.
-
-The analysis is limited to 1,000 pending candidates, 10,000 files in total, 10,000 entries
-per migration directory, 2 MiB per file, 16 MiB total input and 5,000 findings. The workbench shows at
-most ten findings per migration, explicitly noting any omitted findings; use
-`rehearsal inspect insights --json` for the complete bounded report. Unavailable or invalid
-optional analysis does not block ordinary MVP controls or weaken their confirmations.
+Each migration shows up to ten findings with an omission notice. The complete
+bounded report is available through `rehearsal inspect insights --json`.
+Unavailable optional analysis does not block ordinary review or rehearsal.
 
 ### Project setup and runtime review
 
-If the tutorial CLI works but the dashboard says **Project package link needs repair**,
-npm linked its package outside this repository. Keep the same project and baseline.
-Install a project-local copy:
+When Core advertises offline review for PostgreSQL or Supabase, validated
+configuration, baseline and migration metadata can remain available before runtime
+setup is complete. **Offline review available** is not a completed rehearsal or a
+running database. Runtime actions still require a ready project.
 
-```bash
-npm install --ignore-scripts --no-save --install-links /absolute/path/to/rehearsal-db
-```
+**Detected** values are observed facts, **Suggested** values need review, and
+**Your decision** marks choices Rehearsal will not guess. Configuration editing
+supports known literal values. Review the exact diff and choose **Apply changes**;
+Cancel changes nothing. Expression-based fields require **Open configuration**.
+If the file changes during review, close it, refresh, and review the current
+source. Saved and unsaved edits remain yours; no automatic overwrite occurs.
 
-Alternatively, install a reviewed tarball/published package, then choose **Refresh**.
-A local copy does not track later source edits. Do not reset data,
-clear editor state or relax the repository boundary to repair a package link.
+Environments shows Core-owned resources and available CPU, memory, disk, and
+retention evidence. **Local Resources** separates environments, volumes, shared
+images, and other projects' read-only containers. Search and sort apply to the
+whole inventory. Each list has independent paging (5, 10, or 25 cards). Bulk
+selection selects eligible images on the current page; off-page selections remain
+counted and can be cleared before review.
 
-The Environments page consumes Rehearsal core's versioned resource inventory. It shows
-only the current project's ownership-proven containers, running/stopped state, nullable
-live CPU and memory totals, restart policy, retention intent, Docker totals, and
-measurable Colima disk capacity. The
-extension never queries Docker directly and never starts the shared engine. Cleanup stays
-behind core's exact preview and confirmation.
-Core releases advertising `resourceManager: 1` also provide the Local Resources manager:
-four browsable sections for environments, persistent data volumes, shared images, and
-other projects' read-only containers. Search/filter/sort controls include largest-first
-disk review. Friendly names and protection policies are saved through reviewed config
-diffs; technical ownership IDs stay unchanged. Selected image cleanup shows exact IDs,
-tags, and a size estimate, revalidates through core, and never selects database volumes.
-Each resource list starts with five cards and has its own Previous/Next controls;
-choose 5, 10 or 25 rows per list. Target summaries and retained baseline versions
-use the same bounded paging. Filters and sorting apply to the entire inventory,
-not just the current page. Paging preserves drafts and selections. Bulk selection
-selects only safe candidates on the current page; selected images on other pages
-remain counted and can be cleared before the exact cleanup review.
-Volume deletion is available only through the owning environment's reviewed discard.
-**Inspect environment** also shows optional, recorded runtime provenance: restore-writer
-version, baseline generation and data checksum, candidate migration digest, and configured
-loopback ports. The inspecting core version is separate from the version that restored
-the runtime. Older receipts may not record it. These facts are not fresh verification,
-and configured ports do not prove that a service is listening. Use **Verify** for fresh
-runtime evidence.
-Presence, receipt compatibility and long-running review have separate labels and filters.
-A created environment with missing verification is not described as never created.
-**Incompatible** refers only to recorded format/provider metadata—not a guess based on
-version differences. **Long-running review** uses age, not user inactivity. Configured
-sandboxes preserve data on stop/start, including automatic workload stop. Approved
-run/reset can replace data and volumes; reviewed discard removes volumes.
-Each destination presents one focused job instead of one long diagnostic report. The
-workspace includes readiness, the active configuration, baseline metadata, candidate
-migrations, structured local-runtime state, current Rehearsal activity, and local
-application details. The Environment Workbench adds migration search/sort/review,
-target and view-profile selection, editable loopback application addresses, retained
-baseline versions, provider-neutral authentication review, aggregate environment
-comparison, redacted report export, and a bounded project-local activity history.
-Migration checkmarks record review, not approval: only the first 1,000 checked IDs
-are remembered after refresh. All migrations remain in the complete execution set.
-Project setup presents a smart Project Profile:
-**Detected** facts, evidence-backed **Suggested** values with confidence, and
-security-sensitive **Your decision** choices that Rehearsal refuses to guess.
+Cleanup requires an exact preview and confirmation. Image cleanup never selects
+database volumes; volume deletion belongs to reviewed environment discard.
+**Stop project services** preserves sandbox data. Approved run/reset may replace
+it; reviewed discard removes it. Protection policies remain enforced by Core.
+Scheduled review settings do not install a background cleanup service.
 
-It does not implement database behavior, inspect private rows, read credentials, or
-contact hosted databases. Rehearsal core remains the only migration and safety engine.
-Passive inspection stays read-only. User-triggered terminal actions preview their exact
-allowlisted public CLI command before opening an owned integrated terminal. Compatible
-automatic CLI updates instead require the separate saved opt-in and repeated checks above;
-migration execution, runtime changes, and cleanup retain explicit editor or core confirmation. A running
-editor-started action can be cancelled from Activity without signaling an unrelated operation.
+**Inspect environment** may show recorded restore versions, baseline/candidate
+identities, and configured ports. These are not fresh verification or proof of a
+listener. Use **Verify** for current evidence. Missing metrics remain unavailable,
+not zero. Presence, recorded compatibility, and age-based review are separate:
+version differences alone do not establish incompatibility, and age is not user
+inactivity.
 
-The structured configuration editor accepts custom local URLs, application/proof commands,
-lifecycle choices, and baseline retention. It validates bounded values, shows an exact diff,
-rechecks the source for concurrent edits, and writes only after **Apply changes** in a
-readable review tab. The complete diff stays visible without a covering dialog; Cancel
-makes no changes, and a saved state offers **Return to project**. Image cleanup and
-long-running environment review also show their complete details before the existing
-final destructive confirmation.
-Complex expression-based fields fail closed and remain available through **Open configuration**.
-Finish or dismiss a configuration review before starting another. If the source changes
-while saving, Rehearsal asks you to review the current file instead of claiming success.
-Invalid structured values identify the field and its supported range before review.
-A stale review explains how to close it and review the current source without reverting
-your saved or unsaved edits. Unknown errors remain redacted.
+If the dashboard reports **Project package link needs repair**, install a
+project-local copy or reviewed package, then refresh. For a source-directory npm
+install, `--install-links` requests a copy rather than an external symlink. Keep
+the same baseline and data; no database reset or editor-state reset is needed.
 
-Core releases advertising configuration review also expose the validated resource policies
-and named project profiles. A profile selects the targets shown and an optional local
-browser address; selecting it never changes the database, skips required migrations, or
-creates another runtime. Saved profiles are views of configured targets, not historical
-database copies. Per-environment actions show their exact target before use.
-Long-running environment review uses observable container start/stop times, not proof of
-user inactivity. Scheduled policy choices request a later review; they do not install a
-background cleanup daemon.
+### Comparisons and reports
 
-Activity shows bounded, core-recorded stages and recent outcomes when available. Missing
-or unsafe evidence is shown as unavailable, not successful. Provider consent, screen-reader
-acceptance, and application-specific security checks remain separate from these receipts.
-Live progress updates in place rather than reloading the dashboard, preserving navigation,
-focus, scroll position and expanded evidence while an operation runs.
-Live monitoring is bounded to five minutes. A sandbox can stay open longer: when that
-limit is reached, Rehearsal checks its actual state once instead of treating the time
-limit as a failed project check. The application is not stopped or reset.
-During a hands-on session, Overview distinguishes **Opening sandbox**, **Sandbox
-running** and **Closing sandbox** using core's public phase evidence. Missing phase
-evidence says **Sandbox session open**, not ready. Project inspection is on hold
-until the session closes; the application itself is not paused. Use Overview's
-local-address field and **Open application** to visit the URL shown by the owning
-terminal. A remembered address is labelled as user-entered, not freshly verified;
-no port is guessed. Opening the browser does not run another command or reset data.
-If VS Code cannot confirm a terminal's exit, its activity stays **Unverified**, even
-after reloading. A different command in that terminal cannot mark Rehearsal complete.
-Commands reuse the same Rehearsal terminal for each project after its previous command
-has a confirmed exit. A running sandbox or manually entered foreground command is never
-interrupted to make room for another action. If you close the terminal, change its working
-directory, or reopen the project, Rehearsal creates a fresh project-scoped terminal.
-Without shell integration or a confirmed exit, finish the command and close that terminal
-before retrying; an idle database lock alone does not prove the terminal is ready.
-New terminals allow up to five seconds for shell integration, proceeding immediately
-when it arrives. Diagnostics identify compatibility-mode dispatch and the specific
-reason reuse is blocked; a finishing project check is not reported as an unknown exit.
+Compare available aggregate evidence against current or retained baselines in
+**Activity & reports**. Missing facts stay unavailable. Counts alone do not prove
+schema, row, or application equivalence.
 
-Markdown and JSON exports retain aggregate counts where supplied. Detailed lists are
-limited to the first **1,000 readiness checks**, **32 runtime targets**, and **1,000 baseline
-generations**; an omission notice reports any additional entries. A bounded detail list
-is not a claim that the omitted checks passed or that additional environments were tested.
-Export asks you to choose a local file. If project trust, the open dashboard or inspected
-state changes while that dialog is open, refresh and export again. No report is uploaded.
+Export JSON or Markdown to a local file you choose. Review it before sharing;
+nothing is uploaded automatically. Reports preserve aggregate counts but cap
+details at 1,000 readiness checks, 32 targets, and 1,000 baseline generations,
+with omission notices. If project trust or the inspected state changes while
+choosing a destination, refresh and export again.
 
-Projects on an older incompatible package get an **Update Rehearsal** button instead of a
-cryptic timeout. The extension detects npm, pnpm, Yarn, or Bun, shows the exact update
-command and affected project files, and runs it only after approval. When the terminal
-finishes, the project workspace refreshes automatically where shell integration permits.
-Updates made in another terminal are detected from the project manifest, lockfile, and
-installed package metadata, then reflected automatically without reloading the VS Code
-window.
+<a id="vm-shutdown--0125-release-candidate"></a>
 
-When a workspace has not installed a discovery-capable Rehearsal release, the extension
-uses a deliberately small bootstrap scan through VS Code's workspace APIs. It reads only
-`package.json`, lockfile names, known config filenames, and conventional migration paths;
-it does not execute project code. Once core advertises the versioned Project Profile
-contract, the extension uses `rehearsal discover --json` and stops duplicating broader
-discovery rules.
+### VM shutdown
 
-### VM shutdown — 0.1.25 release candidate
+**Shut down VM…** is available below the dashboard header and through
+**Rehearsal: Shut Down VM**. It stops the shared VM, including other projects'
+workloads. Use **Stop project services** for this project alone. Review affected
+workloads and confirm; data volumes, baselines, and recovery files are preserved.
 
-The 0.1.25 candidate adds an always-visible **Shut down VM…** control below the dashboard
-header, plus **Rehearsal: Shut Down VM** in the Command Palette and Projects title bar.
-**Stop project services** stops this project's services; shutting down the shared VM
-also interrupts other projects. Review the listed workloads and confirm before shutdown.
-Data volumes, baselines and recovery files are not selected for deletion.
+Shutdown requires compatible Core and the qualified macOS Apple Silicon / Colima
+0.10.3 / VZ / default-profile setup. Unsupported setups show guidance. An
+unreachable engine does not prove a stopped VM; timeout or cancellation after
+dispatch remains uncertain until fresh evidence confirms the result.
 
-Shutdown initially requires macOS Apple Silicon, Colima **0.10.3**, its **VZ** backend
-and the **default** profile. Other local engine selections can still report status;
-this is not a claim that every platform or backend supports VM shutdown.
-
-The installed core must advertise `containerEngineLifecycle: 1`; older packages and
-unsupported backends show guidance instead of guessing a shutdown command. The selected
-engine and the Colima profile have separate status labels. An unreachable engine is not
-proof of a stopped VM. Confirmed shutdown requires both the profile stopped and the
-exact VM process exited; timeout or cancellation after dispatch stays uncertain.
-
-**Back to Rehearsal** returns from a ready, cancelled, failed or completed review to
-the same workspace dashboard and saved page, with existing draft restoration. It is
-disabled while apply is pending. VM reviews open beside the dashboard so even drafts
-without a validated configuration identity remain visible and intact. Back focuses the
-dashboard in its original editor group. Hidden dashboards retain the existing
-resource-saving lifecycle.
+The review opens beside the dashboard. **Back to Rehearsal** restores the original
+page and drafts and stays disabled while apply is pending.
 
 ## Contributing and local development
 
-For owner-managed suite development, retrieve `dt b open --json` for the shared
-drive-layout document and command launcher before starting npm, Node or tsx.
-The launcher supplies temporary/cache paths, an explicit `REHEARSAL_TEST_LAB_ROOT`
-and the approved short native editor-test root. No sibling Lab or system-temp
-fallback is assumed. Shared locks, leases and retained recovery fixtures require
-coordinated ownership; neither repository migrates them independently.
+Contributor reference: [architecture](architecture.md), [CLI contracts and
+verification](cli-contract-report.md), and [release runbook](commercial-release-runbook.md).
+These own implementation boundaries, harness prerequisites, and release controls.
 
-For the source-candidate Insights native host/source check, first obtain the
-independent Lab's private `native-insights-fixture.json` from a passing
-`--insights-review` run. Use the exact reviewed VSIX and its SHA-256:
+Use the suite's maintained launcher and declared runtime. Run `npm run check` for
+code changes or `npm run docs:check` for public Markdown-only changes. Runtime,
+dependency, configuration, tooling, and mixed changes retain full checks. Test Lab
+checks require an explicit owned fixture or Core tarball; ordinary users need none.
 
-```bash
-npx --no-install tsx scripts/verify-native-migration-failure.ts /absolute/path/to/candidate.vsix FULL_SHA256 /absolute/path/to/native-insights-fixture.json
-```
+`npm run preview` serves synthetic workbench states at `http://127.0.0.1:4178`.
+It never runs Rehearsal commands or touches a project. `?theme=light`,
+`?theme=dark-modern`, `?theme=contrast`, and `?theme=contrast-light` select themes.
+A browser preview or DOM test does not establish native editor, provider, keyboard,
+or assistive-technology acceptance.
 
-Optionally set `REHEARSAL_NATIVE_INSIGHTS_CORE_ARTIFACT` to the exact core tarball
-whose checksum is recorded in that handoff. The harness installs it with scripts
-disabled in the owned synthetic workspace, creates a baseline from fixed synthetic
-files, checks readiness, then activates the canonical extension and observes its real
-public-CLI inspection. It does not start a database or run a migration. Source hashes,
-findings, unknown coverage and live plan binding must match the independent handoff;
-the complete owned consumer is fingerprinted before/after. This is activation/API
-evidence, not a rendered click, keyboard or assistive-technology claim. After the
-preservation check and owned editor shutdown, teardown unlocks only the synthetic
-baseline generation directories so their intentionally read-only files can be removed.
-An optional `REHEARSAL_NATIVE_IMPACT_ACTIVITY` path accepts an actual recorded public
-Activity envelope for the separate installed-parser/Activity-renderer compatibility
-check; it never substitutes that receipt for live canonical inspection.
-
-The opt-in macOS launcher requires normal memory pressure and uses a disposable
-profile and exact synthetic source copies. By default it executes no CLI; the optional
-canonical check above runs only installation, file-baseline creation and inspection.
-Neither mode starts a database or executes a migration. Keep the
-SQL-bearing fixture private. A passing host/source check is not rendered or keyboard
-acceptance; see the [native companion boundary](architecture.md#optional-static-migration-insights).
-
-For a separately observed real webview/keyboard source-open pass, the same launcher
-accepts `REHEARSAL_NATIVE_INSIGHTS_UI_REVIEW=1`. It exposes only an owned UI-session
-record and waits up to two minutes for the real panel's matching source request,
-inside the unchanged three-minute native process deadline. Use the real rendered
-controls; the driver observes the request and independently verifies the selected clean
-document and exact recorded position. No acknowledgement file or timely chat reply
-is required. Keep operator visual/keyboard observations separate. No speech or database operation
-is involved, and full canonical activation remains a separate check.
-
-These steps are for developing the extension, not installing it into your application.
-Clone this repository first. The F5 launch configuration expects a sibling
-`rehearsal-test-lab` checkout; its maintained runbook owns fixture preparation and
-resource guards. Ordinary extension users do not need that repository.
-
-```bash
-npm install
-npm run check
-code .
-```
-
-The maintained check also initializes the compiled webview controller in an isolated
-DOM double. This catches packaging/serialization errors; it is not visual or
-screen-reader acceptance.
-
-Press `F5` and choose **Run Rehearsal Extension**. The development host opens Rehearsal
-Test Lab and its dashboard opens automatically after the trusted single-folder project is
-inspected. Reopen it at any time with the dashboard button in the Projects view title or
-the explicit **Open Rehearsal dashboard** row at the top of that view. Disable
-`rehearsal.openDashboardAutomatically` when you prefer manual opening. Multi-root
-workspaces stay explicit so the extension never guesses which project you intended.
-
-Use the workspace navigation to move among the seven focused destinations. The primary
-card always shows the next useful action. Operational buttons preserve the exact candidate
-digest and open the command in a project-scoped terminal.
-
-For fast visual review without launching a second VS Code window, run:
-
-```bash
-npm run preview
-```
-
-Open `http://127.0.0.1:4178`. The preview is loopback-only and includes safe fixture
-states at `/loading`, `/outdated`, `/missing`, `/not-ready`, `/timeout`, `/auth`,
-`/progress`, `/progress-unavailable`, `/sandbox`, and `/sandbox-starting`.
-Add `?theme=light`, `?theme=dark-modern`,
-`?theme=contrast` or `?theme=contrast-light` to inspect explicit theme fixtures.
-Browsing controls work with sample data;
-`/progress?page=activity&live=1` adds a bounded six-update UI fixture to check that
-live progress preserves the document, evidence disclosures, focus and scrolling.
-`/sandbox-starting?live=1` exercises opening → interactive → cleanup text changes
-with the same address input preserved; it is synthetic UI evidence, not a live app.
-resource review buttons explain their VS Code flow without applying anything. This
-developer surface never runs Rehearsal commands or touches a project.
-
-VM-control fixtures use `/engine-running`, `/engine-missing-config`,
-`/engine-unsupported`, `/engine-already-stopped`, `/engine-review`,
-`/engine-cancel`, and `/engine-uncertain`. The production workspace controller
-handles the real HTML buttons; a labeled synthetic bridge records requests and
-applies closed engine-state updates. Use the uncertainty patch button while a
-form contains a draft to inspect value, focus and scroll preservation.
-`/engine-review-document` uses the production review renderer, with a browser
-confirmation explicitly labeled as simulation. These routes never invoke Core,
-a native confirmation or a VM, and do not establish physical shutdown evidence.
-
-For the source-candidate Insights visual/keyboard pass, supply the same private
-synthetic Lab handoff used by the native companion:
-
-```bash
-npm run preview -- --insights-fixture=/absolute/path/to/native-insights-fixture.json
-```
-
-Open `/migration-insights` or `/migration-insights-unavailable`, with the same theme
-options. The bounded regular-file reader validates the complete handoff; only its
-closed plan/report metadata enters the preview. The source bytes and handoff itself
-are never served. A labeled preview-only bridge records source-button dispatch so
-real click/keyboard behavior can be checked without opening files or running an
-operation. This is browser rendering/controller evidence, not native activation or
-an end-to-end VS Code source-open claim. Keep the input and local evidence private.
-
-To try the packaged extension instead:
-
-```bash
-npm run verify:vsix
-npm run package:vsix -- --out rehearsal.vsix
-code --install-extension rehearsal.vsix --force
-```
-
-`verify:vsix` builds the production archive, checks that development-only files are absent,
-installs it under isolated temporary VS Code user-data and extension directories, confirms
-the exact manifest identity and version, and removes its temporary files. The
-second command creates a local handoff artifact only when you actually need one.
-
-The workspace repository must install `@rehearsal-db/core`. A nested project may use the
-repository's normal hoisted dependency, but resolution never crosses the Git repository
-boundary or falls back to a global package or private source checkout.
+For native work, use existing isolated launchers with reviewed artifacts and
+explicit fixture ownership. Preserve resource guards and unknown/dirty work;
+never use a personal project or rebuild a published VSIX for a documentation edit.
 
 ## Licensing and planned editions
 
-The approved direction is a complete free MIT CLI, a useful free **VS Code Starter**,
-and optional paid **Pro** editor workflows. Starter keeps basic setup, migration-plan
-review, runtime controls, safety and recovery; Pro adds advanced visual productivity.
-See the [edition boundary and launch gates](commercial-readiness.md).
+All features included under the [Starter license](../LICENSE) are available
+indefinitely at no charge for personal or commercial development. No account,
+card, purchase, trial, or activation is required. Core remains MIT-licensed.
+Future optional Pro additions cannot restrict rights already granted. Pro is not
+implemented; existing accepted-order rights and support remain in effect.
 
-Versions distributed with the [Starter license](../LICENSE) include all their editor
-features indefinitely at no charge for personal or commercial development work. No
-account, payment card, purchase, trial period or license activation is required. This
-includes the existing advanced review, configuration, comparison and reporting tools;
-they are not being removed or put behind a paywall.
-
-Future optional Pro features must be separately identified and cannot retroactively
-restrict a version already granted under the Starter license. No Pro entitlement system,
-billing flow or paid-feature gate is implemented. Pro terms, pricing and paid publication
-remain separate decisions. Rehearsal core stays MIT-licensed and fully usable
-without the extension. Existing accepted-order rights and support remain in effect.
-
-Historical VSIX files retain their bundled terms; this source change does not replace
-their bytes or checksums. Install a reviewed release carrying the Starter license to use
-that grant. Technical preview status describes stability, not a timed trial.
-
-GitHub VSIX installations update automatically only after the separate opt-in above. Every delivery must identify the extension
-version, compatible core version, and SHA-256. Install a replacement with:
-
-```bash
-code --install-extension /absolute/path/to/rehearsal-db-0.1.25.vsix --force
-```
-
-Read the bundled [license](../LICENSE), [privacy statement](../PRIVACY.md), and
-[support policy](../SUPPORT.md) before use. The extension also exposes each document
-through the Command Palette. It includes no telemetry, advertising, hosted database access,
-or automatic license activation.
+Read [Privacy](../PRIVACY.md) and [Support](../SUPPORT.md), also available from the
+Command Palette. Starter support is best effort.
 
 ## Product boundary
 
-- Desktop VS Code 1.101 or newer on macOS and Linux; Windows desktop uses the WSL 2
-  Linux extension-host compatibility preview described above. Native Windows inspection
-  and foreground dispatch have been deliberately refused since 0.1.21 rather than claiming unsafe process cleanup works.
-- SSH, Dev Containers, Codespaces, browser-only VS Code, mobile systems and other
-  unlisted environments have no end-to-end support claim. A Node/controller CI pass is
-  not a native editor, database, provider, accessibility or every-architecture acceptance.
-- A VS Code-bundled Node runtime for read-only inspection; a project-selected Node.js
-  22, 24 or 26 runtime for foreground CLI/package-manager actions.
-- Native Tree View navigation plus a theme-aware project workbench with nonce-restricted
-  in-panel navigation; no telemetry, billing, or hosted license service.
-- Read-only inspection through versioned Rehearsal JSON results; operational actions remain
-  delegated to fixed public CLI commands.
-- Explainable project discovery with detected, suggested, and human-decision categories;
-  configuration edits are limited to known literals and require an exact diff plus explicit
-  approval; every later operation still passes core validation and confirmation.
-- Migration review supports text, target, status, and timestamp filtering/sorting; its
-  checklist never reorders or weakens the exact candidate digest.
-- Retained baseline versions expose aggregate metadata only; row values stay private.
-- Harmless view preferences and at most 20 bounded editor-action receipts stay in local
-  workspace storage. Credentials and policy approvals are never stored there.
-- Guided setup, exact-plan review, rehearsal, migrate, sandbox open/start/verify/reset/
-  stop/discard, identity connection, cleanup preview, support, install, and update actions.
-- Exact update guidance for incompatible project packages. Passive inspection stays
-  network-free; daily release checks and automatic installation require their separate
-  user consent. CLI dependency changes require explicit approval or the independent
-  compatible-update opt-in described above.
-- Structured activity and runtime state; human-formatted CLI output is never parsed.
-- Refresh cancellation stops only the inspection process owned by the extension.
-- Every refresh announces a cancellable loading state in the sidebar and dashboard. A
-  timeout preserves already-proven state and offers retry, workspace timeout settings,
-  Doctor, diagnostics, and support instead of unexplained unavailable values.
-- Untrusted workspaces fail closed and run no process.
-- Multiple workspace folders are refreshed independently with at most two simultaneous
-  inspections.
-- Concise Tree View labels are exposed to screen readers while longer diagnostic detail
-  remains available in tooltips.
-- **Rehearsal: Reset Saved Editor State** clears only local view preferences and bounded
-  action receipts; it does not alter project files or database resources.
+The [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+owns supported environments; unlisted remote/browser hosts have no end-to-end
+support claim. The extension uses public CLI JSON, stores no credentials or database
+rows, and runs no process in an untrusted workspace. Core owns database execution,
+isolation, locks, and destructive confirmations.
 
-Read [the architecture decisions](architecture.md), [security model](../SECURITY.md),
-and [CLI audit](cli-contract-report.md) before extending the prototype.
+**Rehearsal: Reset Saved Editor State** clears local view preferences and bounded
+activity receipts only. It does not change project files, database resources, or
+separate update preferences.
