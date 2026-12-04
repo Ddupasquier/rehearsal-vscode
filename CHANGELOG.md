@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — Offline review
 
-- Keep validated configuration, baseline and migration review available when Core
-  advertises offline inspection, while runtime readiness remains unproven.
+- With compatible Core 2.6, keep validated PostgreSQL and Supabase configuration,
+  baseline and migration metadata available before runtime setup is complete.
+- Keep **NOT READY**, live database state and recorded proof distinct. Runtime
+  actions remain unavailable until readiness is proven; older Core versions retain
+  their existing setup guidance. SQLite keeps its separate readiness checks.
 
 ## 1.0.0 — Stable Starter
 

@@ -234,10 +234,12 @@ Unavailable optional analysis does not block ordinary review or rehearsal.
 
 ### Project setup and runtime review
 
-When Core advertises offline review for PostgreSQL or Supabase, validated
-configuration, baseline and migration metadata can remain available before runtime
-setup is complete. **Offline review available** is not a completed rehearsal or a
-running database. Runtime actions still require a ready project.
+With **Starter 1.1** and compatible **Core 2.6**, PostgreSQL and Supabase projects
+can retain validated configuration, baseline and migration metadata before runtime
+setup is complete. **Offline review available** still means **NOT READY**: it is
+not a completed rehearsal or a running database, and runtime actions remain unavailable.
+Older Core versions keep their existing Doctor and setup guidance. SQLite retains
+its separate readiness checks.
 
 **Detected** values are observed facts, **Suggested** values need review, and
 **Your decision** marks choices Rehearsal will not guess. Configuration editing
