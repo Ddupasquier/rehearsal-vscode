@@ -68,6 +68,24 @@ existing coverage. Required check names and publication approvals remain unchang
 Never rebuild after approval and present new bytes under an old checksum. Never put
 signing keys, payment secrets, customer details or license records in Git.
 
+## Marketplace Trusted Publishing
+
+The `publish.yml` workflow uploads an existing qualified stable GitHub VSIX; it
+never rebuilds it. Configure the publisher's Trusted Publishing policy for
+`Ddupasquier/rehearsal-vscode`, workflow `publish.yml`, environment `marketplace`.
+Restrict that GitHub environment to protected `main`, with no required reviewers.
+Only the publishing job receives OIDC permission; no publishing token is stored.
+
+After the qualified tag and its exact VSIX/`SHA256SUMS` assets are public, dispatch
+**Publish Marketplace** from `main` with `release_tag` and the reviewed
+`expected_sha256`. The normal release process can issue this dispatch after its
+existing qualification; it needs no manual VSIX upload. The workflow verifies the
+tag's protected-main ancestry, canonical free/stable identity, source manifest,
+asset identities and exact bytes again before `vsce publish --oidc --packagePath`.
+Confirm the public Marketplace version and downloaded bytes after completion;
+workflow success alone does not establish catalog availability. See Microsoft's
+[Trusted Publishing instructions](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing).
+
 ## Native extension update recovery
 
 The existing opt-in updater verifier takes an exact private candidate, an older reviewed
@@ -130,7 +148,8 @@ Qualification and publication follow the exact-artifact steps above.
 
 ## Maintained packaging dependency
 
-VSCE 4.0.0 currently resolves Azure Identity's affected MSAL Node 6.x range.
+Locked VSCE 4.1.1 provides Marketplace's current OIDC token exchange. It currently
+resolves Azure Identity's affected MSAL Node 6.x range.
 The exact development-only `@azure/msal-node` 7.1.1 override addresses
 [GHSA-xcx6-jx8p-x3h5](https://github.com/AzureAD/microsoft-authentication-library-for-js/security/advisories/GHSA-xcx6-jx8p-x3h5)
 without downgrading the packager or suppressing the dependency audit. It affects
@@ -138,6 +157,11 @@ development/publishing tooling only; VSCE is this repository's sole consumer and
 dependencies are excluded from the VSIX. The override is flat because npm 10's
 clean installer rejects the nested VSCE/Identity override's otherwise valid npm 11
 lockfile. Keep the ordinary clean install and audit checks on Node 22/24/26.
+
+VSCE is also the sole consumer of the flat `minimatch` 11.0.10
+[security override](https://github.com/advisories/GHSA-c859-jr93-m5j4);
+its used matching API is retained. Keep the packaging compatibility check and
+dependency audit when changing this pin. Neither tooling override enters the VSIX.
 
 MSAL 7 changes interactive browser response-mode handling. VSCE's current Azure
 credential chain is noninteractive and does not use that removed option. Verify
