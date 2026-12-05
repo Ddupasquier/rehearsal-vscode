@@ -33,6 +33,7 @@ import type {
 } from "../../contracts.js";
 import {
   ContractError,
+  isQualifiedSqliteVersion,
   parseActivityData,
   parseProjectDiscoveryData,
   parseResourceInventoryData,
@@ -1147,7 +1148,7 @@ export const inspectProject = async ({
       (reviewTargets.length !== 1 ||
         reviewTargets[0]?.provider !== "sqlite" ||
         observedDatabaseCapabilities?.availability !== "available" ||
-        observedDatabaseCapabilities.engine.version !== "3.53.4")
+        !isQualifiedSqliteVersion(observedDatabaseCapabilities.engine.version))
     )
       throw new ContractError(
         "SQLite readiness is not backed by one qualified primary target.",

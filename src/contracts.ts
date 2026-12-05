@@ -123,10 +123,18 @@ export interface BaselineData {
   }[];
 }
 
+/** SQLite versions Core qualifies; keep in step with Core's sqlite_qualification. */
+export const QUALIFIED_SQLITE_VERSIONS = ["3.53.4", "3.54.1"] as const;
+export type QualifiedSqliteVersion = (typeof QUALIFIED_SQLITE_VERSIONS)[number];
+export const isQualifiedSqliteVersion = (
+  value: unknown,
+): value is QualifiedSqliteVersion =>
+  (QUALIFIED_SQLITE_VERSIONS as readonly unknown[]).includes(value);
+
 export interface SqliteBaselineEngine {
   readonly family: "sqlite";
   readonly service: "sqlite";
-  readonly version: "3.53.4";
+  readonly version: QualifiedSqliteVersion;
   readonly driverVersion: 1;
   readonly codecVersion: 1;
 }
