@@ -1309,8 +1309,9 @@ export const inspectProject = async ({
         candidateData.candidateCount !== candidateData.candidates?.length ||
         target.candidateCount !== candidateData.candidateCount ||
         target.candidates?.length !== candidateData.candidateCount ||
-        baseline.result.data.engine?.version !==
-          observedDatabaseCapabilities?.engine.version ||
+        // Any qualified SQLite restores a baseline another qualified version
+        // created, so a Node.js or VS Code update keeps existing baselines usable.
+        !isQualifiedSqliteVersion(baseline.result.data.engine?.version) ||
         Object.keys(explain.result.data.environment.ports ?? {}).length !== 0 ||
         (explain.result.data.environment.authenticationProviders?.length ??
           0) !== 0 ||
