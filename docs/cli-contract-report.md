@@ -73,7 +73,7 @@ opaque ID, never an arbitrary path or position.
 | Prisma Migrate 7.10.1 | PostgreSQL, exact toolchain/lock binding, format 3 baseline, full nested SQL identities                           |
 | Drizzle               | Kit 0.31.11 / ORM 0.45.4 / pg 8.23.1, format 4, journal idx/when/tag order, exact semantic prefix                 |
 | Prisma 8 RC           | Exact 8.0.0-rc.25 PostgreSQL toolchain, independent `prisma8Migrations: 1`, format 7, hash-based graph identities |
-| SQLite                | `sqliteTarget: 1` plus `databaseCapabilities: 1`, format 6, SQLite 3.53.4/driver 1/codec 1 binding                |
+| SQLite                | `sqliteTarget: 1` plus `databaseCapabilities: 1`, format 6, SQLite 3.53.4 or 3.54.1/driver 1/codec 1 binding      |
 
 Prisma 8 preserves a connected linear application-space graph from empty state
 with default policies. Branching, extension spaces, invariant-bearing migrations,
