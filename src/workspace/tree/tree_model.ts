@@ -88,7 +88,7 @@ export const overviewItems = (
       description: snapshot.version,
       tooltip: `@rehearsal-db/core ${snapshot.version}`,
       icon: "package",
-      cliCommand: "npx rehearsal --version",
+      cliCommand: "npx @rehearsal-db/core --version",
     });
   }
   if (snapshot.packageLocation) {
@@ -133,7 +133,7 @@ export const overviewItems = (
           : snapshot.activity.state === "busy"
             ? "sync"
             : "warning",
-      cliCommand: "npx rehearsal activity",
+      cliCommand: "npx @rehearsal-db/core activity",
     });
   }
   if (snapshot.error) {
@@ -181,7 +181,7 @@ export const overviewItems = (
         )
         .join("\n"),
       icon: snapshot.readiness.state === "READY" ? "pass" : "warning",
-      cliCommand: "npx rehearsal doctor",
+      cliCommand: "npx @rehearsal-db/core doctor",
     });
   }
   if (snapshot.availability !== "ready") {
@@ -194,7 +194,7 @@ export const overviewItems = (
       description: snapshot.configPath,
       tooltip: snapshot.configPath,
       icon: "settings-gear",
-      cliCommand: `npx rehearsal explain --config=${snapshot.configPath}`,
+      cliCommand: `npx @rehearsal-db/core explain --config=${snapshot.configPath}`,
     });
   }
   if (snapshot.baseline) {
@@ -204,7 +204,7 @@ export const overviewItems = (
       description: `${snapshot.baseline.rowCount.toLocaleString()} rows · ${snapshot.baseline.tableCount.toLocaleString()} tables`,
       tooltip: `${snapshot.baseline.generationId}\nCreated ${snapshot.baseline.createdAt}\n${snapshot.baseline.verification}`,
       icon: "database",
-      cliCommand: "npx rehearsal inspect baseline",
+      cliCommand: "npx @rehearsal-db/core inspect baseline",
     });
   }
   if (snapshot.candidates) {
@@ -220,7 +220,7 @@ export const overviewItems = (
           ? `Approval digest: ${snapshot.candidates.digest}\n${snapshot.candidates.files.join("\n")}`
           : `Exact empty-set digest: ${snapshot.candidates.digest}`,
       icon: snapshot.candidates.count === 0 ? "pass" : "git-commit",
-      cliCommand: "npx rehearsal candidates",
+      cliCommand: "npx @rehearsal-db/core candidates",
     });
     items.push({
       id: "targets",
@@ -235,7 +235,7 @@ export const overviewItems = (
         )
         .join("\n"),
       icon: "server-environment",
-      cliCommand: "npx rehearsal candidates",
+      cliCommand: "npx @rehearsal-db/core candidates",
     });
   }
   if (snapshot.runtime) {
@@ -263,7 +263,7 @@ export const overviewItems = (
           : snapshot.runtime.state === "stopped"
             ? "debug-stop"
             : "warning",
-      cliCommand: "npx rehearsal status",
+      cliCommand: "npx @rehearsal-db/core status",
     });
   }
   if (snapshot.applicationUrl) {
@@ -274,7 +274,7 @@ export const overviewItems = (
       tooltip: "Configured loopback application URL",
       icon: "globe",
       url: snapshot.applicationUrl,
-      cliCommand: "npx rehearsal open",
+      cliCommand: "npx @rehearsal-db/core open",
     });
   }
   items.push(documentationItem());
