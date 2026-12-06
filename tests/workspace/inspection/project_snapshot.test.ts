@@ -2415,6 +2415,7 @@ const sqliteClient = (
     capabilities?: unknown;
     wrongGeneration?: boolean;
     capabilityVersion?: string;
+    baselineSqliteVersion?: string;
   } = {},
 ) => {
   const calls: string[] = [];
@@ -2425,7 +2426,9 @@ const sqliteClient = (
   );
   const baseline: BaselineData = {
     formatVersion: 6,
-    engine: sqliteBaselineEngine,
+    engine: (options.baselineSqliteVersion
+      ? { ...sqliteBaselineEngine, version: options.baselineSqliteVersion }
+      : sqliteBaselineEngine) as typeof sqliteBaselineEngine,
     generationId: "baseline-1",
     createdAt: "2026-10-09T00:00:00Z",
     migrationCutoff: "20261009000000",
@@ -3048,6 +3051,68 @@ describe("SQLite target-scoped inspection", () => {
     ])
       expect(calls).not.toContain(command);
   });
+
+  it.each([
+    { baselineSqliteVersion: "3.53.4", hostSqliteVersion: "3.54.1" },
+    { baselineSqliteVersion: "3.54.1", hostSqliteVersion: "3.53.4" },
+    { baselineSqliteVersion: "3.54.1", hostSqliteVersion: "3.54.1" },
+  ])(
+    "accepts a $baselineSqliteVersion baseline on an editor host with SQLite $hostSqliteVersion",
+    async ({ baselineSqliteVersion, hostSqliteVersion }) => {
+      const { fake } = sqliteClient({
+        baselineSqliteVersion,
+        capabilities: {
+          ...sqliteCapabilities(),
+          engine: {
+            family: "sqlite",
+            service: "sqlite",
+            version: hostSqliteVersion,
+          },
+        },
+      });
+      const snapshot = await inspectProject({
+        workspaceName: "SQLite",
+        workspaceRoot: "/workspace",
+        trusted: true,
+        client: fake,
+      });
+      expect(snapshot.error).toBeUndefined();
+      expect(snapshot.availability).toBe("ready");
+      expect(snapshot.databaseCapabilities?.engine.version).toBe(
+        hostSqliteVersion,
+      );
+      expect(snapshot.baseline?.engine?.version).toBe(baselineSqliteVersion);
+    },
+  );
+
+  it.each([
+    { baselineSqliteVersion: "3.54.0", hostSqliteVersion: "3.54.1" },
+    { baselineSqliteVersion: "3.53.4", hostSqliteVersion: "3.55.0" },
+  ])(
+    "refuses an unqualified SQLite version on either side ($baselineSqliteVersion baseline, $hostSqliteVersion host)",
+    async ({ baselineSqliteVersion, hostSqliteVersion }) => {
+      const { fake } = sqliteClient({
+        baselineSqliteVersion,
+        capabilities: {
+          ...sqliteCapabilities(),
+          engine: {
+            family: "sqlite",
+            service: "sqlite",
+            version: hostSqliteVersion,
+          },
+        },
+      });
+      const snapshot = await inspectProject({
+        workspaceName: "SQLite",
+        workspaceRoot: "/workspace",
+        trusted: true,
+        client: fake,
+      });
+      expect(snapshot.availability).toBe("error");
+      expect(snapshot.error?.code).toBe("invalid_cli_contract");
+      expect(snapshot.runtime).toBeUndefined();
+    },
+  );
 
   it("keeps unavailable editor-host bindings NOT READY without disguising them as a CLI pass", async () => {
     const report = {

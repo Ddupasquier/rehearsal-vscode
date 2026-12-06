@@ -33,6 +33,7 @@ import type {
 } from "../../contracts.js";
 import {
   ContractError,
+  isQualifiedSqliteVersion,
   parseActivityData,
   parseProjectDiscoveryData,
   parseResourceInventoryData,
@@ -1147,7 +1148,7 @@ export const inspectProject = async ({
       (reviewTargets.length !== 1 ||
         reviewTargets[0]?.provider !== "sqlite" ||
         observedDatabaseCapabilities?.availability !== "available" ||
-        observedDatabaseCapabilities.engine.version !== "3.53.4")
+        !isQualifiedSqliteVersion(observedDatabaseCapabilities.engine.version))
     )
       throw new ContractError(
         "SQLite readiness is not backed by one qualified primary target.",
@@ -1308,8 +1309,9 @@ export const inspectProject = async ({
         candidateData.candidateCount !== candidateData.candidates?.length ||
         target.candidateCount !== candidateData.candidateCount ||
         target.candidates?.length !== candidateData.candidateCount ||
-        baseline.result.data.engine?.version !==
-          observedDatabaseCapabilities?.engine.version ||
+        // Any qualified SQLite restores a baseline another qualified version
+        // created, so a Node.js or VS Code update keeps existing baselines usable.
+        !isQualifiedSqliteVersion(baseline.result.data.engine?.version) ||
         Object.keys(explain.result.data.environment.ports ?? {}).length !== 0 ||
         (explain.result.data.environment.authenticationProviders?.length ??
           0) !== 0 ||

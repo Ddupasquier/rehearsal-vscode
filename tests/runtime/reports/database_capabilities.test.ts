@@ -3,7 +3,11 @@ import {
   parseDatabaseCapabilities,
   supportsDatabaseFeature,
 } from "../../../src/runtime/reports/database_capabilities.js";
-import { parseRuntimeStatus } from "../../../src/contracts.js";
+import {
+  QUALIFIED_SQLITE_VERSIONS,
+  isQualifiedSqliteVersion,
+  parseRuntimeStatus,
+} from "../../../src/contracts.js";
 import { parseBaselineInspectionData } from "../../../src/review/contracts/review_contract.js";
 import {
   sqliteBaselineEngine,
@@ -135,6 +139,14 @@ const baseline = () => ({
 });
 
 describe("SQLite baseline format", () => {
+  it("shares Core's qualified SQLite versions for readiness and baselines", () => {
+    expect(QUALIFIED_SQLITE_VERSIONS).toEqual(["3.53.4", "3.54.1"]);
+    for (const version of QUALIFIED_SQLITE_VERSIONS)
+      expect(isQualifiedSqliteVersion(version)).toBe(true);
+    for (const version of ["3.54.0", "3.55.0", "", null, undefined])
+      expect(isQualifiedSqliteVersion(version)).toBe(false);
+  });
+
   it("requires the negotiated engine identity and preserves an empty history honestly", () => {
     expect(() => parseBaselineInspectionData(baseline(), "sqlite")).toThrow();
     const parsed = parseBaselineInspectionData(baseline(), "sqlite", {
@@ -142,6 +154,25 @@ describe("SQLite baseline format", () => {
     });
     expect(parsed.engine).toEqual(sqliteBaselineEngine);
     expect(parsed.migrationCutoff).toBeNull();
+  });
+
+  it("accepts baselines from each qualified SQLite version and keeps the recorded version", () => {
+    for (const version of ["3.53.4", "3.54.1"]) {
+      const engine = { ...sqliteBaselineEngine, version };
+      expect(
+        parseBaselineInspectionData({ ...baseline(), engine }, "sqlite", {
+          sqliteTarget: true,
+        }).engine,
+      ).toEqual(engine);
+    }
+    for (const version of ["3.54.0", "3.55.0", "latest"])
+      expect(() =>
+        parseBaselineInspectionData(
+          { ...baseline(), engine: { ...sqliteBaselineEngine, version } },
+          "sqlite",
+          { sqliteTarget: true },
+        ),
+      ).toThrow();
   });
 
   it("refuses cross-family, foreign codec and borrowed PostgreSQL review metadata", () => {
