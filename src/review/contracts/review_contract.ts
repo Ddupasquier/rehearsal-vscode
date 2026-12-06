@@ -3,7 +3,7 @@ import {
   type MigrationCutoff,
 } from "../../migrations/native/native_migration_contract.js";
 import { parseNativeMigrationToolBinding } from "../../migrations/review/migration_review.js";
-import { ContractError } from "../../contracts.js";
+import { ContractError, isQualifiedSqliteVersion } from "../../contracts.js";
 import type {
   BaselineData,
   ExplainData,
@@ -368,7 +368,7 @@ const sqliteEngine = (value: unknown): SqliteBaselineEngine => {
       "codecVersion,driverVersion,family,service,version" ||
     engine.family !== "sqlite" ||
     engine.service !== "sqlite" ||
-    engine.version !== "3.53.4" ||
+    !isQualifiedSqliteVersion(engine.version) ||
     engine.driverVersion !== 1 ||
     engine.codecVersion !== 1
   )
@@ -376,7 +376,7 @@ const sqliteEngine = (value: unknown): SqliteBaselineEngine => {
   return {
     family: "sqlite",
     service: "sqlite",
-    version: "3.53.4",
+    version: engine.version,
     driverVersion: 1,
     codecVersion: 1,
   };

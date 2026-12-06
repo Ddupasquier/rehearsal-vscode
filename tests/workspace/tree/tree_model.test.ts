@@ -208,6 +208,18 @@ describe("tree model", () => {
       "Sandbox application",
       "Rehearsal documentation",
     ]);
+    // A bare `npx rehearsal` can fetch an unrelated npm package named `rehearsal`.
+    expect(items.flatMap(({ cliCommand }) => cliCommand ?? [])).toEqual([
+      "npx @rehearsal-db/core --version",
+      "npx @rehearsal-db/core activity",
+      "npx @rehearsal-db/core doctor",
+      "npx @rehearsal-db/core explain --config=rehearsal.config.mjs",
+      "npx @rehearsal-db/core inspect baseline",
+      "npx @rehearsal-db/core candidates",
+      "npx @rehearsal-db/core candidates",
+      "npx @rehearsal-db/core status",
+      "npx @rehearsal-db/core open",
+    ]);
     expect(items.find(({ id }) => id === "runtime")?.description).toBe(
       "stopped",
     );
