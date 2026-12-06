@@ -17,6 +17,11 @@ updates:
       # vsce refuses to package when these types are newer than engines.vscode,
       # so they are updated together with that engine range instead.
       - dependency-name: "@types/vscode"
+      # @types/node matches the oldest supported Node.js major (engines.node), so a
+      # major update is made together with that engine range instead.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: github-actions
     directory: /
     schedule:
