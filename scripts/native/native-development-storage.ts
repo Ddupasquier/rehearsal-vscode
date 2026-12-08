@@ -14,7 +14,13 @@ const within = (root: string, path: string) => {
   );
 };
 
-/** Check before evidence/profile allocation; caller supplies a mounted approved root. */
+/**
+ * Check before evidence/profile allocation; caller supplies a mounted approved root.
+ * REHEARSAL_EDITOR_APPROVED_ROOT optionally names a separate canonical root for editor
+ * profiles and IPC sockets, for machines whose development root leaves no room under the
+ * 104-byte Unix socket limit. It defaults to REHEARSAL_DEVELOPMENT_ROOT; temporary files and
+ * caches stay inside the development root either way.
+ */
 export async function nativeStorageRoot(
   environment: NodeJS.ProcessEnv = process.env,
 ) {
@@ -24,10 +30,20 @@ export async function nativeStorageRoot(
     approved && selected && isAbsolute(approved) && isAbsolute(selected),
     "Set REHEARSAL_DEVELOPMENT_ROOT and REHEARSAL_EDITOR_TEST_ROOT through the development launcher; no temporary fallback is allowed.",
   );
+  const editorApproved = environment.REHEARSAL_EDITOR_APPROVED_ROOT ?? approved;
+  assert.ok(
+    isAbsolute(editorApproved) && dirname(editorApproved) !== editorApproved,
+    "REHEARSAL_EDITOR_APPROVED_ROOT must be an absolute directory below the filesystem root, or unset.",
+  );
   assert.equal(
     await realpath(approved),
     approved,
     "Development root must be canonical and available.",
+  );
+  assert.equal(
+    await realpath(editorApproved),
+    editorApproved,
+    "Editor approved root must be canonical and available.",
   );
   const storage = storageEnvironment(environment);
   for (const key of [
@@ -54,8 +70,8 @@ export async function nativeStorageRoot(
     "Editor storage parent must be canonical.",
   );
   assert.ok(
-    (parent === approved || within(approved, parent)) &&
-      within(approved, selected),
+    (parent === editorApproved || within(editorApproved, parent)) &&
+      within(editorApproved, selected),
     "Editor storage must remain inside the approved development root.",
   );
   try {

@@ -17,11 +17,14 @@ import {
 
 describe("native fixture placement", () => {
   let approved: string;
+  let editor: string;
   beforeEach(async () => {
     approved = await realpath(await mkdtemp(join(tmpdir(), "editor-storage-")));
+    editor = await realpath(await mkdtemp(join(tmpdir(), "editor-ipc-")));
   });
   afterEach(async () => {
     await rm(approved, { recursive: true, force: true });
+    await rm(editor, { recursive: true, force: true });
   });
   const environment = (root: string) => ({
     REHEARSAL_DEVELOPMENT_ROOT: root,
@@ -92,5 +95,47 @@ describe("native fixture placement", () => {
         REHEARSAL_EDITOR_TEST_ROOT: join(approved, "file"),
       }),
     ).rejects.toThrow("regular directory");
+  });
+  it("places editor storage under a separate short root only when the launcher names it", async () => {
+    const env = {
+      ...environment(approved),
+      REHEARSAL_EDITOR_TEST_ROOT: join(editor, "profiles"),
+    };
+    await expect(nativeStorageRoot(env)).rejects.toThrow(
+      "inside the approved development root",
+    );
+    const separate = { ...env, REHEARSAL_EDITOR_APPROVED_ROOT: editor };
+    const run = await createNativeTemporaryDirectory("s-", separate);
+    expect(run.startsWith(join(editor, "profiles", "s-"))).toBe(true);
+    expect(await readdir(approved)).toEqual([]);
+    await expect(
+      nativeStorageRoot({ ...separate, TMPDIR: editor }),
+    ).rejects.toThrow("explicit approved");
+  });
+  it("refuses a relative, filesystem-root, non-canonical or escaped editor root", async () => {
+    const env = {
+      ...environment(approved),
+      REHEARSAL_EDITOR_APPROVED_ROOT: editor,
+      REHEARSAL_EDITOR_TEST_ROOT: join(editor, "profiles"),
+    };
+    for (const root of ["", "relative", "/"])
+      await expect(
+        nativeStorageRoot({ ...env, REHEARSAL_EDITOR_APPROVED_ROOT: root }),
+      ).rejects.toThrow("REHEARSAL_EDITOR_APPROVED_ROOT");
+    await symlink(editor, join(approved, "link"));
+    await expect(
+      nativeStorageRoot({
+        ...env,
+        REHEARSAL_EDITOR_APPROVED_ROOT: join(approved, "link"),
+        REHEARSAL_EDITOR_TEST_ROOT: join(approved, "link", "profiles"),
+      }),
+    ).rejects.toThrow("Editor approved root must be canonical");
+    await expect(
+      nativeStorageRoot({
+        ...env,
+        REHEARSAL_EDITOR_TEST_ROOT: join(approved, "profiles"),
+      }),
+    ).rejects.toThrow("inside the approved development root");
+    expect(await readdir(editor)).toEqual([]);
   });
 });
