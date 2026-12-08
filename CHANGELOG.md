@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1 — SQLite 3.54.1
+
+- Review SQLite projects on VS Code 1.149, whose Node.js bundles SQLite 3.54.1, with
+  Core 2.7.0 or later. Starter accepts the SQLite versions Core qualifies (3.53.4 and
+  3.54.1); other versions stay refused.
+- Keep existing SQLite baselines usable after VS Code or Node.js updates SQLite. A
+  baseline created with one qualified SQLite version no longer blocks the overview on
+  another.
+- "Show equivalent CLI command" hints now show `npx @rehearsal-db/core …`. Outside a
+  project that installs Rehearsal, a bare `npx rehearsal` can fetch an unrelated npm
+  package. Terminal actions are unchanged.
+
 ## 1.1.0 — Offline review
 
 - With compatible Core 2.6, keep validated PostgreSQL and Supabase configuration,
