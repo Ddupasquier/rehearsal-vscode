@@ -6,6 +6,7 @@ import { performance } from "node:perf_hooks";
 import { createHash } from "node:crypto";
 import { parseEngineShutdownResult } from "../engines/engine_lifecycle_contract.js";
 import { infrastructureEnvironment } from "./platform_runtime.js";
+import { StderrTail } from "./diagnostic_redaction.js";
 import {
   ContractError,
   parseEnvelope,
@@ -39,11 +40,21 @@ export class AdapterError extends Error {
     readonly code: AdapterFailureCode,
     message: string,
     readonly exitCode?: number,
+    /** Masked, bounded Core stderr for the local diagnostic log only. */
+    readonly stderrTail?: string,
   ) {
     super(message);
     this.name = "AdapterError";
   }
 }
+
+const withStderrTail = (
+  error: AdapterError,
+  stderrTail: string | undefined,
+): AdapterError =>
+  stderrTail && error.stderrTail === undefined
+    ? new AdapterError(error.code, error.message, error.exitCode, stderrTail)
+    : error;
 
 export class RehearsalCliError extends Error {
   constructor(
@@ -445,7 +456,12 @@ const runProcess = async ({
   readonly timeoutMs: number;
   readonly outputLimitBytes: number;
   readonly timeoutMessage: string;
-}): Promise<{ stdout: string; stderrBytes: number; exitCode: number }> =>
+}): Promise<{
+  stdout: string;
+  stderrBytes: number;
+  stderrTail: string | undefined;
+  exitCode: number;
+}> =>
   new Promise((resolvePromise, reject) => {
     if (signal?.aborted) {
       reject(new AdapterError("cancelled", "Rehearsal refresh was cancelled."));
@@ -467,6 +483,7 @@ const runProcess = async ({
     const stdout: Buffer[] = [];
     let stdoutBytes = 0;
     let stderrBytes = 0;
+    const stderrTail = new StderrTail();
     let settled = false;
     let reason: AdapterError | undefined;
     let retirement: Promise<void> | undefined;
@@ -478,7 +495,7 @@ const runProcess = async ({
       signal?.removeEventListener("abort", onAbort);
       try {
         await retire();
-        if (reason) reject(reason);
+        if (reason) reject(withStderrTail(reason, stderrTail.text()));
         else if (failedToStart)
           reject(
             new AdapterError(
@@ -490,10 +507,17 @@ const runProcess = async ({
           resolvePromise({
             stdout: Buffer.concat(stdout).toString("utf8"),
             stderrBytes,
+            stderrTail: stderrTail.text(),
             exitCode: code ?? 10,
           });
       } catch (error) {
-        reject(reason ?? error);
+        reject(
+          reason
+            ? withStderrTail(reason, stderrTail.text())
+            : error instanceof AdapterError
+              ? withStderrTail(error, stderrTail.text())
+              : error,
+        );
       } finally {
         child.stdout.destroy();
         child.stderr.destroy();
@@ -526,6 +550,7 @@ const runProcess = async ({
     });
     child.stderr.on("data", (chunk: Buffer) => {
       stderrBytes += chunk.length;
+      stderrTail.push(chunk);
       if (stderrBytes > outputLimitBytes) {
         stop(
           new AdapterError(
@@ -591,8 +616,9 @@ export const runVersion = async (
   if (execution.exitCode !== 0) {
     throw new AdapterError(
       "process_failed",
-      "The workspace Rehearsal version check failed.",
+      `The workspace Rehearsal version check exited with code ${execution.exitCode}.`,
       execution.exitCode,
+      execution.stderrTail,
     );
   }
   const version = parseVersionResult(parseJson(execution.stdout));
@@ -643,7 +669,20 @@ export const runRehearsalJson = async <Data>(
     );
   } catch (error) {
     if (error instanceof ContractError) {
-      throw new AdapterError("invalid_cli_contract", error.message);
+      // A non-zero exit without a valid result is a Core failure, not a contract mismatch.
+      if (execution.exitCode !== 0 && execution.stdout.trim() === "")
+        throw new AdapterError(
+          "process_failed",
+          `Rehearsal ${options.expectedCommand} exited with code ${execution.exitCode} before returning a result.`,
+          execution.exitCode,
+          execution.stderrTail,
+        );
+      throw new AdapterError(
+        "invalid_cli_contract",
+        error.message,
+        execution.exitCode === 0 ? undefined : execution.exitCode,
+        execution.stderrTail,
+      );
     }
     throw error;
   }
@@ -656,8 +695,9 @@ export const runRehearsalJson = async <Data>(
   ) {
     throw new AdapterError(
       "process_failed",
-      "Rehearsal returned an unexpected exit status.",
+      `Rehearsal ${options.expectedCommand} returned ${parsed.status} with unexpected exit code ${execution.exitCode}.`,
       execution.exitCode,
+      execution.stderrTail,
     );
   }
   return { result: parsed, exitCode: execution.exitCode };

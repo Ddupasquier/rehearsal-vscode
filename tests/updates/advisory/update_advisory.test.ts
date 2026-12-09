@@ -10,6 +10,7 @@ import {
   UPDATE_METADATA_URLS,
   UPDATE_RELEASES_URL,
   updateAdvisoryStorageKey,
+  CONSENT_ASK_AGAIN_MILLISECONDS,
   type AdvisoryState,
   type UpdateAdvisoryHost,
 } from "../../../src/updates/advisory/update_advisory.js";
@@ -49,6 +50,7 @@ const state = (changes: Partial<AdvisoryState> = {}): AdvisoryState => ({
   deferredUntil: 0,
   skippedCore: null,
   skippedExtension: null,
+  askAgainAt: 0,
   ...changes,
 });
 function fixture(initial: unknown = state()) {
@@ -610,6 +612,59 @@ describe("opt-in opening-session update controller", () => {
     expect(updateAdvisoryStorageKey("private-workspace")).not.toContain(
       "private-workspace",
     );
+  });
+  it("asks again on a later opening after Not Now, but never after Don't Ask Again", async () => {
+    for (const [answer, asks] of [
+      ["later", 2],
+      ["disable", 1],
+    ] as const) {
+      const f = fixture(state({ offered: false, enabled: false }));
+      vi.mocked(f.host.consent).mockResolvedValue(answer);
+      await f.create().open("a");
+      expect(f.host.consent).toHaveBeenCalledOnce();
+      f.advance(CONSENT_ASK_AGAIN_MILLISECONDS - 1);
+      await f.create().open("a");
+      expect(f.host.consent).toHaveBeenCalledOnce();
+      f.advance(1);
+      vi.mocked(f.host.consent).mockResolvedValue("enable");
+      await f.create().open("a");
+      expect(f.host.consent).toHaveBeenCalledTimes(asks);
+      if (asks === 2) expect(f.request).toHaveBeenCalled();
+      else expect(f.request).not.toHaveBeenCalled();
+      if (asks === 2)
+        expect(f.saved()).toMatchObject({ enabled: true, askAgainAt: 0 });
+    }
+  });
+  it("lets an explicit check proceed while the opening consent notification is unanswered", async () => {
+    const f = fixture(state({ offered: false, enabled: false }));
+    let answerOpening!: (choice: "later") => void;
+    vi.mocked(f.host.consent).mockImplementation(async (_key, manual) =>
+      manual
+        ? "once"
+        : new Promise<"later">((resolve) => {
+            answerOpening = resolve;
+          }),
+    );
+    const c = f.create();
+    const opening = c.open("a");
+    await vi.waitFor(() => expect(f.host.consent).toHaveBeenCalledOnce());
+    await c.check("a");
+    expect(f.host.consent).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(f.host.consent).mock.calls[1]?.[1]).toBe(true);
+    expect(f.request).toHaveBeenCalled();
+    answerOpening("later");
+    await opening;
+    c.dispose();
+  });
+  it("reads states saved before the ask-again schedule existed", async () => {
+    const { askAgainAt: _omitted, ...legacy } = state({
+      offered: true,
+      enabled: false,
+    });
+    const f = fixture(legacy);
+    await f.create().open("a");
+    expect(f.host.consent).not.toHaveBeenCalled();
+    expect(f.request).not.toHaveBeenCalled();
   });
   it("automatically checks after opt-in once per opening and coalesces simultaneous explicit requests", async () => {
     const f = fixture(state({ offered: false, enabled: false }));

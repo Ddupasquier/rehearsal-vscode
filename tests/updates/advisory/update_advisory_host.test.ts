@@ -482,11 +482,14 @@ describe("native update consent and review host", () => {
     const f = fixture();
     await f.controller.open(key);
     const consent = mocks.message.mock.calls[0];
-    expect(consent?.[1]).toMatchObject({
-      modal: true,
-      detail: expect.stringContaining("registry.npmjs.org and api.github.com"),
-    });
-    expect(consent?.[1].detail).toContain("IP address");
+    // Asked on opening as a notification: the disclosure is in the message itself.
+    expect(consent?.[0]).toContain("registry.npmjs.org and api.github.com");
+    expect(consent?.[0]).toContain("IP address");
+    expect(consent?.slice(1)).toEqual([
+      "Enable Daily Checks",
+      "Not Now",
+      "Don't Ask Again",
+    ]);
     expect(JSON.stringify(consent)).not.toContain("never-send");
     expect([...f.stored.keys()]).toEqual([updateAdvisoryStorageKey(key)]);
     expect(f.update).toHaveBeenCalledWith(
@@ -602,6 +605,40 @@ describe("native update consent and review host", () => {
       "Skip These Versions",
       "Disable Checks",
     );
+    f.controller.dispose();
+  });
+  it.each([
+    ["Not Now", "later"],
+    [undefined, "later"],
+    ["Don't Ask Again", "disable"],
+  ] as const)(
+    "treats %s on the opening notification as %s",
+    async (answer, meaning) => {
+      const f = fixture();
+      mocks.message.mockResolvedValue(answer);
+      await f.controller.open(key);
+      expect(f.request).not.toHaveBeenCalled();
+      const saved = f.stored.get(updateAdvisoryStorageKey(key)) as {
+        offered: boolean;
+        enabled: boolean;
+        askAgainAt: number;
+      };
+      expect(saved).toMatchObject({ offered: true, enabled: false });
+      if (meaning === "later") expect(saved.askAgainAt).toBeGreaterThan(0);
+      else expect(saved.askAgainAt).toBe(0);
+      f.controller.dispose();
+    },
+  );
+  it("keeps the explicit configuration question modal with the full disclosure", async () => {
+    const f = fixture();
+    mocks.message.mockResolvedValue("Disable Automatic Checks");
+    await f.controller.configure(key);
+    const consent = mocks.message.mock.calls[0];
+    expect(consent?.[1]).toMatchObject({
+      modal: true,
+      detail: expect.stringContaining("registry.npmjs.org and api.github.com"),
+    });
+    expect(consent?.[1].detail).toContain("IP address");
     f.controller.dispose();
   });
   it("can disable automatic checks explicitly without contacting a registry", async () => {
