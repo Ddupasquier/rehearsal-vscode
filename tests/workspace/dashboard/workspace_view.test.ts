@@ -2376,6 +2376,32 @@ describe("Rehearsal workspace document", () => {
     expect(html).toContain("Retry the inspection");
     expect(html).toContain("Open diagnostics");
     expect(html).not.toContain("RAW CLI HELP THAT MUST NOT FLOOD");
+    expect(html).toContain(
+      "Rehearsal reported unsupported command. Its full message is in the diagnostic log.",
+    );
+  });
+
+  it("shows an extension-side failure cause and exit code without rendering stderr", () => {
+    const html = renderWorkspaceDocument(
+      {
+        workspaceName: "Crashed project",
+        workspaceRoot: "/workspace",
+        availability: "error",
+        error: {
+          code: "invalid_cli_contract",
+          message: "Rehearsal returned malformed JSON.",
+          suggestions: [
+            "Update Rehearsal and the extension to compatible releases, then refresh.",
+          ],
+          exitCode: 7,
+          stderrTail: "STDERR_TAIL_CANARY",
+        },
+      },
+      assets,
+    );
+    expect(html).toContain("Rehearsal returned malformed JSON. Exit code 7.");
+    expect(html).toContain("compatible releases");
+    expect(html).not.toContain("STDERR_TAIL_CANARY");
   });
 
   it("shows accessible loading states instead of unavailable placeholders", () => {

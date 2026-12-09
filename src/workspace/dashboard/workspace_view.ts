@@ -4,6 +4,7 @@ import {
   statusFor,
   journeyFor,
   sandboxSessionPresentation,
+  inspectionFailureCause,
   type StatusTone,
 } from "../state/workspace_guidance.js";
 export { sandboxSessionPresentation } from "../state/workspace_guidance.js";
@@ -263,7 +264,7 @@ const nextStepMarkup = (
         : "Rehearsal could not safely complete this project check. Retry the inspection or open the bounded diagnostic log.";
     return `
       <p>${escapeHtml(errorCopy)}</p>
-      ${snapshot.error.code === "timeout" ? `<p class="diagnostic-detail">${escapeHtml(snapshot.error.message)}</p>` : ""}
+      <p class="diagnostic-detail">${escapeHtml(inspectionFailureCause(snapshot.error))}</p>
       ${snapshot.error.suggestions.length ? `<ul class="recovery-list">${snapshot.error.suggestions.map((suggestion) => `<li>${escapeHtml(suggestion)}</li>`).join("")}</ul>` : ""}
       ${actionGroup(actionButton(assets, "refresh", "Try again", "primary"), ...(snapshot.error.code === "timeout" ? [actionButton(assets, "inspectionSettings", "Adjust timeout")] : []), ...(snapshot.version ? [actionButton(assets, "doctor", "Run Doctor"), actionButton(assets, "supportReport", "Support report")] : []), actionButton(assets, "showOutput", "Open diagnostics"))}`;
   }

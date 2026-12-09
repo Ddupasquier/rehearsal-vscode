@@ -619,4 +619,34 @@ describe("RehearsalTreeProvider project watchers", () => {
     expect(refresh).toHaveBeenCalledTimes(2);
     provider.dispose();
   });
+
+  it("logs a failed inspection's cause, exit code and masked stderr tail", async () => {
+    const output = outputChannel();
+    const provider = new RehearsalTreeProvider(output as never);
+    const key = vscode.folder.uri.toString();
+    inspections.bootstrap.mockResolvedValue(undefined);
+    inspections.inspect.mockResolvedValueOnce({
+      workspaceName: "synthetic",
+      workspaceRoot: vscode.folder.uri.fsPath,
+      availability: "error",
+      error: {
+        code: "process_failed",
+        message:
+          "Rehearsal doctor exited with code 3 before returning a result.",
+        suggestions: ["Run Rehearsal Doctor for a focused readiness check."],
+        exitCode: 3,
+        stderrTail: "Error: connect postgres://[redacted]@db/app refused",
+      },
+    } satisfies ProjectSnapshot);
+    await provider.refreshWorkspace(key);
+    expect(output.warn.mock.calls).toEqual([
+      [
+        `Inspection for ${vscode.folder.name} ended with process_failed (exit code 3): Rehearsal doctor exited with code 3 before returning a result.`,
+      ],
+      [
+        "Last Rehearsal stderr lines (masked):\nError: connect postgres://[redacted]@db/app refused",
+      ],
+    ]);
+    provider.dispose();
+  });
 });

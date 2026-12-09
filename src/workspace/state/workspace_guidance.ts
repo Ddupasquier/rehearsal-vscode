@@ -5,6 +5,36 @@ import { workspaceExecutionState } from "./workspace_view_state.js";
 
 export type StatusTone = "success" | "warning" | "active" | "muted";
 
+/** Failure codes whose fixed messages the extension itself writes. */
+const EXTENSION_FAILURE_CODES: ReadonlySet<string> = new Set([
+  "package_missing",
+  "package_invalid",
+  "config_outside_workspace",
+  "process_failed",
+  "output_limit",
+  "timeout",
+  "cancelled",
+  "invalid_cli_contract",
+  "unexpected_extension_failure",
+]);
+
+/**
+ * One-line cause for an inspection failure. Extension-owned messages are shown;
+ * Core's raw message stays in the diagnostic log and only its code is named here.
+ */
+export const inspectionFailureCause = (
+  error: NonNullable<ProjectSnapshot["error"]>,
+): string => {
+  const exit =
+    error.exitCode === undefined ||
+    error.message.includes(`code ${error.exitCode}`)
+      ? ""
+      : ` Exit code ${error.exitCode}.`;
+  return EXTENSION_FAILURE_CODES.has(error.code)
+    ? `${error.message}${exit}`
+    : `Rehearsal reported ${error.code.replaceAll("_", " ")}.${exit} Its full message is in the diagnostic log.`;
+};
+
 interface ProductStatus {
   readonly label: string;
   readonly detail: string;
