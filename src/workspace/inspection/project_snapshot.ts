@@ -41,6 +41,7 @@ import {
 } from "../../contracts.js";
 import {
   AdapterError,
+  type AdapterFailureCode,
   assertInspectionPlatform,
   RehearsalCliError,
   resolveWorkspaceRehearsal,
@@ -252,6 +253,9 @@ export interface ProjectSnapshot {
     readonly code: string;
     readonly message: string;
     readonly suggestions: readonly string[];
+    readonly exitCode?: number;
+    /** Masked Core stderr for the local output channel; never rendered in a webview. */
+    readonly stderrTail?: string;
   };
 }
 
@@ -435,6 +439,41 @@ const snapshotApplication = (
   return { startCommand, proofCommand, readinessUrl: readiness.url };
 };
 
+/** Each extension-side inspection failure names a next step; Core errors carry their own. */
+const adapterFailureSuggestions = (
+  code: AdapterFailureCode,
+): readonly string[] => {
+  switch (code) {
+    case "process_failed":
+      return [
+        "Open diagnostics to see the exit code and the last lines Rehearsal wrote.",
+        "Run Rehearsal Doctor for a focused readiness check, then retry.",
+      ];
+    case "invalid_cli_contract":
+      return [
+        "Update Rehearsal and the extension to compatible releases, then refresh.",
+        "Open diagnostics for the logged detail.",
+      ];
+    case "package_invalid":
+    case "package_missing":
+      return [
+        "Reinstall @rehearsal-db/core in this project with its package manager, then refresh.",
+      ];
+    case "config_outside_workspace":
+      return [
+        "Set Rehearsal: Config Path to a project-relative file inside this workspace folder, or leave it empty.",
+      ];
+    case "output_limit":
+      return [
+        "Retry the inspection. If it repeats, open diagnostics and create a support report.",
+      ];
+    case "cancelled":
+      return ["Select Try again to run the read-only check again."];
+    default:
+      return ["Retry the read-only inspection, or open diagnostics."];
+  }
+};
+
 const failureSnapshot = (
   workspaceName: string,
   workspaceRoot: string,
@@ -514,7 +553,9 @@ const failureSnapshot = (
                     "Increase Rehearsal: Inspection Timeout Seconds for this workspace if the project needs longer.",
                     "Run Rehearsal Doctor for a focused readiness check.",
                   ]
-                : [],
+                : adapterFailureSuggestions(error.code),
+        ...(error.exitCode === undefined ? {} : { exitCode: error.exitCode }),
+        ...(error.stderrTail ? { stderrTail: error.stderrTail } : {}),
       },
     };
   }
@@ -545,7 +586,13 @@ const failureSnapshot = (
       error: {
         code: error.result.error.code,
         message: error.result.error.message,
-        suggestions: error.result.error.suggestions,
+        suggestions: error.result.error.suggestions.length
+          ? error.result.error.suggestions
+          : [
+              "Open diagnostics for Rehearsal's full message, then retry.",
+              "Run Rehearsal Doctor for a focused readiness check.",
+            ],
+        exitCode: error.exitCode,
       },
     };
   }
@@ -559,7 +606,10 @@ const failureSnapshot = (
     error: {
       code: "unexpected_extension_failure",
       message: "The Rehearsal project overview could not be loaded.",
-      suggestions: ["Run rehearsal doctor in the workspace for more detail."],
+      suggestions: [
+        "Open diagnostics for the logged detail, then retry.",
+        "Run Rehearsal Doctor in the workspace for a focused readiness check.",
+      ],
     },
   };
 };

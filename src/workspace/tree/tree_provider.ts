@@ -6,6 +6,7 @@ import {
 import { inspectProject } from "../inspection/project_snapshot.js";
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
 import { parseActivityData } from "../../contracts.js";
+import { redactDiagnosticText } from "../../runtime/transport/diagnostic_redaction.js";
 import type { ActiveOperationMonitorState } from "../../runtime/operations/active_operation_monitor.js";
 import { overviewItemAccessibilityLabel, overviewItems } from "./tree_model.js";
 import type { OverviewItem } from "./tree_model.js";
@@ -30,14 +31,14 @@ class DashboardNode extends vscode.TreeItem {
   readonly kind = "dashboard";
 
   constructor() {
-    super("Open Rehearsal dashboard", vscode.TreeItemCollapsibleState.None);
+    super("Open Rehearsal Dashboard", vscode.TreeItemCollapsibleState.None);
     this.id = "rehearsal:open-dashboard";
     this.contextValue = "rehearsalDashboardAction";
     this.iconPath = new vscode.ThemeIcon("dashboard");
     this.tooltip =
       "Open the project-aware Rehearsal dashboard. Use the project picker when more than one folder is open.";
     this.accessibilityInformation = {
-      label: "Open Rehearsal dashboard",
+      label: "Open Rehearsal Dashboard",
       role: "button",
     };
     this.command = {
@@ -75,7 +76,7 @@ class WorkspaceNode extends vscode.TreeItem {
     };
     this.command = {
       command: "rehearsal.openWorkspace",
-      title: "Open Rehearsal Workspace",
+      title: "Open Rehearsal Dashboard",
       arguments: [folder.uri.toString()],
     };
   }
@@ -193,11 +194,12 @@ export class RehearsalTreeProvider
 
   getChildren(element?: TreeNode): TreeNode[] {
     if (!element) {
+      const folders = vscode.workspace.workspaceFolders ?? [];
+      // An empty root lets VS Code show the Open Folder welcome content.
+      if (folders.length === 0) return [];
       return [
         new DashboardNode(),
-        ...(vscode.workspace.workspaceFolders ?? []).map((folder) =>
-          this.workspaceNode(folder),
-        ),
+        ...folders.map((folder) => this.workspaceNode(folder)),
       ];
     }
     if (element.kind === "detail" || element.kind === "dashboard") return [];
@@ -441,9 +443,17 @@ export class RehearsalTreeProvider
       `Rehearsal overview for ${folder.name}: ${snapshot.availability.replaceAll("_", " ")}.`,
     );
     if (snapshot.error) {
+      const exit =
+        snapshot.error.exitCode === undefined
+          ? ""
+          : ` (exit code ${snapshot.error.exitCode})`;
       this.output.warn(
-        `Inspection for ${folder.name} ended with ${snapshot.error.code}.`,
+        `Inspection for ${folder.name} ended with ${snapshot.error.code}${exit}: ${redactDiagnosticText(snapshot.error.message)}`,
       );
+      if (snapshot.error.stderrTail)
+        this.output.warn(
+          `Last Rehearsal stderr lines (masked):\n${snapshot.error.stderrTail}`,
+        );
     }
     return snapshot;
   }

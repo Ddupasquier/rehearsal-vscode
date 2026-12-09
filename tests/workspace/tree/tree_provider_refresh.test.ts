@@ -362,6 +362,13 @@ describe("RehearsalTreeProvider project watchers", () => {
     expect(provider.snapshotFor("file:///different-project")).toBeUndefined();
     provider.dispose();
   });
+  it("returns no rows without a folder so the Open Folder welcome content shows", () => {
+    vscode.module.workspace.workspaceFolders = [];
+    const provider = new RehearsalTreeProvider(outputChannel() as never);
+    expect(provider.getChildren()).toEqual([]);
+    provider.dispose();
+  });
+
   it("keeps an explicit dashboard action at the top of the Projects view", () => {
     const output = {
       appendLine: vi.fn(),
@@ -372,7 +379,7 @@ describe("RehearsalTreeProvider project watchers", () => {
     const provider = new RehearsalTreeProvider(output as never);
 
     expect(provider.getChildren()[0]).toMatchObject({
-      label: "Open Rehearsal dashboard",
+      label: "Open Rehearsal Dashboard",
       iconPath: { id: "dashboard" },
       command: {
         command: "rehearsal.openWorkspace",
@@ -617,6 +624,36 @@ describe("RehearsalTreeProvider project watchers", () => {
     await vi.advanceTimersByTimeAsync(900);
     expect(refresh).toHaveBeenLastCalledWith(vscode.folder.uri.toString());
     expect(refresh).toHaveBeenCalledTimes(2);
+    provider.dispose();
+  });
+
+  it("logs a failed inspection's cause, exit code and masked stderr tail", async () => {
+    const output = outputChannel();
+    const provider = new RehearsalTreeProvider(output as never);
+    const key = vscode.folder.uri.toString();
+    inspections.bootstrap.mockResolvedValue(undefined);
+    inspections.inspect.mockResolvedValueOnce({
+      workspaceName: "synthetic",
+      workspaceRoot: vscode.folder.uri.fsPath,
+      availability: "error",
+      error: {
+        code: "process_failed",
+        message:
+          "Rehearsal doctor exited with code 3 before returning a result.",
+        suggestions: ["Run Rehearsal Doctor for a focused readiness check."],
+        exitCode: 3,
+        stderrTail: "Error: connect postgres://[redacted]@db/app refused",
+      },
+    } satisfies ProjectSnapshot);
+    await provider.refreshWorkspace(key);
+    expect(output.warn.mock.calls).toEqual([
+      [
+        `Inspection for ${vscode.folder.name} ended with process_failed (exit code 3): Rehearsal doctor exited with code 3 before returning a result.`,
+      ],
+      [
+        "Last Rehearsal stderr lines (masked):\nError: connect postgres://[redacted]@db/app refused",
+      ],
+    ]);
     provider.dispose();
   });
 });

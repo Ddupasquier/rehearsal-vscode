@@ -4,6 +4,7 @@ import {
   statusFor,
   journeyFor,
   sandboxSessionPresentation,
+  inspectionFailureCause,
   type StatusTone,
 } from "../state/workspace_guidance.js";
 export { sandboxSessionPresentation } from "../state/workspace_guidance.js";
@@ -263,7 +264,7 @@ const nextStepMarkup = (
         : "Rehearsal could not safely complete this project check. Retry the inspection or open the bounded diagnostic log.";
     return `
       <p>${escapeHtml(errorCopy)}</p>
-      ${snapshot.error.code === "timeout" ? `<p class="diagnostic-detail">${escapeHtml(snapshot.error.message)}</p>` : ""}
+      <p class="diagnostic-detail">${escapeHtml(inspectionFailureCause(snapshot.error))}</p>
       ${snapshot.error.suggestions.length ? `<ul class="recovery-list">${snapshot.error.suggestions.map((suggestion) => `<li>${escapeHtml(suggestion)}</li>`).join("")}</ul>` : ""}
       ${actionGroup(actionButton(assets, "refresh", "Try again", "primary"), ...(snapshot.error.code === "timeout" ? [actionButton(assets, "inspectionSettings", "Adjust timeout")] : []), ...(snapshot.version ? [actionButton(assets, "doctor", "Run Doctor"), actionButton(assets, "supportReport", "Support report")] : []), actionButton(assets, "showOutput", "Open diagnostics"))}`;
   }
@@ -719,6 +720,31 @@ const pageHeader = (
     <span>${escapeHtml(description)}</span>
   </header>`;
 
+/** The topbar Core badge names what is known, never "not installed" without evidence. */
+export const coreBadgeText = (
+  snapshot: ProjectSnapshot,
+  isLoading: boolean,
+): string => {
+  if (snapshot.version) return snapshot.version;
+  if (isLoading) return "checking";
+  if (snapshot.availability === "package_missing") return "not installed";
+  if (snapshot.availability === "untrusted") return "not inspected";
+  switch (snapshot.error?.code) {
+    case "platform_unsupported":
+      return "not inspected";
+    case "package_link_external":
+      return "not resolved";
+    case "timeout":
+      return "check timed out";
+    case "cancelled":
+      return "check cancelled";
+    case undefined:
+      return "not inspected";
+    default:
+      return "check failed";
+  }
+};
+
 export const renderWorkspaceDocument = (
   snapshot: ProjectSnapshot,
   assets: WorkspaceViewAssets,
@@ -1015,7 +1041,7 @@ export const renderWorkspaceDocument = (
           <div class="breadcrumbs"><span>Rehearsal</span><b>/</b><strong>${safeName}</strong></div>
           <div class="topbar__actions">
             <span class="topbar__badge topbar__local">Local only</span>
-            <span class="topbar__badge">Core ${escapeHtml(isLoading && !snapshot.version ? "checking" : (snapshot.version ?? (snapshot.error?.code === "platform_unsupported" ? "not inspected" : snapshot.error?.code === "package_link_external" ? "not resolved" : "not installed")))}</span>
+            <span class="topbar__badge">Core ${escapeHtml(coreBadgeText(snapshot, isLoading))}</span>
             <a id="extension-version" class="topbar__badge topbar__version" href="${escapeHtml(assets.actionUris.checkUpdates)}" title="${escapeHtml(extensionRelease.title)}" data-state="${extensionRelease.state}"><span id="extension-version-label" role="status" aria-live="polite">${escapeHtml(extensionRelease.text)}</span></a>
             ${actionButton(assets, "refresh", "Refresh", "secondary")}
           </div>

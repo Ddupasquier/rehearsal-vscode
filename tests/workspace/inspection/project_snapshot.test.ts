@@ -1246,6 +1246,77 @@ describe("project overview", () => {
     }
   });
 
+  it("gives every extension-side inspection failure a next step and keeps its process detail", async () => {
+    for (const code of [
+      "package_invalid",
+      "config_outside_workspace",
+      "process_failed",
+      "output_limit",
+      "cancelled",
+      "invalid_cli_contract",
+    ] as const) {
+      const snapshot = await inspectProject({
+        workspaceName: "Failing project",
+        workspaceRoot: "/workspace",
+        trusted: true,
+        client: {
+          ...client(),
+          async version() {
+            throw new AdapterError(
+              code,
+              "Rehearsal doctor exited with code 3 before returning a result.",
+              3,
+              "Error: connect postgres://[redacted]@db/app refused",
+            );
+          },
+        },
+      });
+      expect(snapshot.availability).toBe("error");
+      expect(snapshot.error).toMatchObject({
+        code,
+        exitCode: 3,
+        stderrTail: "Error: connect postgres://[redacted]@db/app refused",
+      });
+      expect(snapshot.error?.suggestions.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("adds a next step when Core reports an error without suggestions", async () => {
+    const snapshot = await inspectProject({
+      workspaceName: "Core failure",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: {
+        ...client(),
+        async version() {
+          throw new RehearsalCliError(
+            {
+              schemaVersion: 1,
+              rehearsalVersion: "2.7.0",
+              command: "doctor",
+              status: "error",
+              startedAt: new Date(0).toISOString(),
+              durationMs: 1,
+              warnings: [],
+              error: {
+                code: "configuration_invalid",
+                category: "configuration_invalid",
+                message: "Configuration is invalid.",
+                suggestions: [],
+              },
+            } as never,
+            2,
+          );
+        },
+      },
+    });
+    expect(snapshot.error).toMatchObject({
+      code: "configuration_invalid",
+      exitCode: 2,
+    });
+    expect(snapshot.error?.suggestions.join(" ")).toContain("Open diagnostics");
+  });
+
   it("keeps omitted legacy readiness unknown rather than inventing database-only configuration", async () => {
     const base = client();
     const snapshot = await inspectProject({

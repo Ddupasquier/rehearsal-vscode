@@ -1,6 +1,7 @@
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
 import type { WorkspaceActionId } from "../actions/action_catalog.js";
 import { openSandboxSessionState } from "../../runtime/operations/operation_progress.js";
+import { inspectionFailureCause } from "../state/workspace_guidance.js";
 
 export interface OverviewItem {
   readonly id: string;
@@ -56,10 +57,10 @@ export const overviewItems = (
     return [
       {
         id: "package",
-        label: "No Rehearsal project found",
-        description: "Open your app's folder",
+        label: "Rehearsal is not installed",
+        description: "Install in this project",
         tooltip:
-          "This folder does not have @rehearsal-db/core installed. Open a project that uses Rehearsal, or install it in that project with npm install --save-dev @rehearsal-db/core.",
+          "This folder does not have @rehearsal-db/core installed. Select to review the install command for this project's package manager, or open a project that already uses Rehearsal.",
         icon: "package",
         extensionAction: "installPackage",
       },
@@ -153,6 +154,7 @@ export const overviewItems = (
           ? "A read-only Rehearsal check exceeded the configured timeout. Open the project workspace to retry, adjust the timeout, or run Doctor."
           : [
               "Rehearsal could not safely complete this project inspection.",
+              inspectionFailureCause(snapshot.error),
               ...snapshot.error.suggestions,
             ].join("\n"),
       icon: "error",
