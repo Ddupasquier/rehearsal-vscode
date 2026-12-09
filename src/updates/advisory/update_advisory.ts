@@ -13,6 +13,8 @@ export const UPDATE_METADATA_URLS = Object.freeze({
 });
 const MAXIMUM_BYTES = 128 * 1024;
 const DAY = 24 * 60 * 60 * 1000;
+/** "Not Now" on the automatic consent notification asks again after this long. */
+export const CONSENT_ASK_AGAIN_MILLISECONDS = 7 * DAY;
 const canonicalVersion =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/u;
 export const isPublishedVersion = (value: unknown): value is string => {
@@ -223,6 +225,8 @@ export interface AdvisoryState {
   readonly deferredUntil: number;
   readonly skippedCore: string | null;
   readonly skippedExtension: string | null;
+  /** When a postponed consent question may be asked again; 0 means not scheduled. */
+  readonly askAgainAt: number;
 }
 export const updateAdvisoryStorageKey = (key: string) =>
   `rehearsal.update-advisory.v1.${createHash("sha256").update(key).digest("hex")}`;
@@ -233,6 +237,7 @@ const initial: AdvisoryState = {
   deferredUntil: 0,
   skippedCore: null,
   skippedExtension: null,
+  askAgainAt: 0,
 };
 export interface UpdateAdvisoryHost {
   automaticChecksEnabled?(): boolean;
@@ -245,7 +250,7 @@ export interface UpdateAdvisoryHost {
   consent(
     key: string,
     manual: boolean,
-  ): Promise<"enable" | "once" | "disable" | undefined>;
+  ): Promise<"enable" | "once" | "later" | "disable" | undefined>;
   notify(
     key: string,
     updates: PublishedUpdates,
@@ -269,7 +274,11 @@ export interface UpdateAdvisoryHost {
 function savedState(value: unknown): AdvisoryState {
   try {
     const s = object(value);
+    // States saved before the ask-again schedule existed have no askAgainAt.
+    const askAgainAt = s.askAgainAt === undefined ? 0 : s.askAgainAt;
     if (
+      !Number.isSafeInteger(askAgainAt) ||
+      Number(askAgainAt) < 0 ||
       typeof s.offered !== "boolean" ||
       typeof s.enabled !== "boolean" ||
       !Number.isSafeInteger(s.checkedAt) ||
@@ -287,6 +296,7 @@ function savedState(value: unknown): AdvisoryState {
       deferredUntil: Number(s.deferredUntil),
       skippedCore: s.skippedCore as string | null,
       skippedExtension: s.skippedExtension as string | null,
+      askAgainAt: Number(askAgainAt),
     };
   } catch {
     return initial;
@@ -298,6 +308,8 @@ export class UpdateAdvisoryController {
   private readonly running = new Map<string, Promise<void>>();
   private readonly aborts = new Map<string, { cancel(): void }>();
   private readonly once = new Set<string>();
+  /** Keys whose non-modal automatic consent question is still unanswered. */
+  private readonly awaitingConsent = new Set<string>();
   private disposed = false;
   constructor(
     private readonly host: UpdateAdvisoryHost,
@@ -321,7 +333,8 @@ export class UpdateAdvisoryController {
   check(key: string, manual = true): Promise<void> {
     if (!this.allowed(key)) return Promise.resolve();
     const current = this.running.get(key);
-    if (current) return current;
+    // An unanswered automatic consent notification must not swallow an explicit check.
+    if (current && !(manual && this.awaitingConsent.has(key))) return current;
     const pending = this.perform(key, manual, this.once.delete(key))
       .catch(() => {
         if (this.allowed(key))
@@ -337,6 +350,7 @@ export class UpdateAdvisoryController {
           );
       })
       .finally(() => {
+        if (this.running.get(key) !== pending) return;
         this.running.delete(key);
         this.aborts.delete(key);
       });
@@ -352,6 +366,7 @@ export class UpdateAdvisoryController {
       ...state,
       offered: true,
       enabled: choice === "enable",
+      askAgainAt: 0,
     });
     if (choice === "once") this.once.add(key);
     if (choice === "enable" || choice === "once") {
@@ -380,11 +395,20 @@ export class UpdateAdvisoryController {
     let state = savedState(this.host.load(key));
     let permitted =
       state.enabled || once || this.host.automaticChecksEnabled?.() === true;
-    if (!permitted && (manual || !state.offered)) {
-      state = { ...state, offered: true };
+    const askDue =
+      !state.offered ||
+      (state.askAgainAt > 0 && this.now() >= state.askAgainAt);
+    if (!permitted && (manual || askDue)) {
+      state = { ...state, offered: true, askAgainAt: 0 };
       await this.host.save(key, state);
       if (!this.allowed(key)) return;
-      const choice = await this.host.consent(key, manual);
+      if (!manual) this.awaitingConsent.add(key);
+      let choice: Awaited<ReturnType<UpdateAdvisoryHost["consent"]>>;
+      try {
+        choice = await this.host.consent(key, manual);
+      } finally {
+        if (!manual) this.awaitingConsent.delete(key);
+      }
       if (
         !this.allowed(key) ||
         JSON.stringify(savedState(this.host.load(key))) !==
@@ -392,7 +416,12 @@ export class UpdateAdvisoryController {
       )
         return;
       permitted = choice === "enable" || choice === "once";
-      state = { ...state, enabled: choice === "enable" };
+      state = {
+        ...state,
+        enabled: choice === "enable",
+        askAgainAt:
+          choice === "later" ? this.now() + CONSENT_ASK_AGAIN_MILLISECONDS : 0,
+      };
       await this.host.save(key, state);
     }
     if (

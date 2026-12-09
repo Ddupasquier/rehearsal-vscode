@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The update-check question on project opening is now a notification instead of a
+  dialog, and still lists what is contacted and what is never sent. **Not Now** asks
+  again a week later; only **Don't Ask Again** stops asking. Previously both turned
+  update notices off for good. **Rehearsal: Configure Update Checks** still asks in a
+  dialog.
+
 ## 1.1.1 — SQLite 3.54.1
 
 - Review SQLite projects on VS Code 1.149, whose Node.js bundles SQLite 3.54.1, with
