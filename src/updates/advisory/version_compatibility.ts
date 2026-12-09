@@ -65,6 +65,18 @@ const compareVersions = (
   return comparePrerelease(left.prerelease, right.prerelease);
 };
 
+/** Whether an installed Core version provides a feature added in `minimum`. */
+export const coreVersionAtLeast = (
+  version: string | undefined,
+  minimum: string,
+): boolean => {
+  const installed = version ? parseSemanticVersion(version) : null;
+  const required = parseSemanticVersion(minimum);
+  return Boolean(
+    installed && required && compareVersions(installed, required) >= 0,
+  );
+};
+
 export const coreCompatibilityFor = (version: string): CoreCompatibility => {
   const installed = parseSemanticVersion(version);
   const minimum = parseSemanticVersion(MINIMUM_REHEARSAL_CORE_VERSION);

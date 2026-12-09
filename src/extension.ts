@@ -10,6 +10,7 @@ import { readAutomaticUpdateSettings } from "./updates/automatic/automatic_updat
 import { openBundledDocument } from "./workspace/dashboard/bundled_documents.js";
 import { LEGACY_EXTENSION_ID } from "./updates/identity/extension_identity.js";
 import { createLegacyExtensionGuard } from "./updates/identity/extension_migration.js";
+import { MigrationFileController } from "./migrations/file/migration_file_controller.js";
 
 const DOCUMENTATION_URL = "https://ddupasquier.github.io/rehearsal-db/";
 
@@ -82,6 +83,12 @@ export const activate = (context: vscode.ExtensionContext): void => {
     treeDataProvider: provider,
     showCollapseAll: true,
   });
+  const migrationFiles = new MigrationFileController(
+    provider,
+    actions,
+    output,
+    mayStartWork,
+  );
   const automaticDashboard = new AutomaticDashboardController();
   const updates = createUpdateAdvisory({
     projects: provider,
@@ -146,6 +153,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
     actions,
     workspaces,
     tree,
+    migrationFiles,
     updates,
     automaticUpdateScheduler,
     vscode.extensions.onDidChange(() => {

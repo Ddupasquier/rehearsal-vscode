@@ -12,6 +12,7 @@ for Marketplace, GitHub VSIX, prerequisites, and Windows/WSL setup.
 - [SQLite files](#sqlite-file-workflows)
 - [Move from an older preview](#move-from-a-preview-through-0118)
 - [Use the workbench](#what-the-workbench-shows)
+- [Rehearse a migration from its file](#rehearse-a-migration-from-its-file)
 - [Set up and manage resources](#project-setup-and-runtime-review)
 - [Shut down the VM](#vm-shutdown)
 - [Contribute](#contributing-and-local-development)
@@ -216,6 +217,32 @@ A terminal without confirmed exit remains **Unverified**; finish the command and
 close that terminal before retrying. Rehearsal never interrupts another command
 to reuse its terminal. Live monitoring is bounded to five minutes; reaching that
 limit does not stop/reset the application or mark the check failed.
+
+### Rehearse a migration from its file
+
+Open a pending migration and select **Rehearse This Migration** in the editor title
+bar, or right-click a `.sql` file in the Explorer. Rehearsal checks that the saved
+file is one of the project's pending candidates. It then shows the same **Run
+Rehearsal** confirmation as Overview, with a note naming the file and its position.
+Rehearsal always runs the complete ordered candidate set with its exact digest,
+never one file alone. Save edits first. If the file changed after the last
+inspection, Rehearsal inspects the project again before the confirmation. Plain SQL
+folders, Prisma 7 migrations and Drizzle migrations are supported. Use Overview for
+Prisma 8 compiled graphs.
+
+With Core 2.7.0 or later, the status bar shows the last saved result from
+`rehearsal result`:
+
+- **passed** or **failed**: the saved file is the version that was last rehearsed.
+  The tooltip names the migration or step that failed.
+- **changed since last run**: the saved file differs from the version that was
+  rehearsed.
+- **not rehearsed**: the file is a candidate but has not been rehearsed yet, or the
+  last rehearsal was cancelled.
+
+With no migration open, the status bar shows the project's last run, verify or reset.
+It updates after runs started here or in a terminal. Select it to open the dashboard.
+It does not appear in Restricted Mode.
 
 ### Static Migration Insights
 

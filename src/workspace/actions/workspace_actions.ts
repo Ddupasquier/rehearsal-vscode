@@ -287,6 +287,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     workspaceKey: unknown,
     action: unknown,
     resourceTarget?: unknown,
+    options: { readonly confirmationNote?: string } = {},
   ): Promise<void> {
     if (typeof workspaceKey !== "string" || !isActionId(action)) return;
     const folder = (vscode.workspace.workspaceFolders ?? []).find(
@@ -437,11 +438,14 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
         }
         if (!plan.arguments || plan.arguments.length === 0) return;
         if (plan.confirmation) {
+          const note = options.confirmationNote
+            ? `${options.confirmationNote}\n\n`
+            : "";
           const selected = await vscode.window.showWarningMessage(
             plan.confirmation.title,
             {
               modal: true,
-              detail: `${plan.confirmation.detail}\n\nCommand: ${previewCommand(plan.arguments)}`,
+              detail: `${note}${plan.confirmation.detail}\n\nCommand: ${previewCommand(plan.arguments)}`,
             },
             plan.confirmation.confirmLabel,
           );
