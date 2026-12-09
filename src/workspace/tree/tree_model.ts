@@ -40,6 +40,24 @@ const runtimeEndpoint = (
   return `${endpoint.host}:${endpoint.port}/${endpoint.database}`;
 };
 
+const shellWord = (value: string): string =>
+  /^[A-Za-z0-9._/@:=+-]+$/u.test(value)
+    ? value
+    : `'${value.replaceAll("'", `'\\''`)}'`;
+
+/** A copyable Core command that reads the same configuration the inspection used. */
+const configuredCoreCommand = (
+  snapshot: ProjectSnapshot,
+  ...command: readonly string[]
+): string =>
+  [
+    "npx @rehearsal-db/core",
+    ...command,
+    ...(snapshot.configPath
+      ? [shellWord(`--config=${snapshot.configPath}`)]
+      : []),
+  ].join(" ");
+
 export const overviewItems = (
   snapshot: ProjectSnapshot,
 ): readonly OverviewItem[] => {
@@ -183,7 +201,7 @@ export const overviewItems = (
         )
         .join("\n"),
       icon: snapshot.readiness.state === "READY" ? "pass" : "warning",
-      cliCommand: "npx @rehearsal-db/core doctor",
+      cliCommand: configuredCoreCommand(snapshot, "doctor"),
     });
   }
   if (snapshot.availability !== "ready") {
@@ -196,7 +214,7 @@ export const overviewItems = (
       description: snapshot.configPath,
       tooltip: snapshot.configPath,
       icon: "settings-gear",
-      cliCommand: `npx @rehearsal-db/core explain --config=${snapshot.configPath}`,
+      cliCommand: configuredCoreCommand(snapshot, "explain"),
     });
   }
   if (snapshot.baseline) {
@@ -206,7 +224,7 @@ export const overviewItems = (
       description: `${snapshot.baseline.rowCount.toLocaleString()} rows · ${snapshot.baseline.tableCount.toLocaleString()} tables`,
       tooltip: `${snapshot.baseline.generationId}\nCreated ${snapshot.baseline.createdAt}\n${snapshot.baseline.verification}`,
       icon: "database",
-      cliCommand: "npx @rehearsal-db/core inspect baseline",
+      cliCommand: configuredCoreCommand(snapshot, "inspect", "baseline"),
     });
   }
   if (snapshot.candidates) {
@@ -222,7 +240,7 @@ export const overviewItems = (
           ? `Approval digest: ${snapshot.candidates.digest}\n${snapshot.candidates.files.join("\n")}`
           : `Exact empty-set digest: ${snapshot.candidates.digest}`,
       icon: snapshot.candidates.count === 0 ? "pass" : "git-commit",
-      cliCommand: "npx @rehearsal-db/core candidates",
+      cliCommand: configuredCoreCommand(snapshot, "candidates"),
     });
     items.push({
       id: "targets",
@@ -237,7 +255,7 @@ export const overviewItems = (
         )
         .join("\n"),
       icon: "server-environment",
-      cliCommand: "npx @rehearsal-db/core candidates",
+      cliCommand: configuredCoreCommand(snapshot, "candidates"),
     });
   }
   if (snapshot.runtime) {
@@ -265,7 +283,7 @@ export const overviewItems = (
           : snapshot.runtime.state === "stopped"
             ? "debug-stop"
             : "warning",
-      cliCommand: "npx @rehearsal-db/core status",
+      cliCommand: configuredCoreCommand(snapshot, "status"),
     });
   }
   if (snapshot.applicationUrl) {
@@ -276,7 +294,7 @@ export const overviewItems = (
       tooltip: "Configured loopback application URL",
       icon: "globe",
       url: snapshot.applicationUrl,
-      cliCommand: "npx @rehearsal-db/core open",
+      cliCommand: configuredCoreCommand(snapshot, "open"),
     });
   }
   items.push(documentationItem());

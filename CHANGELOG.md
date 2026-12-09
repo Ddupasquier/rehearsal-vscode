@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- "Show equivalent CLI command" hints for doctor, explain, baseline, candidates,
+  status and open now include the same `--config` the dashboard's terminal actions
+  pass, so a copied command reads the configuration the extension inspected. Paths
+  with spaces or quotes are shell-quoted.
 - The update-check question on project opening is now a notification instead of a
   dialog, and still lists what is contacted and what is never sent. **Not Now** asks
   again a week later; only **Don't Ask Again** stops asking. Previously both turned
