@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The dashboard's Core badge now says what actually happened (checking, not
+  installed, not inspected, check timed out, check cancelled or check failed). It no
+  longer reports "not installed" after Restricted Mode, a timeout or a crash.
+- When Rehearsal isn't installed, the Projects view now says so, matching the
+  dashboard. With no folder open, the view shows an **Open Folder** button.
+- The dashboard has one name everywhere: **Rehearsal Dashboard**.
+
 ## 1.1.1 — SQLite 3.54.1
 
 - Review SQLite projects on VS Code 1.149, whose Node.js bundles SQLite 3.54.1, with

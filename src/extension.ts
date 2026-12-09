@@ -20,7 +20,7 @@ const selectWorkspaceKey = async (
   const folders = vscode.workspace.workspaceFolders ?? [];
   if (folders.length === 0) {
     void vscode.window.showInformationMessage(
-      "Open a project folder to view its Rehearsal workspace.",
+      "Open a project folder to view its Rehearsal Dashboard.",
     );
     return undefined;
   }
@@ -32,8 +32,8 @@ const selectWorkspaceKey = async (
       workspaceKey: folder.uri.toString(),
     })),
     {
-      title: "Open Rehearsal Workspace",
-      placeHolder: "Choose a workspace folder",
+      title: "Open Rehearsal Dashboard",
+      placeHolder: "Choose a project folder",
     },
   );
   return selected?.workspaceKey;

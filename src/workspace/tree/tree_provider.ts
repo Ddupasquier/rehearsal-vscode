@@ -30,14 +30,14 @@ class DashboardNode extends vscode.TreeItem {
   readonly kind = "dashboard";
 
   constructor() {
-    super("Open Rehearsal dashboard", vscode.TreeItemCollapsibleState.None);
+    super("Open Rehearsal Dashboard", vscode.TreeItemCollapsibleState.None);
     this.id = "rehearsal:open-dashboard";
     this.contextValue = "rehearsalDashboardAction";
     this.iconPath = new vscode.ThemeIcon("dashboard");
     this.tooltip =
       "Open the project-aware Rehearsal dashboard. Use the project picker when more than one folder is open.";
     this.accessibilityInformation = {
-      label: "Open Rehearsal dashboard",
+      label: "Open Rehearsal Dashboard",
       role: "button",
     };
     this.command = {
@@ -75,7 +75,7 @@ class WorkspaceNode extends vscode.TreeItem {
     };
     this.command = {
       command: "rehearsal.openWorkspace",
-      title: "Open Rehearsal Workspace",
+      title: "Open Rehearsal Dashboard",
       arguments: [folder.uri.toString()],
     };
   }
@@ -193,11 +193,12 @@ export class RehearsalTreeProvider
 
   getChildren(element?: TreeNode): TreeNode[] {
     if (!element) {
+      const folders = vscode.workspace.workspaceFolders ?? [];
+      // An empty root lets VS Code show the Open Folder welcome content.
+      if (folders.length === 0) return [];
       return [
         new DashboardNode(),
-        ...(vscode.workspace.workspaceFolders ?? []).map((folder) =>
-          this.workspaceNode(folder),
-        ),
+        ...folders.map((folder) => this.workspaceNode(folder)),
       ];
     }
     if (element.kind === "detail" || element.kind === "dashboard") return [];
