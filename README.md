@@ -20,6 +20,7 @@ the dashboard shows readiness, the next useful action, and local resource status
   graph profile, and Drizzle migrations. Each has its own
   [compatibility limits](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
 - Rehearse changes, verify a database, or open a hands-on application session.
+- Rehearse a migration from its file and see its last result in the status bar.
 - Browse baselines, compare environment evidence, and export redacted reports.
 - Inspect local resources and preview cleanup before confirming changes.
 - Use SQLite file workflows without a container VM.

@@ -63,6 +63,7 @@
     "onCommand:rehearsal.resetLocalState",
     "onCommand:rehearsal.workspaceAction",
     "onCommand:rehearsal.treeAction",
+    "onCommand:rehearsal.rehearseMigrationFile",
     "workspaceContains:rehearsal.config.mjs",
     "workspaceContains:**/rehearsal.config.mjs",
     "workspaceContains:node_modules/@rehearsal-db/core/package.json"
@@ -163,9 +164,34 @@
       {
         "command": "rehearsal.showCliCommand",
         "title": "Rehearsal: Show Equivalent CLI Command"
+      },
+      {
+        "command": "rehearsal.rehearseMigrationFile",
+        "title": "Rehearsal: Rehearse This Migration",
+        "icon": "$(beaker)"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "rehearsal.rehearseMigrationFile",
+          "when": "isWorkspaceTrusted && rehearsal.activeMigrationFile"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "rehearsal.rehearseMigrationFile",
+          "when": "isWorkspaceTrusted && rehearsal.activeMigrationFile && resourceScheme == file",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "rehearsal.rehearseMigrationFile",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .sql",
+          "group": "7_modification@9"
+        }
+      ],
       "view/title": [
         {
           "command": "rehearsal.shutdownVm",

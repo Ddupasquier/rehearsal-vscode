@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Rehearse This Migration**: open a pending migration and start a rehearsal from
+  the editor title bar or the Explorer context menu. The command uses the existing
+  **Run Rehearsal** confirmation, which now names the file and its position, and
+  always runs the complete candidate set with its exact digest. It works with plain
+  SQL folders, Prisma 7 and Drizzle migrations.
+- With Core 2.7.0 or later, a status bar item shows whether the open migration
+  passed, failed, changed since its last rehearsal or has not been rehearsed. With
+  no migration open, it shows the project's last result. It updates after runs
+  started in VS Code or in a terminal, and opens the dashboard when selected.
+
 ## 1.1.1 — SQLite 3.54.1
 
 - Review SQLite projects on VS Code 1.149, whose Node.js bundles SQLite 3.54.1, with

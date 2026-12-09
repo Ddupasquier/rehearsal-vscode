@@ -30,6 +30,10 @@ reads the selected local file (up to 2 MiB) and verifies its identity and bytes.
 Changed/dirty files and symlink redirects are refused. SQL appears only in the
 native editor, outside the webview, reports, and saved extension state.
 
+**Rehearse This Migration** and the status bar item hash the saved migration file
+(up to 4 MiB) to match it to Core's candidate list and last saved result. The hash
+and result stay in memory; the file's contents are not stored or shown.
+
 Use **Rehearsal: Reset Saved Editor State** to remove project view preferences and
 activity receipts. Update preferences are separate: manage them with
 **Rehearsal: Configure Update Checks**. Uninstalling stops future extension work.

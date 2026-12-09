@@ -412,6 +412,41 @@ describe("reviewed resource actions", () => {
     expect(mocks.openExternal).toHaveBeenCalledOnce();
     expect(mocks.terminal).not.toHaveBeenCalled();
   });
+  it("puts a file action's note ahead of the unchanged Run Rehearsal confirmation", async () => {
+    vi.useFakeTimers();
+    current = {
+      ...snapshot,
+      candidates: {
+        count: 2,
+        digest: "d".repeat(64),
+        files: ["20261201000000_a.sql", "20261202000000_b.sql"],
+        targets: [
+          { name: "primary", configPath: "rehearsal.config.mjs", count: 2 },
+        ],
+      },
+    };
+    const launch = actions().runWorkspace(
+      "file:///workspace",
+      "runRehearsal",
+      undefined,
+      { confirmationNote: "20261202000000_b.sql is candidate 2 of 2." },
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    await launch;
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      "Run 2 candidate migrations?",
+      expect.objectContaining({
+        modal: true,
+        detail: expect.stringMatching(
+          new RegExp(
+            `^20261202000000_b\\.sql is candidate 2 of 2\\.\\n\\nRehearsal will reset[\\s\\S]*--confirm-candidates=${"d".repeat(64)}`,
+            "u",
+          ),
+        ),
+      }),
+      "Run Rehearsal",
+    );
+  });
   it("uses PowerShell-compatible previews and text only for an identified PowerShell fallback", async () => {
     vi.useFakeTimers();
     mocks.shell = "C:\\Program Files\\PowerShell\\7\\pwsh.exe";

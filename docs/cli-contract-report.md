@@ -44,6 +44,7 @@ activity never authorizes signalling another operation. Raw output is not logged
 | Candidate set            | `candidates --json`                       | Complete target/file set and exact digest                         |
 | Migration plan           | `inspect plan --json`                     | Independently bound ordered review rows                           |
 | Runtime                  | `status --json`                           | Per-target structured runtime state                               |
+| Last saved result        | `result --json`                           | Outcome, rehearsed files and digests (Core 2.7.0 or later)        |
 | Resources                | `environments --json`, `resources --json` | Ownership-proven inventory and available metrics                  |
 | Static SQL findings      | `inspect insights --json`                 | Exact current-plan-bound lexical warnings                         |
 | Reviewed SQL source      | `inspect source … --json`                 | Exact current identity/hash; no caller path                       |
