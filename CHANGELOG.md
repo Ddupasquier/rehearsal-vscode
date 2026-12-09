@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- "Show equivalent CLI command" hints for doctor, explain, baseline, candidates,
+  status and open now include the same `--config` the dashboard's terminal actions
+  pass, so a copied command reads the configuration the extension inspected. Paths
+  with spaces or quotes are shell-quoted.
+
 ## 1.1.1 — SQLite 3.54.1
 
 - Review SQLite projects on VS Code 1.149, whose Node.js bundles SQLite 3.54.1, with
