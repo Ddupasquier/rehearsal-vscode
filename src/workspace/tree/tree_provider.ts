@@ -6,6 +6,7 @@ import {
 import { inspectProject } from "../inspection/project_snapshot.js";
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
 import { parseActivityData } from "../../contracts.js";
+import { redactDiagnosticText } from "../../runtime/transport/diagnostic_redaction.js";
 import type { ActiveOperationMonitorState } from "../../runtime/operations/active_operation_monitor.js";
 import { overviewItemAccessibilityLabel, overviewItems } from "./tree_model.js";
 import type { OverviewItem } from "./tree_model.js";
@@ -441,9 +442,17 @@ export class RehearsalTreeProvider
       `Rehearsal overview for ${folder.name}: ${snapshot.availability.replaceAll("_", " ")}.`,
     );
     if (snapshot.error) {
+      const exit =
+        snapshot.error.exitCode === undefined
+          ? ""
+          : ` (exit code ${snapshot.error.exitCode})`;
       this.output.warn(
-        `Inspection for ${folder.name} ended with ${snapshot.error.code}.`,
+        `Inspection for ${folder.name} ended with ${snapshot.error.code}${exit}: ${redactDiagnosticText(snapshot.error.message)}`,
       );
+      if (snapshot.error.stderrTail)
+        this.output.warn(
+          `Last Rehearsal stderr lines (masked):\n${snapshot.error.stderrTail}`,
+        );
     }
     return snapshot;
   }

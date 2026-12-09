@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- A failed project check now says why: the dashboard and Projects view show the cause,
+  exit code and a next step for every failure. Rehearsal's own error text stays in the
+  output channel, which also logs the last lines Core wrote to stderr with credentials
+  and tokens masked. A Core crash with no result is reported as a failed process
+  rather than malformed JSON.
+
 ## 1.1.1 — SQLite 3.54.1
 
 - Review SQLite projects on VS Code 1.149, whose Node.js bundles SQLite 3.54.1, with

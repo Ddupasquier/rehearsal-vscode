@@ -18,6 +18,11 @@ relative path. They exclude SQL, row values, connection strings, and raw provide
 output. The extension does not copy diagnoses or raw CLI responses into saved
 activity receipts.
 
+When a project inspection fails, the Rehearsal output channel logs the failure code,
+message and exit code, plus up to 20 lines of Core's stderr with credentials and
+tokens masked. VS Code keeps output-channel logs in its local log folder; the
+extension does not send them anywhere.
+
 Optional Static Migration Insights reads bounded project-local SQL through Core
 without executing it, starting an engine, or contacting a database. Findings
 contain fixed warnings and source positions, filenames, hashes, and safe relative

@@ -653,6 +653,48 @@ setInterval(() => {}, 1000);
     }
   });
 
+  it("reports a Core crash with its exit code and a masked stderr tail kept out of the message", async () => {
+    const root = await workspace(`
+process.stderr.write("loading project\\n");
+process.stderr.write("Error: connect postgres://admin:PRIVATE_PASSWORD@db.internal/app refused\\n");
+process.exitCode = 3;
+`);
+    const failure = await runRehearsalJson({
+      workspaceRoot: root,
+      command: ["doctor"],
+      expectedCommand: "doctor",
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AdapterError);
+    expect(failure).toMatchObject({
+      code: "process_failed",
+      exitCode: 3,
+      message: "Rehearsal doctor exited with code 3 before returning a result.",
+      stderrTail:
+        "loading project\nError: connect postgres://[redacted]@db.internal/app refused",
+    });
+    expect(String(failure)).not.toContain("postgres://");
+  });
+
+  it("keeps the exit code and stderr tail when a result arrives with an unexpected status", async () => {
+    const root = await workspace(`
+console.log(JSON.stringify({schemaVersion:1,rehearsalVersion:"9.9.9",command:"doctor",status:"success",startedAt:new Date(0).toISOString(),durationMs:1,warnings:[],data:{}}));
+process.stderr.write("late warning\\n");
+process.exitCode = 5;
+`);
+    await expect(
+      runRehearsalJson({
+        workspaceRoot: root,
+        command: ["doctor"],
+        expectedCommand: "doctor",
+      }),
+    ).rejects.toMatchObject({
+      code: "process_failed",
+      exitCode: 5,
+      message: "Rehearsal doctor returned success with unexpected exit code 5.",
+      stderrTail: "late warning",
+    });
+  });
+
   for (const inheritStdio of [true, false]) {
     it.skipIf(process.platform === "win32")(
       inheritStdio
