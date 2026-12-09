@@ -84,4 +84,13 @@ describe("Get started walkthrough", () => {
       "[Open Folder](command:vscode.openFolder)",
     );
   });
+
+  it("uses the dashboard's one name in the workspace step", () => {
+    const step = steps.find(({ id }) => id === "open-workspace") as
+      { title?: string; description: string } | undefined;
+    expect(step?.title).toBe("Open the Rehearsal Dashboard");
+    expect(step?.description).toContain(
+      "[Open Rehearsal Dashboard](command:rehearsal.openWorkspace)",
+    );
+  });
 });

@@ -4,7 +4,8 @@
 
 - The "Get started with Rehearsal" walkthrough appears in VS Code again. Its steps
   now include the media VS Code requires, the first step has an Open Folder button,
-  and the folder and workspace steps are checked off when you do them.
+  and the folder and dashboard steps are checked off when you do them. The dashboard
+  step now calls it the Rehearsal Dashboard, like the rest of the extension.
 
 ## 1.1.1 — SQLite 3.54.1
 

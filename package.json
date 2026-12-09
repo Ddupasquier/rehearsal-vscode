@@ -111,8 +111,8 @@
           },
           {
             "id": "open-workspace",
-            "title": "Open the Rehearsal workspace",
-            "description": "[Open Project Workspace](command:rehearsal.openWorkspace) to see detected facts, suggestions, decisions, migration state, and local runtime status.",
+            "title": "Open the Rehearsal Dashboard",
+            "description": "[Open Rehearsal Dashboard](command:rehearsal.openWorkspace) to see detected facts, suggestions, decisions, migration state, and local runtime status.",
             "media": {
               "svg": "media/rehearsal.svg",
               "altText": "Rehearsal logo"
