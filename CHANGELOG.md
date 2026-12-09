@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — Rehearse from the editor
 
 - **Rehearse This Migration**: open a pending migration and start a rehearsal from
   the editor title bar or the Explorer context menu. The command uses the existing
