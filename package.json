@@ -101,17 +101,35 @@
           {
             "id": "open-project",
             "title": "Open your application project",
-            "description": "Open the folder that contains `package.json` and your database migrations. Rehearsal never borrows a package from another repository."
+            "description": "Open the folder that contains `package.json` and your database migrations. Rehearsal never borrows a package from another repository.\n[Open Folder](command:vscode.openFolder)",
+            "media": {
+              "svg": "media/rehearsal.svg",
+              "altText": "Rehearsal logo"
+            },
+            "completionEvents": [
+              "onContext:workspaceFolderCount != 0"
+            ]
           },
           {
             "id": "open-workspace",
-            "title": "Open the Rehearsal workspace",
-            "description": "[Open Project Workspace](command:rehearsal.openWorkspace) to see detected facts, suggestions, decisions, migration state, and local runtime status."
+            "title": "Open the Rehearsal Dashboard",
+            "description": "[Open Rehearsal Dashboard](command:rehearsal.openWorkspace) to see detected facts, suggestions, decisions, migration state, and local runtime status.",
+            "media": {
+              "svg": "media/rehearsal.svg",
+              "altText": "Rehearsal logo"
+            },
+            "completionEvents": [
+              "onCommand:rehearsal.openWorkspace"
+            ]
           },
           {
             "id": "follow-next-step",
             "title": "Follow the next best step",
-            "description": "Use the primary action on Overview. Installation and data changes require explicit approval or Rehearsal's guided review; separately opted-in automatic updates retain your saved authorization."
+            "description": "Use the primary action on Overview. Installation and data changes require explicit approval or Rehearsal's guided review; separately opted-in automatic updates retain your saved authorization.",
+            "media": {
+              "svg": "media/rehearsal.svg",
+              "altText": "Rehearsal logo"
+            }
           }
         ]
       }
