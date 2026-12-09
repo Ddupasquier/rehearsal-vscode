@@ -151,6 +151,8 @@ versions and links to that release's notes and update instructions. Opening a li
 does not install anything or save automatic-update preferences.
 
 Optional metadata checks need consent. Checks alone do not authorize installation.
+When you open a project, Rehearsal asks once in a notification. **Not Now** asks again
+after a week; **Don't Ask Again** stops asking.
 The update prompt offers independent extension and CLI automatic-update choices,
 both initially off. Save preferences or edit machine-scoped user settings:
 

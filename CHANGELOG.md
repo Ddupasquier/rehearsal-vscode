@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The update-check question on project opening is now a notification instead of a
+  dialog, and still lists what is contacted and what is never sent. **Not Now** asks
+  again a week later; only **Don't Ask Again** stops asking. Previously both turned
+  update notices off for good. **Rehearsal: Configure Update Checks** still asks in a
+  dialog.
 - The dashboard's Core badge now says what actually happened (checking, not
   installed, not inspected, check timed out, check cancelled or check failed). It no
   longer reports "not installed" after Restricted Mode, a timeout or a crash.

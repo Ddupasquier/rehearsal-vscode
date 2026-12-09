@@ -196,6 +196,11 @@ evidence. Fixed-node updates preserve progress, focus, scroll, navigation, and d
 The badge opens review; it fetches or installs nothing by itself. Local hashed workspace
 records contain only consent, times, and skipped versions.
 
+The opening consent question is a non-modal notification carrying the full network
+disclosure. **Not Now** or closing it asks again at an opening at least seven days
+later; only **Don't Ask Again** stops asking. An explicit check while that question is
+unanswered asks its own modal question instead of waiting.
+
 Metadata consent never authorizes installation. The non-modal prompt has independent,
 initially off extension/CLI choices in machine-scoped user settings. Only explicit Save
 or eligible Update saves drafts; Closing, Later, and Skip do not. Project/workspace
