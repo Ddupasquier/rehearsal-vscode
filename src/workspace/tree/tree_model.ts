@@ -1,6 +1,7 @@
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
 import type { WorkspaceActionId } from "../actions/action_catalog.js";
 import { openSandboxSessionState } from "../../runtime/operations/operation_progress.js";
+import { inspectionFailureCause } from "../state/workspace_guidance.js";
 
 export interface OverviewItem {
   readonly id: string;
@@ -39,6 +40,24 @@ const runtimeEndpoint = (
   return `${endpoint.host}:${endpoint.port}/${endpoint.database}`;
 };
 
+const shellWord = (value: string): string =>
+  /^[A-Za-z0-9._/@:=+-]+$/u.test(value)
+    ? value
+    : `'${value.replaceAll("'", `'\\''`)}'`;
+
+/** A copyable Core command that reads the same configuration the inspection used. */
+const configuredCoreCommand = (
+  snapshot: ProjectSnapshot,
+  ...command: readonly string[]
+): string =>
+  [
+    "npx @rehearsal-db/core",
+    ...command,
+    ...(snapshot.configPath
+      ? [shellWord(`--config=${snapshot.configPath}`)]
+      : []),
+  ].join(" ");
+
 export const overviewItems = (
   snapshot: ProjectSnapshot,
 ): readonly OverviewItem[] => {
@@ -56,10 +75,10 @@ export const overviewItems = (
     return [
       {
         id: "package",
-        label: "No Rehearsal project found",
-        description: "Open your app's folder",
+        label: "Rehearsal is not installed",
+        description: "Install in this project",
         tooltip:
-          "This folder does not have @rehearsal-db/core installed. Open a project that uses Rehearsal, or install it in that project with npm install --save-dev @rehearsal-db/core.",
+          "This folder does not have @rehearsal-db/core installed. Select to review the install command for this project's package manager, or open a project that already uses Rehearsal.",
         icon: "package",
         extensionAction: "installPackage",
       },
@@ -153,6 +172,7 @@ export const overviewItems = (
           ? "A read-only Rehearsal check exceeded the configured timeout. Open the project workspace to retry, adjust the timeout, or run Doctor."
           : [
               "Rehearsal could not safely complete this project inspection.",
+              inspectionFailureCause(snapshot.error),
               ...snapshot.error.suggestions,
             ].join("\n"),
       icon: "error",
@@ -181,7 +201,7 @@ export const overviewItems = (
         )
         .join("\n"),
       icon: snapshot.readiness.state === "READY" ? "pass" : "warning",
-      cliCommand: "npx @rehearsal-db/core doctor",
+      cliCommand: configuredCoreCommand(snapshot, "doctor"),
     });
   }
   if (snapshot.availability !== "ready") {
@@ -194,7 +214,7 @@ export const overviewItems = (
       description: snapshot.configPath,
       tooltip: snapshot.configPath,
       icon: "settings-gear",
-      cliCommand: `npx @rehearsal-db/core explain --config=${snapshot.configPath}`,
+      cliCommand: configuredCoreCommand(snapshot, "explain"),
     });
   }
   if (snapshot.baseline) {
@@ -204,7 +224,7 @@ export const overviewItems = (
       description: `${snapshot.baseline.rowCount.toLocaleString()} rows · ${snapshot.baseline.tableCount.toLocaleString()} tables`,
       tooltip: `${snapshot.baseline.generationId}\nCreated ${snapshot.baseline.createdAt}\n${snapshot.baseline.verification}`,
       icon: "database",
-      cliCommand: "npx @rehearsal-db/core inspect baseline",
+      cliCommand: configuredCoreCommand(snapshot, "inspect", "baseline"),
     });
   }
   if (snapshot.candidates) {
@@ -220,7 +240,7 @@ export const overviewItems = (
           ? `Approval digest: ${snapshot.candidates.digest}\n${snapshot.candidates.files.join("\n")}`
           : `Exact empty-set digest: ${snapshot.candidates.digest}`,
       icon: snapshot.candidates.count === 0 ? "pass" : "git-commit",
-      cliCommand: "npx @rehearsal-db/core candidates",
+      cliCommand: configuredCoreCommand(snapshot, "candidates"),
     });
     items.push({
       id: "targets",
@@ -235,7 +255,7 @@ export const overviewItems = (
         )
         .join("\n"),
       icon: "server-environment",
-      cliCommand: "npx @rehearsal-db/core candidates",
+      cliCommand: configuredCoreCommand(snapshot, "candidates"),
     });
   }
   if (snapshot.runtime) {
@@ -263,7 +283,7 @@ export const overviewItems = (
           : snapshot.runtime.state === "stopped"
             ? "debug-stop"
             : "warning",
-      cliCommand: "npx @rehearsal-db/core status",
+      cliCommand: configuredCoreCommand(snapshot, "status"),
     });
   }
   if (snapshot.applicationUrl) {
@@ -274,7 +294,7 @@ export const overviewItems = (
       tooltip: "Configured loopback application URL",
       icon: "globe",
       url: snapshot.applicationUrl,
-      cliCommand: "npx @rehearsal-db/core open",
+      cliCommand: configuredCoreCommand(snapshot, "open"),
     });
   }
   items.push(documentationItem());

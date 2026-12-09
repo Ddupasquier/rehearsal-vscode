@@ -5,6 +5,7 @@ import {
 } from "../../../src/workspace/tree/tree_model.js";
 import type { ProjectSnapshot } from "../../../src/workspace/inspection/project_snapshot.js";
 import { sqliteCapabilities } from "../../runtime/reports/database_capabilities_fixture.js";
+import { workspaceActionPlan } from "../../../src/workspace/actions/action_catalog.js";
 
 describe("tree model", () => {
   it("labels SQLite file readiness without exposing its private binding", () => {
@@ -131,15 +132,15 @@ describe("tree model", () => {
 
     expect(items[0]).toMatchObject({
       id: "package",
-      label: "No Rehearsal project found",
-      description: "Open your app's folder",
+      label: "Rehearsal is not installed",
+      description: "Install in this project",
       extensionAction: "installPackage",
     });
     expect(items[0]?.tooltip).toContain(
       "This folder does not have @rehearsal-db/core installed.",
     );
     expect(overviewItemAccessibilityLabel(items[0]!)).toBe(
-      "No Rehearsal project found, Open your app's folder",
+      "Rehearsal is not installed, Install in this project",
     );
   });
 
@@ -212,14 +213,26 @@ describe("tree model", () => {
     expect(items.flatMap(({ cliCommand }) => cliCommand ?? [])).toEqual([
       "npx @rehearsal-db/core --version",
       "npx @rehearsal-db/core activity",
-      "npx @rehearsal-db/core doctor",
+      "npx @rehearsal-db/core doctor --config=rehearsal.config.mjs",
       "npx @rehearsal-db/core explain --config=rehearsal.config.mjs",
-      "npx @rehearsal-db/core inspect baseline",
-      "npx @rehearsal-db/core candidates",
-      "npx @rehearsal-db/core candidates",
-      "npx @rehearsal-db/core status",
-      "npx @rehearsal-db/core open",
+      "npx @rehearsal-db/core inspect baseline --config=rehearsal.config.mjs",
+      "npx @rehearsal-db/core candidates --config=rehearsal.config.mjs",
+      "npx @rehearsal-db/core candidates --config=rehearsal.config.mjs",
+      "npx @rehearsal-db/core status --config=rehearsal.config.mjs",
+      "npx @rehearsal-db/core open --config=rehearsal.config.mjs",
     ]);
+    // Hints pass the same --config as the dashboard's terminal actions.
+    expect(
+      workspaceActionPlan(
+        {
+          workspaceName: "fixture",
+          workspaceRoot: "/workspace",
+          availability: "ready",
+          configPath: "rehearsal.config.mjs",
+        },
+        "doctor",
+      )?.arguments?.slice(3),
+    ).toEqual(["doctor", "--config=rehearsal.config.mjs"]);
     expect(items.find(({ id }) => id === "runtime")?.description).toBe(
       "stopped",
     );
@@ -288,5 +301,23 @@ describe("tree model", () => {
       "run · started 2026-10-10T00:00:00.000Z",
     );
     expect(JSON.stringify(items)).not.toContain("must-not-surface");
+  });
+
+  it("quotes an unusual configuration path and omits --config when none was resolved", () => {
+    const base: ProjectSnapshot = {
+      workspaceName: "Project",
+      workspaceRoot: "/workspace",
+      availability: "not_ready",
+      version: "2.7.0",
+      readiness: { state: "NOT READY", passed: 0, failed: 1, checks: [] },
+    };
+    const doctor = (snapshot: ProjectSnapshot) =>
+      overviewItems(snapshot).find(({ cliCommand }) =>
+        cliCommand?.includes(" doctor"),
+      )?.cliCommand;
+    expect(doctor(base)).toBe("npx @rehearsal-db/core doctor");
+    expect(doctor({ ...base, configPath: "infra/it's config.mjs" })).toBe(
+      "npx @rehearsal-db/core doctor '--config=infra/it'\\''s config.mjs'",
+    );
   });
 });

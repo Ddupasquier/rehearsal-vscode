@@ -31,6 +31,10 @@ import { runRehearsalJson } from "../../runtime/transport/process_adapter.js";
 import { parseActivityData } from "../../contracts.js";
 import { join } from "node:path";
 
+/** Shown before any update check: what is contacted, what is seen and what is never sent. */
+const UPDATE_CHECK_DISCLOSURE =
+  "This contacts registry.npmjs.org and api.github.com for public Rehearsal release metadata. Those services see normal connection information such as your IP address. No credentials, project names, files, paths, database data or installed versions are sent. Checks run at project opening at most daily, never by an idle timer. Checking alone never authorizes installation.";
+
 export function createUpdateAdvisory({
   projects,
   actions,
@@ -406,16 +410,30 @@ export function createUpdateAdvisory({
       consent: async (_key, manual) => {
         const automatic = settings();
         if (automatic.extension || automatic.cli) return "enable";
+        if (!manual) {
+          // Asked on project opening: a notification, not a dialog. Closing it or
+          // choosing Not Now asks again later; only Don't Ask Again stops asking.
+          const choice = await vscode.window.showInformationMessage(
+            `Allow optional Rehearsal update checks? ${UPDATE_CHECK_DISCLOSURE}`,
+            "Enable Daily Checks",
+            "Not Now",
+            "Don't Ask Again",
+          );
+          return choice === "Enable Daily Checks"
+            ? "enable"
+            : choice === "Don't Ask Again"
+              ? "disable"
+              : "later";
+        }
         const choice = await vscode.window.showInformationMessage(
           "Allow optional Rehearsal update checks?",
           {
             modal: true,
-            detail:
-              "This contacts registry.npmjs.org and api.github.com for public Rehearsal release metadata. Those services see normal connection information such as your IP address. No credentials, project names, files, paths, database data or installed versions are sent. Checks run at project opening at most daily, never by an idle timer. Checking alone never authorizes installation. Separate automatic extension and CLI opt-ins are available in Rehearsal update settings.",
+            detail: `${UPDATE_CHECK_DISCLOSURE} Separate automatic extension and CLI opt-ins are available in Rehearsal update settings.`,
           },
-          ...(manual
-            ? ["Check Once", "Enable Daily Checks", "Disable Automatic Checks"]
-            : ["Enable Daily Checks", "Not Now", "Don't Ask Again"]),
+          "Check Once",
+          "Enable Daily Checks",
+          "Disable Automatic Checks",
         );
         return choice === "Enable Daily Checks"
           ? "enable"

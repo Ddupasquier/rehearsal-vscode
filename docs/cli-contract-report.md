@@ -28,7 +28,11 @@ Ordinary stdout/stderr are independently bounded to 1 MiB. Inspection timeouts
 are resource-scoped, 15–300 seconds (90 by default). Optional Insights alone has an
 8 MiB response cap. Timeout/cancellation cannot promise a final JSON envelope.
 Cancellation terminates only an extension-owned process group; discovered Core
-activity never authorizes signalling another operation. Raw output is not logged.
+activity never authorizes signalling another operation. Raw stdout is not logged.
+When an inspection fails, the output channel records the failure code, message and
+exit code, plus at most the last 20 lines (4 KiB) of stderr with URL credentials,
+bearer and JSON Web Tokens, Supabase keys, secret-named values and terminal escapes
+masked. That tail never enters the webview, saved state, activity receipts or reports.
 
 ## Read-only command map
 
