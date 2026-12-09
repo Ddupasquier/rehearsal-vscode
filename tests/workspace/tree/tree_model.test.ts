@@ -131,15 +131,15 @@ describe("tree model", () => {
 
     expect(items[0]).toMatchObject({
       id: "package",
-      label: "No Rehearsal project found",
-      description: "Open your app's folder",
+      label: "Rehearsal is not installed",
+      description: "Install in this project",
       extensionAction: "installPackage",
     });
     expect(items[0]?.tooltip).toContain(
       "This folder does not have @rehearsal-db/core installed.",
     );
     expect(overviewItemAccessibilityLabel(items[0]!)).toBe(
-      "No Rehearsal project found, Open your app's folder",
+      "Rehearsal is not installed, Install in this project",
     );
   });
 

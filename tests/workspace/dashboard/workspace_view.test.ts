@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Script } from "node:vm";
 import type { ProjectSnapshot } from "../../../src/workspace/inspection/project_snapshot.js";
 import {
+  coreBadgeText,
   renderWorkspaceDocument,
   WORKSPACE_PAGES,
   type WorkspacePage,
@@ -2402,6 +2403,78 @@ describe("Rehearsal workspace document", () => {
     expect(html).toContain("Rehearsal returned malformed JSON. Exit code 7.");
     expect(html).toContain("compatible releases");
     expect(html).not.toContain("STDERR_TAIL_CANARY");
+  });
+
+  it.each([
+    [{ availability: "package_missing" }, false, "not installed"],
+    [{ availability: "untrusted" }, false, "not inspected"],
+    [
+      { availability: "error", error: { code: "timeout" } },
+      false,
+      "check timed out",
+    ],
+    [
+      { availability: "error", error: { code: "cancelled" } },
+      false,
+      "check cancelled",
+    ],
+    [
+      { availability: "error", error: { code: "process_failed" } },
+      false,
+      "check failed",
+    ],
+    [
+      { availability: "error", error: { code: "configuration_invalid" } },
+      false,
+      "check failed",
+    ],
+    [
+      { availability: "error", error: { code: "platform_unsupported" } },
+      false,
+      "not inspected",
+    ],
+    [
+      { availability: "error", error: { code: "package_link_external" } },
+      false,
+      "not resolved",
+    ],
+    [{ availability: "loading" }, true, "checking"],
+    [
+      { availability: "error", version: "2.7.0", error: { code: "timeout" } },
+      true,
+      "2.7.0",
+    ],
+  ] as const)(
+    "labels the Core badge for %j (loading %s) as %s",
+    (partial, loading, expected) => {
+      const snapshot = {
+        workspaceName: "Project",
+        workspaceRoot: "/workspace",
+        ...partial,
+        ...("error" in partial
+          ? { error: { message: "m", suggestions: [], ...partial.error } }
+          : {}),
+      } as ProjectSnapshot;
+      expect(coreBadgeText(snapshot, loading)).toBe(expected);
+    },
+  );
+
+  it("does not claim Core is missing after a crashed inspection", () => {
+    const html = renderWorkspaceDocument(
+      {
+        workspaceName: "Crashed project",
+        workspaceRoot: "/workspace",
+        availability: "error",
+        error: {
+          code: "process_failed",
+          message: "The workspace Rehearsal version check exited with code 1.",
+          suggestions: [],
+        },
+      },
+      assets,
+    );
+    expect(html).toContain("Core check failed");
+    expect(html).not.toContain("Core not installed");
   });
 
   it("shows accessible loading states instead of unavailable placeholders", () => {

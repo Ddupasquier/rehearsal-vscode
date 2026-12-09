@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The dashboard's Core badge now says what actually happened (checking, not
+  installed, not inspected, check timed out, check cancelled or check failed). It no
+  longer reports "not installed" after Restricted Mode, a timeout or a crash.
+- When Rehearsal isn't installed, the Projects view now says so, matching the
+  dashboard. With no folder open, the view shows an **Open Folder** button.
+- The dashboard has one name everywhere: **Rehearsal Dashboard**.
 - A failed project check now says why: the dashboard and Projects view show the cause,
   exit code and a next step for every failure. Rehearsal's own error text stays in the
   output channel, which also logs the last lines Core wrote to stderr with credentials

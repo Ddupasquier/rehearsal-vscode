@@ -88,7 +88,8 @@
     "viewsWelcome": [
       {
         "view": "rehearsal.projects",
-        "contents": "Open a local project to see whether its database changes are ready.\n[Open Rehearsal Workspace](command:rehearsal.openWorkspace)\n[Read the getting-started guide](command:rehearsal.openDocumentation)"
+        "contents": "Open your application's project folder to see whether its database changes are ready.\n[Open Folder](command:vscode.openFolder)\n[Read the getting-started guide](command:rehearsal.openDocumentation)",
+        "when": "workspaceFolderCount == 0"
       }
     ],
     "walkthroughs": [

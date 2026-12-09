@@ -57,10 +57,10 @@ export const overviewItems = (
     return [
       {
         id: "package",
-        label: "No Rehearsal project found",
-        description: "Open your app's folder",
+        label: "Rehearsal is not installed",
+        description: "Install in this project",
         tooltip:
-          "This folder does not have @rehearsal-db/core installed. Open a project that uses Rehearsal, or install it in that project with npm install --save-dev @rehearsal-db/core.",
+          "This folder does not have @rehearsal-db/core installed. Select to review the install command for this project's package manager, or open a project that already uses Rehearsal.",
         icon: "package",
         extensionAction: "installPackage",
       },

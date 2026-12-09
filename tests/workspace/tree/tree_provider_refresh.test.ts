@@ -362,6 +362,13 @@ describe("RehearsalTreeProvider project watchers", () => {
     expect(provider.snapshotFor("file:///different-project")).toBeUndefined();
     provider.dispose();
   });
+  it("returns no rows without a folder so the Open Folder welcome content shows", () => {
+    vscode.module.workspace.workspaceFolders = [];
+    const provider = new RehearsalTreeProvider(outputChannel() as never);
+    expect(provider.getChildren()).toEqual([]);
+    provider.dispose();
+  });
+
   it("keeps an explicit dashboard action at the top of the Projects view", () => {
     const output = {
       appendLine: vi.fn(),
@@ -372,7 +379,7 @@ describe("RehearsalTreeProvider project watchers", () => {
     const provider = new RehearsalTreeProvider(output as never);
 
     expect(provider.getChildren()[0]).toMatchObject({
-      label: "Open Rehearsal dashboard",
+      label: "Open Rehearsal Dashboard",
       iconPath: { id: "dashboard" },
       command: {
         command: "rehearsal.openWorkspace",
