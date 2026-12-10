@@ -899,11 +899,16 @@ export const renderWorkspaceDocument = (
           ),
           metric(
             sqlite ? "SQLite file" : "Database",
-            (sqlite && snapshot.runtime?.state === "running"
-              ? "file enabled"
-              : sqlite && snapshot.runtime?.state === "stopped"
-                ? "paused"
-                : snapshot.runtime?.state) ??
+            (sqlite &&
+            snapshot.runtime?.targets.some(
+              ({ reason }) => reason === "sqlite_sandbox_stale",
+            )
+              ? "rebuilds on next run"
+              : sqlite && snapshot.runtime?.state === "running"
+                ? "file enabled"
+                : sqlite && snapshot.runtime?.state === "stopped"
+                  ? "paused"
+                  : snapshot.runtime?.state) ??
               (isLoading
                 ? "Checking…"
                 : snapshot.error

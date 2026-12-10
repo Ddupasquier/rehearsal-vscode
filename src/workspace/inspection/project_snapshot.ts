@@ -184,6 +184,8 @@ export interface ProjectSnapshot {
         | "sqlite_backend_unavailable"
         | "runtime_not_running"
         | "health_check_failed"
+        /** The next run or reset rebuilds it; Core's `status` refuses it. */
+        | "sqlite_sandbox_stale"
         | null;
       readonly runtimeTarget: "supabase" | "postgresql" | "sqlite";
       readonly baselineGenerationId?: string;
@@ -353,6 +355,9 @@ export const processSnapshotClient: SnapshotClient = {
   },
   command: (options) => runRehearsalJson(options),
 };
+
+/** Core's `status` refusal for a SQLite sandbox built from earlier inputs. */
+const STALE_SQLITE_SANDBOX = "SQLITE_SANDBOX_STALE";
 
 const requireRehearsalVersion = (
   expected: string,
@@ -1040,7 +1045,7 @@ export const inspectProject = async ({
       explain,
       baselineExecution,
       candidates,
-      status,
+      statusOutcome,
       resources,
       migrationReview,
       configurationMetadata,
@@ -1063,11 +1068,24 @@ export const inspectProject = async ({
       }),
       offlineOnly
         ? Promise.resolve(null)
-        : client.command<StatusData>({
-            ...inspectionOptions,
-            command: ["status"],
-            expectedCommand: "status",
-          }),
+        : client
+            .command<StatusData>({
+              ...inspectionOptions,
+              command: ["status"],
+              expectedCommand: "status",
+            })
+            .catch((error: unknown): typeof STALE_SQLITE_SANDBOX => {
+              // After a rehearsed migration changes, Core refuses `status` for
+              // the SQLite sandbox built from it. Candidates stay valid and the
+              // next run rebuilds the sandbox from the baseline.
+              if (
+                sqliteTarget &&
+                error instanceof RehearsalCliError &&
+                error.result.error.code === STALE_SQLITE_SANDBOX
+              )
+                return STALE_SQLITE_SANDBOX;
+              throw error;
+            }),
       !offlineOnly && !sqliteTarget && version.resourceInventorySchema === 1
         ? client.command<ResourceInventoryData>({
             ...inspectionOptions,
@@ -1117,6 +1135,8 @@ export const inspectProject = async ({
             })
         : Promise.resolve(undefined),
     ]);
+    const staleSqliteSandbox = statusOutcome === STALE_SQLITE_SANDBOX;
+    const status = staleSqliteSandbox ? null : statusOutcome;
     const finalActivityExecution = await client.command<ActivityData>({
       ...activityOptions,
       command: ["activity"],
@@ -1343,16 +1363,20 @@ export const inspectProject = async ({
       const target = candidateData.targets?.[0];
       const runtime = statusTargets[0];
       if (
-        statusTargets.length !== 1 ||
-        runtime?.target !== "primary" ||
-        runtime.runtimeStatus.runtimeTarget !== "sqlite" ||
+        // A stale sandbox has no status to compare; candidates still must match.
+        (staleSqliteSandbox
+          ? statusTargets.length !== 0
+          : statusTargets.length !== 1 ||
+            runtime?.target !== "primary" ||
+            runtime.runtimeStatus.runtimeTarget !== "sqlite" ||
+            runtime.runtimeStatus.baselineGenerationId !==
+              baseline.result.data.generationId ||
+            runtime.runtimeStatus.candidateSha256 !==
+              candidateData.targets?.[0]?.candidateSha256) ||
         candidateData.targets?.length !== 1 ||
         target?.name !== "primary" ||
         candidateData.baselineGenerationId !==
           baseline.result.data.generationId ||
-        runtime.runtimeStatus.baselineGenerationId !==
-          baseline.result.data.generationId ||
-        runtime.runtimeStatus.candidateSha256 !== target.candidateSha256 ||
         !/^[a-f0-9]{64}$/u.test(candidateData.candidateSha256) ||
         !Number.isSafeInteger(candidateData.candidateCount) ||
         candidateData.candidateCount < 0 ||
@@ -1492,6 +1516,24 @@ export const inspectProject = async ({
           digest: target.candidateSha256,
         })),
       },
+      ...(staleSqliteSandbox
+        ? {
+            runtime: {
+              state: "stopped" as const,
+              targets: [
+                {
+                  name: "primary",
+                  state: "stopped" as const,
+                  reason: "sqlite_sandbox_stale" as const,
+                  runtimeTarget: "sqlite" as const,
+                  baselineGenerationId: baseline.result.data.generationId,
+                  verifiedRuntimeAvailable: false,
+                  endpoint: null,
+                },
+              ],
+            },
+          }
+        : {}),
       ...(status
         ? {
             runtime: {

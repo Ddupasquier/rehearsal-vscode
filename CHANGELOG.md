@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Editing a SQLite migration after rehearsing it no longer breaks the dashboard or
+  **Rehearse This Migration**. Rehearsal stops using a SQLite sandbox once one of its
+  migrations changes, and the project check used to fail on that, so the dashboard
+  showed an error and the command said Rehearsal was not ready. The project now stays
+  ready, the SQLite file reads "rebuilds on next run", and the next rehearsal rebuilds
+  the sandbox from the baseline.
+
 ## 1.2.0 — Rehearse from the editor
 
 - **Rehearse This Migration**: open a pending migration and start a rehearsal from

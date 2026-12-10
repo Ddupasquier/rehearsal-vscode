@@ -265,16 +265,21 @@ export const overviewItems = (
       label: `${targetCount} disposable runtime target${targetCount === 1 ? "" : "s"}`,
       description:
         snapshot.databaseCapabilities?.engine.family === "sqlite"
-          ? snapshot.runtime.state === "running"
-            ? "file enabled"
-            : snapshot.runtime.state === "stopped"
-              ? "paused"
-              : snapshot.runtime.state
+          ? snapshot.runtime.targets.some(
+              ({ reason }) => reason === "sqlite_sandbox_stale",
+            )
+            ? "rebuilds on next run"
+            : snapshot.runtime.state === "running"
+              ? "file enabled"
+              : snapshot.runtime.state === "stopped"
+                ? "paused"
+                : snapshot.runtime.state
           : snapshot.runtime.state,
       tooltip: snapshot.runtime.targets
-        .map(
-          ({ name, runtimeTarget, state, reason, endpoint }) =>
-            `${name}: ${runtimeTarget} · ${runtimeTarget === "sqlite" && state === "running" ? "file enabled" : runtimeTarget === "sqlite" && state === "stopped" ? "paused" : state}${reason ? ` (${reason})` : ""} · ${runtimeEndpoint(endpoint)}`,
+        .map(({ name, runtimeTarget, state, reason, endpoint }) =>
+          reason === "sqlite_sandbox_stale"
+            ? `${name}: sqlite · built from earlier migrations; the next run rebuilds it from the baseline`
+            : `${name}: ${runtimeTarget} · ${runtimeTarget === "sqlite" && state === "running" ? "file enabled" : runtimeTarget === "sqlite" && state === "stopped" ? "paused" : state}${reason ? ` (${reason})` : ""} · ${runtimeEndpoint(endpoint)}`,
         )
         .join("\n"),
       icon:

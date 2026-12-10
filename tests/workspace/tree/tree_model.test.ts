@@ -33,6 +33,31 @@ describe("tree model", () => {
     expect(item.tooltip).toContain("owned SQLite file");
     expect(item.tooltip).not.toContain("e".repeat(64));
   });
+  it("says a stale SQLite sandbox rebuilds on the next run instead of calling it paused", () => {
+    const item = overviewItems({
+      workspaceName: "SQLite",
+      workspaceRoot: "/workspace",
+      availability: "ready",
+      databaseCapabilities: sqliteCapabilities(),
+      runtime: {
+        state: "stopped",
+        targets: [
+          {
+            name: "primary",
+            runtimeTarget: "sqlite",
+            state: "stopped",
+            reason: "sqlite_sandbox_stale",
+            verifiedRuntimeAvailable: false,
+            endpoint: null,
+          },
+        ],
+      },
+    }).find(({ id }) => id === "runtime")!;
+    expect(item.description).toBe("rebuilds on next run");
+    expect(item.tooltip).toBe(
+      "primary: sqlite · built from earlier migrations; the next run rebuilds it from the baseline",
+    );
+  });
   it("directs native Windows to WSL without offering a runtime action", () => {
     const items = overviewItems({
       workspaceName: "Windows project",
