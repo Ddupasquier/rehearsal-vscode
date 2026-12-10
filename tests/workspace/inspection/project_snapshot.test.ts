@@ -2487,6 +2487,7 @@ const sqliteClient = (
     wrongGeneration?: boolean;
     capabilityVersion?: string;
     baselineSqliteVersion?: string;
+    statusRefusal?: string;
   } = {},
 ) => {
   const calls: string[] = [];
@@ -2588,6 +2589,27 @@ const sqliteClient = (
           break;
         case "status":
           calls.push(request.expectedCommand);
+          if (options.statusRefusal)
+            throw new RehearsalCliError(
+              {
+                schemaVersion: 1,
+                rehearsalVersion: "0.1.0-rc.4",
+                command: "status",
+                status: "error",
+                startedAt: new Date(0).toISOString(),
+                durationMs: 1,
+                warnings: [],
+                error: {
+                  code: options.statusRefusal,
+                  category: "runtime",
+                  message:
+                    "The SQLite sandbox was built from an earlier configuration, baseline or migration set, so Rehearsal will not use it as it is.",
+                  suggestions: ["Run rehearsal run or reset to rebuild it."],
+                  diagnosticId: "diagnostic-1",
+                },
+              } as never,
+              7,
+            );
           execution = envelope("status", {
             action: "status",
             target: "primary",
@@ -3091,6 +3113,47 @@ describe("SQLite target-scoped inspection", () => {
       "engine status",
     ])
       expect(calls).not.toContain(command);
+  });
+
+  it("keeps a SQLite project ready when its sandbox was built from earlier migrations", async () => {
+    const { fake } = sqliteClient({ statusRefusal: "SQLITE_SANDBOX_STALE" });
+    const snapshot = await inspectProject({
+      workspaceName: "SQLite",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: fake,
+    });
+    expect(snapshot.availability).toBe("ready");
+    expect(snapshot.error).toBeUndefined();
+    expect(snapshot.candidates?.count).toBeGreaterThan(0);
+    expect(snapshot.runtime).toEqual({
+      state: "stopped",
+      targets: [
+        {
+          name: "primary",
+          state: "stopped",
+          reason: "sqlite_sandbox_stale",
+          runtimeTarget: "sqlite",
+          baselineGenerationId: "baseline-1",
+          verifiedRuntimeAvailable: false,
+          endpoint: null,
+        },
+      ],
+    });
+  });
+
+  it("still reports other SQLite status refusals as inspection errors", async () => {
+    const { fake } = sqliteClient({
+      statusRefusal: "SQLITE_BACKEND_UNAVAILABLE",
+    });
+    const snapshot = await inspectProject({
+      workspaceName: "SQLite",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: fake,
+    });
+    expect(snapshot.availability).toBe("error");
+    expect(snapshot.error?.code).toBe("SQLITE_BACKEND_UNAVAILABLE");
   });
 
   it("accepts a negotiated SQLite snapshot without inspecting Docker or PG-only features", async () => {
