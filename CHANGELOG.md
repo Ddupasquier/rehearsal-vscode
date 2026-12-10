@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1 — SQLite edits after a rehearsal
 
 - Editing a SQLite migration after rehearsing it no longer breaks the dashboard or
   **Rehearse This Migration**. Rehearsal stops using a SQLite sandbox once one of its
