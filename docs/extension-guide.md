@@ -63,7 +63,7 @@ for exact supported combinations. Prisma Migrate **7.10.1** and the pinned
 **Prisma 8.0.0-rc.25** profile remain separate workflows.
 
 The PostgreSQL Knex path requires **Knex 3.3.0 and pg 8.23.1**, format 5 baselines and
-a Core that advertises the Knex migration contract. The editor opens `.cjs` migration
+Core 2.10.0 or later. The editor opens `.cjs` migration
 files as text and never runs them; Core runs them in its isolated worker.
 
 An incompatible Core shows **Update Rehearsal** with the exact package-manager
@@ -250,7 +250,7 @@ It does not appear in Restricted Mode.
 
 ### Knex migrations
 
-With a Core that supports Knex, the extension reviews Knex 3.3.0 / pg 8.23.1 PostgreSQL
+With Core 2.10.0 or later, the extension reviews Knex 3.3.0 / pg 8.23.1 PostgreSQL
 migrations and format 5 baselines. **Open exact migration input** opens the exact
 unchanged `.cjs` file as text; the editor does not load Knex or run JavaScript.
 

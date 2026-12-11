@@ -17,7 +17,7 @@ the dashboard shows readiness, the next useful action, and local resource status
 ## What you can do
 
 - Review SQL, Prisma Migrate **7.10.1**, the pinned **Prisma 8.0.0-rc.25** compiled
-  graph profile, and Drizzle migrations. Each has its own
+  graph profile, Drizzle and **Knex** migrations. Each has its own
   [compatibility limits](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
 - Rehearse changes, verify a database, or open a hands-on application session.
 - Rehearse a migration from its file and see its last result in the status bar.
@@ -62,7 +62,12 @@ execution is unsupported. Individual database and ORM workflows have narrower
 Prisma 8 support is specifically the release-candidate **8.0.0-rc.25** profile,
 alongside retained Prisma Migrate 7.10.1 support. It requires Core **2.4.0** and
 Starter **0.1.31**. See the [Prisma 8 workflow](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#prisma-8-compiled-graphs)
-for its graph restrictions. The [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
+for its graph restrictions.
+
+Knex **3.3.0** / pg **8.23.1** PostgreSQL migrations require Core **2.10.0** and
+Starter **1.3.0**. The editor opens them as text and never runs them; Core runs them
+in an isolated worker. See the [Knex workflow](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#knex-migrations).
+The [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
 lists current releases and qualification scope.
 
 ## Free Starter and privacy
