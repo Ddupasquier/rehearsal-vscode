@@ -39,31 +39,34 @@ existing coverage. Required check names and publication approvals remain unchang
 3. Run `npm run test:lab -- /absolute/path/to/core.tgz` and complete applicable
    real-consumer checks without changing that consumer's tracked files. Retain separate
    native/accessibility, security and manual gates; do not replace them with a green build.
-4. Package once with `npm run package:vsix -- --out /absolute/path/to/rehearsal-db-VERSION.vsix`.
-5. Verify that exact file with `npm run verify:vsix -- /absolute/path/to/rehearsal-db-VERSION.vsix`.
+4. Run the Test Lab release suite with the frozen core artifact and this extension
+   commit. A failing combination of feature, database or migration tool holds the
+   release. After a fix, rerun the whole suite on the candidate you will publish.
+5. Package once with `npm run package:vsix -- --out /absolute/path/to/rehearsal-db-VERSION.vsix`.
+6. Verify that exact file with `npm run verify:vsix -- /absolute/path/to/rehearsal-db-VERSION.vsix`.
    Append the previous reviewed VSIX as the second path to verify an upgrade.
-6. Confirm clean install, upgrade, rollback, uninstall, and offline behavior. Reuse
+7. Confirm clean install, upgrade, rollback, uninstall, and offline behavior. Reuse
    exact-artifact evidence where still valid; missing required acceptance remains open.
-7. Record extension/core versions, SHA-256 values, supported platforms, limitations and
+8. Record extension/core versions, SHA-256 values, supported platforms, limitations and
    acceptance paths. Preserve the tested files and the previous reviewed rollback artifact.
    **README and documentation updates are required release deliverables.** Review the
    README, compatibility/installation guides, capability catalog, roadmap and release
    notes with every release, including releases whose feature scope is unchanged.
    Each shipped claim must match the exact qualified artifact; queued, planned and
    paused work retains its own status.
-8. Have the owner review the diff, exact evidence, release copy, license/privacy/support
+9. Have the owner review the diff, exact evidence, release copy, license/privacy/support
    documents and the chosen route's additional requirements.
-9. Only after separate delivery approval, commit and distribute or publish the exact
-   tested file. Marketplace and paid-launch authorization remain distinct.
-   Verify actual availability and artifact identity in the selected public channel,
-   then coordinate updates to the catalog's published version, verification date,
-   release links and the [public installation guide](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/vscode.md).
-   A GitHub-only release stays distinct from Marketplace availability. Publish these
-   availability updates as documentation changes; never rebuild the frozen VSIX to
-   refresh its README. Update only the component and scope actually released.
-   **Do not mark the release complete until its documentation updates are published
-   and the public README, capability, installation and roadmap pages are verified.**
-   Publication of the VSIX alone does not complete the release.
+10. Only after separate delivery approval, commit and distribute or publish the exact
+    tested file. Marketplace and paid-launch authorization remain distinct.
+    Verify actual availability and artifact identity in the selected public channel,
+    then coordinate updates to the catalog's published version, verification date,
+    release links and the [public installation guide](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/vscode.md).
+    A GitHub-only release stays distinct from Marketplace availability. Publish these
+    availability updates as documentation changes; never rebuild the frozen VSIX to
+    refresh its README. Update only the component and scope actually released.
+    **Do not mark the release complete until its documentation updates are published
+    and the public README, capability, installation and roadmap pages are verified.**
+    Publication of the VSIX alone does not complete the release.
 
 Never rebuild after approval and present new bytes under an old checksum. Never put
 signing keys, payment secrets, customer details or license records in Git.
