@@ -134,6 +134,10 @@ exports.run = async () => {
     "resources",
     "environments",
     "engine status",
+    // Read-only checks added after the native review scenarios were written.
+    "inspect capabilities",
+    "database capabilities",
+    "result",
   ];
   adapter.runRehearsalJson = async (...args) => {
     const command = commandNames.includes(args[0]?.expectedCommand)
