@@ -77,6 +77,29 @@ loads before replacing generated output. It pads rewritten import literals to pr
 subsequent source-map positions and rebases original source paths. Generated output is
 never edited manually or used as a second source owner.
 
+## Fresh fixture adapter verification
+
+`scripts/verification/verify-test-lab.ts` inspects an explicitly prepared, parent-owned
+Lab workspace. Its private manifest binds the workspace snapshot, PostgreSQL configuration,
+expected resource identity and allocated loopback application address to one exact Core
+archive. The reviewed Lab parent owns preparation, archive extraction, lifetime and cleanup;
+the verifier independently checks the archive hash and every published Core file in both
+installations against that parent's bounded payload inventory. npm may install a separate
+compatible dependency beneath Core when an application's dependency version differs.
+Only a canonical, nonsymlink direct `node_modules` directory is separated from the Core
+payload; extra files elsewhere, changed payload bytes and redirected dependency roots
+still refuse. Dependency subtrees remain parent-managed and are outside this Core-payload
+proof. The adapter's workspace-relative package location must identify that same direct
+installation. This is an explicit producer trust boundary, not an independent
+archive-extraction proof or a hostile-process sandbox.
+
+The read-only check retains the 10,003-row baseline, active and retained generations,
+activity, runtime, resources and discovery assertions, plus clean-room Library setup
+guidance. It validates confined canonical storage and baseline links, and neither installs
+dependencies nor prepares a runtime. Lab invokes it before PostgreSQL teardown in the two
+fresh shaped acceptance rounds. Packaged native UI, rendering/accessibility, installation
+and offline behavior have their own checks.
+
 ## Product identity
 
 `package.json` owns the version, engine ranges, publisher `rehearsal-db`, and
@@ -521,3 +544,25 @@ exclude them. Compiled graphs offer no SQL source navigation, SQL Insights, or i
 measurement. Core alone loads the pinned SDK, replays compiled JSON in its owned process,
 and verifies the ledger. The editor never evaluates project configuration or migration
 TypeScript. Parsing evidence does not qualify another artifact, SDK, or host.
+
+### Knex reviewed-code review
+
+Knex review consumes public `knexMigrations: 1` and format 5 without changing SQL,
+Prisma 7, Prisma 8 or Drizzle identities. Format 5 requires that capability, a
+PostgreSQL target and a closed `{kind: "knex", name}` cutoff.
+`src/migrations/native/knex_migration_contract.ts` owns the pinned Knex 3.3.0 /
+pg 8.23.1/default-ledger binding, canonical bounded
+code-file receipts and flat `.cjs` filename identities. The editor compares the
+public baseline history digest and exact reviewed-code prefix, including unchanged
+producer helper receipts and isolation policy; it does not equate appended whole
+bundle or platform toolchain hashes. Historical applied-file checksums remain
+explicitly unavailable. Ledger times never become migration identity or date filters.
+
+Source schema 2 uses the existing current-review/target/native-identity/raw-hash
+binding and Core `inspect source` command. Only this explicit Knex path admits
+8 MiB `.cjs` files; existing SQL limits and trust, clean-document, confined-path
+and stable raw-read checks remain. The editor reads JavaScript as text and never
+loads its SDK or executes project JavaScript. SQL Insights does not analyze Knex
+JavaScript. Core doctor owns worker readiness; parsing a binding is not execution
+qualification. Core's isolated worker runs the migrations; the Test Lab's `native-editor` Knex
+group is the packaged-extension acceptance.

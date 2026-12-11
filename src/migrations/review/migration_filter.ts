@@ -18,7 +18,8 @@ export interface MigrationFilterEntry {
         readonly idx: number;
         readonly when: number;
         readonly tag: string;
-      };
+      }
+    | { readonly kind: "knex"; readonly name: string };
   readonly order: number;
   readonly hasWarning: boolean;
 }
@@ -42,6 +43,7 @@ export function selectMigrationView<T extends MigrationFilterEntry>(
   const from = filters.from.replaceAll("-", "");
   const to = filters.to.replaceAll("-", "");
   const migrationTime = (entry: MigrationFilterEntry): number => {
+    if (entry.nativeIdentity?.kind === "knex") return 0;
     if (entry.nativeIdentity && "when" in entry.nativeIdentity)
       return entry.nativeIdentity.when;
     if (entry.nativeIdentity?.kind === "prisma8") return Number.NaN;
@@ -82,19 +84,21 @@ export function selectMigrationView<T extends MigrationFilterEntry>(
   });
   const visible = ordered.filter((entry) => {
     const date =
-      entry.nativeIdentity && "when" in entry.nativeIdentity
-        ? entry.nativeIdentity.when <= 8640000000000000
-          ? new Date(entry.nativeIdentity.when)
-              .toISOString()
-              .slice(0, 10)
-              .replaceAll("-", "")
-          : ""
-        : (entry.version ?? "").slice(0, 8);
+      entry.nativeIdentity?.kind === "knex"
+        ? ""
+        : entry.nativeIdentity && "when" in entry.nativeIdentity
+          ? entry.nativeIdentity.when <= 8640000000000000
+            ? new Date(entry.nativeIdentity.when)
+                .toISOString()
+                .slice(0, 10)
+                .replaceAll("-", "")
+            : ""
+          : (entry.version ?? "").slice(0, 8);
     return (
       filters.targets.includes(entry.target) &&
       (filters.status === "all" || filters.status === entry.status) &&
       (!query ||
-        `${entry.name} ${entry.target} ${entry.nativeIdentity ? (entry.nativeIdentity.kind === "prisma8" ? `${entry.nativeIdentity.migrationHash} ${entry.nativeIdentity.to}` : `${entry.nativeIdentity.idx} ${entry.nativeIdentity.when} ${entry.nativeIdentity.tag}`) : (entry.version ?? "")}`
+        `${entry.name} ${entry.target} ${entry.nativeIdentity ? (entry.nativeIdentity.kind === "prisma8" ? `${entry.nativeIdentity.migrationHash} ${entry.nativeIdentity.to}` : entry.nativeIdentity.kind === "knex" ? entry.nativeIdentity.name : `${entry.nativeIdentity.idx} ${entry.nativeIdentity.when} ${entry.nativeIdentity.tag}`) : (entry.version ?? "")}`
           .toLowerCase()
           .includes(query)) &&
       (!from || (date !== "" && date >= from)) &&

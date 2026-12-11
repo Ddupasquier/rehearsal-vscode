@@ -96,6 +96,7 @@ export interface ResolvedRehearsal {
   readonly commandCapabilitiesSchema?: 1 | null;
   readonly commandCapabilitiesAdvertised?: boolean;
   readonly prisma8MigrationsSchema?: 1 | null;
+  readonly knexMigrationsSchema?: 1 | null;
   readonly migrationInsightsSchema: 1 | null;
   readonly configurationReviewSchema: 1 | null;
   readonly engineLifecycleSchema: 1 | null;
@@ -310,6 +311,7 @@ export const resolveWorkspaceRehearsal = async (
       "commandCapabilities",
     ),
     prisma8MigrationsSchema: contracts.prisma8Migrations === 1 ? 1 : null,
+    knexMigrationsSchema: contracts.knexMigrations === 1 ? 1 : null,
     migrationInsightsSchema: contracts.migrationInsights === 1 ? 1 : null,
     configurationReviewSchema: contracts.configurationReview === 1 ? 1 : null,
     engineLifecycleSchema: contracts.containerEngineLifecycle === 1 ? 1 : null,

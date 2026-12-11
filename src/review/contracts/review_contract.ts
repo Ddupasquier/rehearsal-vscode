@@ -349,12 +349,13 @@ const cutoff = (value: unknown): MigrationCutoff => {
 const formatVersion = (
   value: unknown,
   options: RuntimeContractOptions,
-): 1 | 2 | 3 | 4 | 6 | 7 => {
+): 1 | 2 | 3 | 4 | 5 | 6 | 7 => {
   if (
     value !== 1 &&
     value !== 2 &&
     value !== 3 &&
     value !== 4 &&
+    !(value === 5 && options.knexMigrations === true) &&
     !(value === 6 && options.sqliteTarget === true) &&
     !(value === 7 && options.prisma8Migrations === true)
   )
@@ -386,6 +387,7 @@ const baselineNativeMetadata = (
   input: ObjectValue,
   expectedProvider: BaselineProvider | undefined,
   options: RuntimeContractOptions,
+  generation = false,
 ) => {
   if (input.formatVersion === 6) {
     if (options.sqliteTarget !== true || expectedProvider !== "sqlite")
@@ -409,6 +411,7 @@ const baselineNativeMetadata = (
   if (
     input.formatVersion === 3 ||
     input.formatVersion === 4 ||
+    input.formatVersion === 5 ||
     input.formatVersion === 7
   ) {
     const nativeMigrations = parseNativeMigrationToolBinding(
@@ -416,21 +419,47 @@ const baselineNativeMetadata = (
     );
     if (
       (input.formatVersion === 4) !== (nativeMigrations.kind === "drizzle") ||
+      (input.formatVersion === 5) !== (nativeMigrations.kind === "knex") ||
       (input.formatVersion === 7) !== (nativeMigrations.kind === "prisma8") ||
+      (input.formatVersion === 5 &&
+        (options.knexMigrations !== true ||
+          expectedProvider !== "postgresql" ||
+          parseNativeMigrationIdentity(input.migrationCutoff).kind !==
+            "knex")) ||
       (input.formatVersion === 7 &&
         (options.prisma8Migrations !== true ||
           expectedProvider !== "postgresql" ||
           parseNativeMigrationIdentity(input.migrationCutoff).kind !==
             "prisma8")) ||
-      [4, 7].includes(input.formatVersion) !==
+      [4, 5, 7].includes(input.formatVersion) !==
         (typeof input.migrationCutoff === "object")
     )
       throw new ContractError(
         "Native baseline format or cutoff contradicts its tool.",
       );
+    if (nativeMigrations.kind === "knex") {
+      if (
+        (!generation || input.historicalFileChecksums !== undefined) &&
+        input.historicalFileChecksums !== "unavailable"
+      )
+        throw new ContractError(
+          "Knex historical file checksums must remain unavailable.",
+        );
+      return {
+        nativeMigrations,
+        ...(!generation
+          ? { historicalFileChecksums: "unavailable" as const }
+          : {}),
+      };
+    }
+    if (input.historicalFileChecksums !== undefined)
+      throw new ContractError("Unexpected historical checksum status.");
     return { nativeMigrations };
   }
-  if (typeof input.migrationCutoff !== "string")
+  if (
+    typeof input.migrationCutoff !== "string" ||
+    input.historicalFileChecksums !== undefined
+  )
     throw new ContractError("SQL baseline requires its timestamp boundary.");
   if (input.nativeMigrations !== undefined)
     throw new ContractError(
@@ -519,7 +548,12 @@ export const parseBaselineInspectionData = (
               createdAt: createdAt(generation.createdAt),
               active: boolean(generation.active, "Active generation"),
               formatVersion: formatVersion(generation.formatVersion, options),
-              ...baselineNativeMetadata(generation, expectedProvider, options),
+              ...baselineNativeMetadata(
+                generation,
+                expectedProvider,
+                options,
+                true,
+              ),
               rowCount: count(generation.rowCount, "Retained rows"),
               tableCount: count(generation.tableCount, "Retained tables"),
               migrationCount: count(
@@ -672,6 +706,9 @@ export const parseReviewTargets = (
             formatVersion: baseline.formatVersion ?? null,
             ...(baseline.nativeMigrations
               ? { nativeMigrations: baseline.nativeMigrations }
+              : {}),
+            ...(baseline.historicalFileChecksums
+              ? { historicalFileChecksums: baseline.historicalFileChecksums }
               : {}),
             migrationCutoff: baseline.migrationCutoff,
             migrationHistorySha256: baseline.migrationHistorySha256 ?? null,
