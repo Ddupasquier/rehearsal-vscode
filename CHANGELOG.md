@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — Knex migrations
 
-- **Knex migrations**: with a Core that supports Knex, review Knex 3.3.0 / pg 8.23.1
+- **Knex migrations**: with Core 2.10.0 or later, review Knex 3.3.0 / pg 8.23.1
   PostgreSQL migrations and format 5 baselines in their filename order. **Open exact
   migration input** opens the reviewed `.cjs` file as text; the editor never runs
   JavaScript, and Core runs migrations in its isolated worker. Knex keeps no checksums
