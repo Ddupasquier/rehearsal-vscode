@@ -638,6 +638,31 @@ async function drive(
         ),
       );
     };
+    const settleKnexView = async (page: string) => {
+      const context = await find("#" + page);
+      const visible = `(()=>{const node=document.getElementById(${JSON.stringify(page)}),rect=node?.getBoundingClientRect();return !!node&&!node.hidden&&rect.width>0&&rect.height>0;})()`;
+      await waitOwned(() =>
+        evaluate(
+          context,
+          `(()=>{if(!${visible})return false;return !document.getElementById(${JSON.stringify(page)}).getAnimations({subtree:true}).some(animation=>animation.playState==='running'&&Number.isFinite(animation.effect?.getComputedTiming().endTime));})()`,
+        ),
+      );
+      const rendered = await send(
+        "Runtime.evaluate",
+        {
+          contextId: context.id,
+          returnByValue: true,
+          awaitPromise: true,
+          expression: `Promise.race([new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(${visible})))),new Promise(resolve=>setTimeout(()=>resolve(false),1000))])`,
+        },
+        context.session,
+      );
+      assert.equal(
+        rendered.result?.value,
+        true,
+        "Knex view capture did not settle within its bounded rendering checkpoint.",
+      );
+    };
     if (phase.consumerReview === true) {
       for (const page of [
         "overview",
@@ -653,6 +678,7 @@ async function drive(
       }
     }
     await navigate("migrations");
+    if (phase.reviewedCodeOnly === true) await settleKnexView("migrations");
     await screenshot("prisma-migrations");
     if (phase.migrationKind === "prisma8") {
       observePhase("ui-prisma8-graph");
@@ -799,7 +825,11 @@ async function drive(
           return false;
         }
       });
-      await screenshot("drizzle-reviewed-input");
+      await screenshot(
+        phase.reviewedCodeOnly === true
+          ? "knex-reviewed-code"
+          : "drizzle-reviewed-input",
+      );
       await writeFile(
         join(root, "reviewed-ui-done.json"),
         JSON.stringify({ complete: true }),
@@ -809,7 +839,10 @@ async function drive(
         try {
           return (
             JSON.parse(await readFile(join(root, "phase.json"), "utf8"))
-              .state === "finding-ready"
+              .state ===
+            (phase.reviewedCodeOnly === true
+              ? "reviewed-code-returned"
+              : "finding-ready")
           );
         } catch {
           return false;
@@ -819,6 +852,18 @@ async function drive(
       await waitOwned(() =>
         evaluate(restored, "!document.getElementById('migrations').hidden"),
       );
+    }
+    if (phase.reviewedCodeOnly === true) {
+      assert.equal(phase.findingId, undefined);
+      await navigate("overview");
+      await settleKnexView("overview");
+      await screenshot("knex-returned-overview");
+      await writeFile(
+        join(root, "ui-done.json"),
+        JSON.stringify({ complete: true, overview: true }),
+        { mode: 0o600 },
+      );
+      return;
     }
     assert.match(phase.findingId, /^[a-f0-9]{64}$/);
     observePhase("ui-source-control");
@@ -967,7 +1012,9 @@ export const parseNativeEditorAcceptanceArguments = (
     assert.ok(isAbsolute(args.get("prisma8-receipt")!));
   if (args.has("migration-kind"))
     assert.ok(
-      ["prisma", "drizzle", "prisma8"].includes(args.get("migration-kind")!),
+      ["prisma", "drizzle", "prisma8", "knex"].includes(
+        args.get("migration-kind")!,
+      ),
     );
   for (const name of ["vsix-sha", "core-sha", "electron-sha"])
     assert.match(args.get(name)!, /^[a-f0-9]{64}$/u);
@@ -1143,11 +1190,13 @@ export async function runNativeEditorAcceptance(
     if (scenario !== "real-consumer") {
       assert.equal(
         coreManifest.rehearsalContracts?.[
-          migrationKind === "prisma8"
-            ? "prisma8Migrations"
-            : migrationKind === "drizzle"
-              ? "drizzleMigrations"
-              : "nativeMigrations"
+          migrationKind === "knex"
+            ? "knexMigrations"
+            : migrationKind === "prisma8"
+              ? "prisma8Migrations"
+              : migrationKind === "drizzle"
+                ? "drizzleMigrations"
+                : "nativeMigrations"
         ],
         1,
       );
@@ -1257,7 +1306,9 @@ export async function runNativeEditorAcceptance(
               ? "prisma8-review"
               : migrationKind === "drizzle"
                 ? "drizzle-review"
-                : "prisma-review",
+                : migrationKind === "knex"
+                  ? "knex-review"
+                  : "prisma-review",
         migrationKind,
         ...(prisma8Receipt ? { prisma8Receipt } : {}),
         root,
@@ -1344,6 +1395,18 @@ export async function runNativeEditorAcceptance(
     );
     phase = "companion-result-validation";
     assert.equal(result.status, "passed");
+    if (migrationKind === "knex" && scenario !== "real-consumer") {
+      assert.equal(result.migrationKind, "knex");
+      assert.equal(result.baselineFormat, 5);
+      assert.equal(result.insightsAvailable, false);
+      assert.equal(result.overviewReturned, true);
+      assert.equal(result.dirtyDocuments, 0);
+      assert.equal(result.terminalCount, 0);
+      assert.equal(result.sourceDispatches, 1);
+      assert.equal(result.reviewedInput?.clean, true);
+      assert.equal(result.reviewedInput?.line, 0);
+      assert.equal(result.reviewedInput?.column, 0);
+    }
     assert.equal(result.driverFinalized, true);
     assert.equal(result.recoveryRequired, false);
     recoveryRequired = false;
@@ -1511,6 +1574,8 @@ export async function runNativeEditorAcceptance(
       "prisma8-filtered.png",
       "prisma8-restored.png",
       "drizzle-reviewed-input.png",
+      "knex-reviewed-code.png",
+      "knex-returned-overview.png",
       "prisma-failure.png",
       "phase.json",
       "ui-source-ready.json",

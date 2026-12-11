@@ -1,3 +1,7 @@
+import {
+  parseKnexMigrationIdentity,
+  type KnexMigrationIdentity,
+} from "./knex_migration_contract.js";
 /** Public native identities: journal order is never a timestamp-file version. */
 import { ContractError } from "../../contracts.js";
 export interface DrizzleMigrationIdentity {
@@ -12,7 +16,7 @@ export interface Prisma8MigrationIdentity {
   readonly to: string;
 }
 export type NativeMigrationIdentity =
-  DrizzleMigrationIdentity | Prisma8MigrationIdentity;
+  DrizzleMigrationIdentity | Prisma8MigrationIdentity | KnexMigrationIdentity;
 export type MigrationCutoff = string | NativeMigrationIdentity;
 export interface Prisma8MigrationToolBinding {
   readonly schemaVersion: 1;
@@ -45,11 +49,12 @@ export const parsePrisma8MigrationIdentity = (
 export const parseNativeMigrationIdentity = (
   value: unknown,
 ): NativeMigrationIdentity =>
-  value &&
-  typeof value === "object" &&
-  "kind" in value &&
-  value.kind === "prisma8"
-    ? parsePrisma8MigrationIdentity(value)
+  value && typeof value === "object" && "kind" in value
+    ? value.kind === "prisma8"
+      ? parsePrisma8MigrationIdentity(value)
+      : value.kind === "knex"
+        ? parseKnexMigrationIdentity(value)
+        : parseDrizzleMigrationIdentity(value)
     : parseDrizzleMigrationIdentity(value);
 export const parsePrisma8MigrationToolBinding = (
   value: unknown,
@@ -179,7 +184,9 @@ export const migrationIdentityKey = (entry: {
   entry.nativeIdentity
     ? entry.nativeIdentity.kind === "prisma8"
       ? `prisma8:${entry.nativeIdentity.migrationHash}:${entry.nativeIdentity.to}`
-      : `drizzle:${entry.nativeIdentity.idx}:${entry.nativeIdentity.when}:${entry.nativeIdentity.tag}`
+      : entry.nativeIdentity.kind === "knex"
+        ? `knex:${entry.nativeIdentity.name}`
+        : `drizzle:${entry.nativeIdentity.idx}:${entry.nativeIdentity.when}:${entry.nativeIdentity.tag}`
     : (entry.version ?? "");
 export const describeMigrationCutoff = (
   value: MigrationCutoff | string | undefined | null,
@@ -189,7 +196,9 @@ export const describeMigrationCutoff = (
     : value
       ? value.kind === "prisma8"
         ? `Prisma 8 ${value.migrationHash.slice(0, 12)} → ${value.to.slice(0, 12)}`
-        : `Drizzle #${value.idx} (${value.when}, ${value.tag})`
+        : value.kind === "knex"
+          ? `Knex ${value.name}`
+          : `Drizzle #${value.idx} (${value.when}, ${value.tag})`
       : "Unavailable";
 export const sameDrizzleIdentity = (a: unknown, b: unknown): boolean => {
   try {

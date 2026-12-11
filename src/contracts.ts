@@ -92,7 +92,7 @@ export interface CandidatesData {
 }
 
 export interface BaselineData {
-  readonly formatVersion?: 1 | 2 | 3 | 4 | 6 | 7;
+  readonly formatVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   readonly engine?: SqliteBaselineEngine;
   readonly nativeMigrations?: NativeMigrationToolBinding;
   readonly generationId: string;
@@ -101,6 +101,7 @@ export interface BaselineData {
   readonly tableCount: number;
   readonly rowCount: number;
   readonly migrationCount: number;
+  readonly historicalFileChecksums?: "unavailable";
   readonly verification: string;
   readonly migrationHistorySha256?: string | null;
   readonly sourceSchemaSha256?: string | null;
@@ -112,12 +113,13 @@ export interface BaselineData {
     readonly generationId: string;
     readonly createdAt: string | null;
     readonly active: boolean;
-    readonly formatVersion: 1 | 2 | 3 | 4 | 6 | 7;
+    readonly formatVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7;
     readonly engine?: SqliteBaselineEngine;
     readonly nativeMigrations?: NativeMigrationToolBinding;
     readonly rowCount: number;
     readonly tableCount: number;
     readonly migrationCount: number;
+    readonly historicalFileChecksums?: "unavailable";
     readonly migrationCutoff: MigrationCutoff | null;
     readonly storageAssetCount?: number;
   }[];
@@ -770,6 +772,8 @@ const parseRuntimeEndpoint = (
 };
 
 export interface RuntimeContractOptions {
+  /** Set only when the installed Core advertises the Knex migrations contract. */
+  readonly knexMigrations?: boolean;
   readonly prisma8Migrations?: boolean;
   /** Set only after the installed package and target-scoped report both negotiate SQLite. */
   readonly sqliteTarget?: boolean;

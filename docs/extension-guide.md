@@ -62,6 +62,10 @@ for published versions and the
 for exact supported combinations. Prisma Migrate **7.10.1** and the pinned
 **Prisma 8.0.0-rc.25** profile remain separate workflows.
 
+The PostgreSQL Knex path requires **Knex 3.3.0 and pg 8.23.1**, format 5 baselines and
+a Core that advertises the Knex migration contract. The editor opens `.cjs` migration
+files as text and never runs them; Core runs them in its isolated worker.
+
 An incompatible Core shows **Update Rehearsal** with the exact package-manager
 command and affected files. Approve the review to run it in the project terminal.
 External package updates are detected without reloading VS Code. Before a manual
@@ -243,6 +247,19 @@ With Core 2.7.0 or later, the status bar shows the last saved result from
 With no migration open, the status bar shows the project's last run, verify or reset.
 It updates after runs started here or in a terminal. Select it to open the dashboard.
 It does not appear in Restricted Mode.
+
+### Knex migrations
+
+With a Core that supports Knex, the extension reviews Knex 3.3.0 / pg 8.23.1 PostgreSQL
+migrations and format 5 baselines. **Open exact migration input** opens the exact
+unchanged `.cjs` file as text; the editor does not load Knex or run JavaScript.
+
+Knex does not record checksums of applied files. The editor checks today's reviewed
+files; it cannot prove which bytes ran before. SQL Insights and impact analysis do not
+analyze JavaScript. Knex migrations have no timestamps, so date filters do not apply
+to them. Core runs migrations in its isolated worker and owns recovery; see its
+[configuration guide](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/configuration.md)
+for supported versions and limits.
 
 ### Static Migration Insights
 

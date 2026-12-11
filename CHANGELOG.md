@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Knex migrations**: with a Core that supports Knex, review Knex 3.3.0 / pg 8.23.1
+  PostgreSQL migrations and format 5 baselines in their filename order. **Open exact
+  migration input** opens the reviewed `.cjs` file as text; the editor never runs
+  JavaScript, and Core runs migrations in its isolated worker. Knex keeps no checksums
+  of applied files, so the dashboard says plainly that today's files cannot prove which
+  bytes ran before.
+
 ## 1.2.1 — SQLite edits after a rehearsal
 
 - Editing a SQLite migration after rehearsing it no longer breaks the dashboard or
