@@ -210,6 +210,13 @@ files require fresh review. An attempted input does not prove an exact SQL error
 location; the extension never guesses one, rewrites SQL, or retries automatically.
 Try the [failure-and-fix tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/).
 
+When Core's saved result names the migration a run failed on, that run's receipt shows
+the file, its place in the run, such as `migration 14 of 14 for primary`, and the
+statement or line the database reported. The Migrations list marks the candidate, and
+Overview's next step tells you to fix that file, then rehearse again, until you change
+it. SQL stays withheld. Core 2.10.0 and earlier name only PostgreSQL and SQLite
+files, without the position, statement or line.
+
 During a hands-on session, Overview distinguishes opening, running, and closing
 when Core provides phase evidence. Missing evidence says **Sandbox session open**.
 Project inspection waits until the session closes; the application itself is not
@@ -238,7 +245,8 @@ With Core 2.7.0 or later, the status bar shows the last saved result from
 `rehearsal result`:
 
 - **passed** or **failed**: the saved file is the version that was last rehearsed.
-  The tooltip names the migration or step that failed.
+  The tooltip names the migration or step that failed, and the statement or line
+  when Core reports one.
 - **changed since last run**: the saved file differs from the version that was
   rehearsed.
 - **not rehearsed**: the file is a candidate but has not been rehearsed yet, or the

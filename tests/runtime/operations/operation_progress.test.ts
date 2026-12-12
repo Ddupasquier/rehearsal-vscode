@@ -318,6 +318,77 @@ describe("safe native operation progress", () => {
     expect(html).not.toContain("confirmed syntax error");
   });
 
+  it("names the file Core's saved result failed on, only on that result's receipt", () => {
+    const failed = {
+      operationId: progress().operationId,
+      target: "primary",
+      filename: "20261208230000_account_data_deletion.sql",
+      sha256: "b".repeat(64),
+      position: 14,
+      count: 14,
+      statement: 1,
+      line: null,
+    };
+    const receipt = (diagnostic?: unknown) =>
+      parseActivityData({
+        schemaVersion: 1,
+        state: "idle",
+        operation: null,
+        recent: [
+          {
+            kind: "run",
+            rehearsalVersion: "2.10.0",
+            progress: ended("failed"),
+          },
+        ],
+        recentFailures: diagnostic
+          ? [{ operationId: progress().operationId, diagnostic }]
+          : [],
+      });
+    const named =
+      "Failed migration: <code>20261208230000_account_data_deletion.sql</code> at statement 1 (migration 14 of 14 for primary).";
+    const html = renderOperationProgress({
+      ...snapshot(receipt(migrationDiagnostic())),
+      lastFailedMigration: failed,
+    });
+    expect(html).toContain(named);
+    expect(html).toContain("SQLSTATE 23514");
+    expect(html).not.toContain("Migration-file attribution and SQL position");
+
+    const other = renderOperationProgress({
+      ...snapshot(receipt(migrationDiagnostic())),
+      lastFailedMigration: { ...failed, operationId: "c".repeat(64) },
+    });
+    expect(other).not.toContain("Failed migration:");
+    expect(other).toContain("Migration-file attribution and SQL position");
+
+    const source = {
+      schemaVersion: 1,
+      kind: "candidate",
+      filename: failed.filename,
+      sha256: failed.sha256,
+      workspaceRelativePath: `supabase/migrations/${failed.filename}`,
+      line: null,
+      column: null,
+      evidence: "owned_execution_input",
+    };
+    const withSource = renderOperationProgress({
+      ...snapshot(receipt({ ...migrationDiagnostic(), source })),
+      lastFailedMigration: { ...failed, statement: null, line: 3 },
+    });
+    expect(withSource).toContain("at line 3 (migration 14 of 14 for primary)");
+    expect(withSource).toContain("data-open-migration-failure=");
+    expect(withSource).not.toContain(
+      "Exact SQL line and column are unavailable",
+    );
+
+    const withoutDiagnosis = renderOperationProgress({
+      ...snapshot(receipt()),
+      lastFailedMigration: failed,
+    });
+    expect(withoutDiagnosis).toContain("A migration failed.");
+    expect(withoutDiagnosis).toContain(named);
+  });
   it("rejects free text, extra fields, mismatched classification and unbound or oversized failures", () => {
     const entry = {
       operationId: progress().operationId,

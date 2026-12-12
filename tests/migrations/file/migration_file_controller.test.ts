@@ -219,6 +219,7 @@ const passedResult = (sha256: string) => ({
   outcome: "passed" as const,
   line: "✓ Rehearsed 2 migrations · proof passed (npm test) · 41s",
   finishedAt: "2026-12-08T12:00:00.000Z",
+  operationId: null,
   migrations: [
     {
       target: "primary",

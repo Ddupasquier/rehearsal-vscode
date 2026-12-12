@@ -2,6 +2,7 @@
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
 import { openSandboxSessionState } from "../../runtime/operations/operation_progress.js";
 import { workspaceExecutionState } from "./workspace_view_state.js";
+import { pendingFailedMigration } from "../../migrations/failures/failed_migration.js";
 
 export type StatusTone = "success" | "warning" | "active" | "muted";
 
@@ -145,6 +146,15 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
             "Inspect or resume your sandbox. Review its protection policy before replacing or discarding data.",
           tone: "warning",
         };
+      {
+        const failed = pendingFailedMigration(snapshot);
+        if (failed?.state === "failed")
+          return {
+            label: "Last rehearsal failed",
+            detail: `${failed.migration.filename} failed. Fix it, then rehearse again.`,
+            tone: "warning",
+          };
+      }
       if (verifiedRuntimeState(snapshot) === "missing") {
         return {
           label: "Ready to create a sandbox",

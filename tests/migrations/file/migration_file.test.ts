@@ -120,7 +120,47 @@ describe("saved result contract", () => {
           },
         },
       }).failedMigration,
-    ).toEqual({ filename: "20261202000000_add_index.sql", sha256: sha("b") });
+    ).toEqual({
+      target: null,
+      filename: "20261202000000_add_index.sql",
+      sha256: sha("b"),
+      position: null,
+      statement: null,
+      line: null,
+    });
+  });
+
+  it("keeps a newer result's target, position, statement and operation", () => {
+    const result = saved({
+      outcome: "failed",
+      operationId: sha("e"),
+      failure: {
+        category: "migration_candidate_failure",
+        code: "MANAGER_RUN_FAILED",
+        exitCode: 6,
+        diagnosticId: "d-1",
+        message: "20261202000000_add_index.sql failed at statement 3.",
+        suggestions: [],
+        migration: {
+          target: "primary",
+          filename: "20261202000000_add_index.sql",
+          sha256: sha("b"),
+          position: 2,
+          statement: 3,
+          line: null,
+        },
+      },
+    });
+    expect(result.operationId).toBe(sha("e"));
+    expect(result.failedMigration).toEqual({
+      target: "primary",
+      filename: "20261202000000_add_index.sql",
+      sha256: sha("b"),
+      position: 2,
+      statement: 3,
+      line: null,
+    });
+    expect(saved().operationId).toBeNull();
   });
 
   it.each([
@@ -149,6 +189,35 @@ describe("saved result contract", () => {
       }),
     ],
     ["an invalid time", savedData({ finishedAt: "yesterday" })],
+    ...[
+      ["a zero statement", { statement: 0 }],
+      ["a fractional line", { line: 1.5 }],
+      ["a text position", { position: "2" }],
+      ["an unbounded position", { position: 1_000_001 }],
+      ["an empty target", { target: "" }],
+    ].map(([label, change]): [string, unknown] => [
+      label as string,
+      savedData({
+        outcome: "failed",
+        failure: {
+          category: "migration_candidate_failure",
+          code: "MANAGER_RUN_FAILED",
+          exitCode: 6,
+          diagnosticId: "d-1",
+          message: "Migration failed.",
+          suggestions: [],
+          migration: {
+            target: "primary",
+            filename: "20261202000000_add_index.sql",
+            sha256: sha("b"),
+            position: 2,
+            statement: null,
+            line: null,
+            ...(change as object),
+          },
+        },
+      }),
+    ]),
   ])("refuses %s", (_label, data) => {
     expect(() => parseSavedRunResult(data)).toThrow(SavedResultContractError);
   });
@@ -440,6 +509,32 @@ describe("migration file state", () => {
     expect(presentMigrationFileState(states[2]!).accessibilityLabel).toContain(
       "failed at 20261201000000_add_orders.sql",
     );
+  });
+
+  it("names the statement or line where the open file failed", () => {
+    for (const [reported, text] of [
+      [{ statement: 3, line: null }, "failed at statement 3 in the last"],
+      [{ statement: null, line: 12 }, "failed at line 12 in the last"],
+      [{ statement: null, line: null }, "failed in the last rehearsal."],
+    ] as const) {
+      const state = migrationFileState({
+        relativePath: path,
+        sha256: sha("b"),
+        candidates: sqlCandidates,
+        result: saved(
+          failure({
+            target: "primary",
+            filename: "20261202000000_add_index.sql",
+            sha256: sha("b"),
+            position: 2,
+            ...reported,
+          }),
+        ),
+      });
+      expect(presentMigrationFileState(state!).tooltip).toContain(
+        `20261202000000_add_index.sql ${text}`,
+      );
+    }
   });
 
   it("summarizes the project's last result when no migration is open", () => {

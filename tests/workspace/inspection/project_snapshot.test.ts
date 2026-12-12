@@ -344,6 +344,155 @@ describe("independent baseline scope provider consistency", () => {
   );
 });
 
+describe("last failed migration inspection", () => {
+  const failedFile = "20261010000100_add_safe_index.sql";
+  const savedRun = (migration: unknown) => ({
+    state: "present",
+    path: ".rehearsal/results/latest.json",
+    result: {
+      schemaVersion: 1,
+      rehearsalVersion: "2.10.0",
+      resultId: "20261208T120000Z-run-0a1b2c3d",
+      command: "run",
+      outcome: "failed",
+      line: `✗ ${failedFile} failed · details in .rehearsal/results/latest.json`,
+      startedAt: "2026-12-08T11:59:19.000Z",
+      finishedAt: "2026-12-08T12:00:00.000Z",
+      durationMs: 41000,
+      runtimeDurationMs: 30000,
+      operationId: "e".repeat(64),
+      targets: ["primary"],
+      candidateSha256: "a".repeat(64),
+      migrations: [
+        { target: "primary", filename: failedFile, sha256: "b".repeat(64) },
+      ],
+      proofs: [],
+      failure: {
+        category: "migration_candidate_failure",
+        code: "MANAGER_RUN_FAILED",
+        exitCode: 6,
+        diagnosticId: "c4d430e5ad8a",
+        message: `${failedFile} failed at statement 1 (migration 1 of 1 for primary).`,
+        suggestions: [],
+        migration,
+      },
+    },
+  });
+  const newShape = {
+    target: "primary",
+    filename: failedFile,
+    sha256: "b".repeat(64),
+    position: 1,
+    statement: 1,
+    line: null,
+  };
+  const inspectWith = (
+    version: string,
+    result: () => unknown,
+    calls: string[] = [],
+  ) => {
+    const base = client();
+    return inspectProject({
+      workspaceName: "fixture",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: {
+        ...base,
+        async version(...args: Parameters<SnapshotClient["version"]>) {
+          return { ...(await base.version(...args)), version };
+        },
+        async command<Data>(options: Parameters<SnapshotClient["command"]>[0]) {
+          calls.push(options.expectedCommand);
+          const execution =
+            options.expectedCommand === "result"
+              ? envelope("result", result())
+              : await base.command<Data>(options);
+          return {
+            ...execution,
+            result: { ...execution.result, rehearsalVersion: version },
+          } as never;
+        },
+      },
+    });
+  };
+
+  it("names the file, target, position and statement from Core's saved result", async () => {
+    const calls: string[] = [];
+    const snapshot = await inspectWith(
+      "2.10.0",
+      () => savedRun(newShape),
+      calls,
+    );
+    expect(snapshot.availability).toBe("ready");
+    expect(calls).toContain("result");
+    expect(snapshot.lastFailedMigration).toEqual({
+      operationId: "e".repeat(64),
+      target: "primary",
+      filename: failedFile,
+      sha256: "b".repeat(64),
+      position: 1,
+      count: 1,
+      statement: 1,
+      line: null,
+    });
+  });
+
+  it("reads an older result's file without a target or position", async () => {
+    const snapshot = await inspectWith("2.10.0", () =>
+      savedRun({ filename: failedFile, sha256: "b".repeat(64) }),
+    );
+    expect(snapshot.lastFailedMigration).toMatchObject({
+      target: null,
+      filename: failedFile,
+      position: null,
+      count: null,
+      statement: null,
+    });
+  });
+
+  it("names nothing for an unreadable or failing result and keeps the project ready", async () => {
+    for (const result of [
+      () => savedRun({ ...newShape, statement: 0 }),
+      () => savedRun({ ...newShape, sha256: "not-a-digest" }),
+      () => {
+        throw new RehearsalCliError(
+          {
+            schemaVersion: 1,
+            rehearsalVersion: "2.10.0",
+            command: "result",
+            status: "error",
+            startedAt: new Date(0).toISOString(),
+            durationMs: 1,
+            warnings: [],
+            error: {
+              code: "RESULT_UNREADABLE",
+              category: "configuration_invalid",
+              message: "The saved result could not be read.",
+              suggestions: [],
+            },
+          } as never,
+          2,
+        );
+      },
+    ]) {
+      const snapshot = await inspectWith("2.10.0", result);
+      expect(snapshot.availability).toBe("ready");
+      expect(snapshot.lastFailedMigration).toBeUndefined();
+    }
+  });
+
+  it("does not ask a Core older than 2.7.0 for a saved result", async () => {
+    const calls: string[] = [];
+    const snapshot = await inspectWith(
+      "2.6.0",
+      () => savedRun(newShape),
+      calls,
+    );
+    expect(calls).not.toContain("result");
+    expect(snapshot.lastFailedMigration).toBeUndefined();
+  });
+});
+
 describe("optional Migration Insights inspection", () => {
   const inspect = async (change = "valid") => {
     const base = client(),

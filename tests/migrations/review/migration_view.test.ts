@@ -146,6 +146,40 @@ describe("migration review rendering", () => {
     );
   });
 
+  it("marks the pending candidate the last run failed on, not baseline history", () => {
+    const failedOn = (filename: string, sha256: string) =>
+      migrationReviewMarkup(
+        {
+          ...snapshotFor(),
+          lastFailedMigration: {
+            operationId: null,
+            target: "primary",
+            filename,
+            sha256,
+            position: 1,
+            count: 1,
+            statement: null,
+            line: 4,
+          },
+        },
+        normalizeWorkspacePreferences(undefined),
+      )!;
+    const failed = failedOn("20260102000000_add_index.sql", "d".repeat(64));
+    expect(failed).toContain('field-state--failed">Failed in last run');
+    expect(failed).toContain(
+      "Failed at line 4 in the last rehearsal. Fix it, then rehearse again.",
+    );
+    expect(failed).toContain('data-status="candidate"');
+    expect(failedOn("20260102000000_add_index.sql", "e".repeat(64))).toContain(
+      "Changed since it failed in the last rehearsal.",
+    );
+    const history = failedOn(
+      "20260101000000_create_widgets.sql",
+      "c".repeat(64),
+    );
+    expect(history).not.toContain("Failed in last run");
+    expect(history).not.toContain("in the last rehearsal");
+  });
   it("labels applied history while preserving exact current-runtime status", () => {
     const applied = plan();
     applied.candidateCount = 0;

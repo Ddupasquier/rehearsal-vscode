@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The failed migration, named**: when Core's saved result names the migration a run
+  failed on, the run's receipt in Activity & reports shows the file, its place in the
+  run and the statement or line the database reported. The Migrations list marks that
+  candidate, and Overview's next step reads "Fix _file_, then rehearse again" until
+  the file changes. The status bar tooltip names the statement or line too. Supabase
+  failures need a Core that names the failed file. SQL stays withheld.
+
 ## 1.3.0 — Knex migrations
 
 - **Knex migrations**: with Core 2.10.0 or later, review Knex 3.3.0 / pg 8.23.1

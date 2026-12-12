@@ -1,4 +1,5 @@
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
+import { failurePoint } from "../failures/failed_migration.js";
 
 /**
  * Match an open migration file to the project's candidates and to Rehearsal's
@@ -18,6 +19,8 @@ const SHA256 = /^[a-f0-9]{64}$/u;
 const MAXIMUM_FILENAME_LENGTH = 300;
 const MAXIMUM_LINE_LENGTH = 2_000;
 const MAXIMUM_RESULT_MIGRATIONS = 10_000;
+/** Core bounds a failed file's position, statement and line the same way. */
+const MAXIMUM_REPORTED_ORDINAL = 1_000_000;
 
 export interface SavedMigration {
   readonly target: string;
@@ -25,16 +28,29 @@ export interface SavedMigration {
   readonly sha256: string;
 }
 
+/**
+ * The file a run failed on. Newer Core results add its target, its 1-based
+ * position among that target's `migrations`, and the statement or line the
+ * database tool reported; older results leave those `null`.
+ */
+export interface SavedFailedMigration {
+  readonly target: string | null;
+  readonly filename: string;
+  readonly sha256: string;
+  readonly position: number | null;
+  readonly statement: number | null;
+  readonly line: number | null;
+}
+
 export interface SavedRunResult {
   readonly command: "run" | "verify" | "reset";
   readonly outcome: "passed" | "failed" | "cancelled";
   readonly line: string;
   readonly finishedAt: string;
+  /** The operation whose activity receipt this result belongs to, when recorded. */
+  readonly operationId: string | null;
   readonly migrations: readonly SavedMigration[];
-  readonly failedMigration: {
-    readonly filename: string;
-    readonly sha256: string;
-  } | null;
+  readonly failedMigration: SavedFailedMigration | null;
 }
 
 export class SavedResultContractError extends Error {}
@@ -72,6 +88,18 @@ const sha256 = (value: unknown, label: string): string =>
     ? value
     : invalid(`${label} is not a SHA-256 digest`);
 
+const optional = <T>(
+  value: unknown,
+  read: (present: unknown) => T,
+): T | null => (value === null || value === undefined ? null : read(value));
+
+const ordinal = (label: string) => (value: unknown) =>
+  Number.isSafeInteger(value) &&
+  (value as number) >= 1 &&
+  (value as number) <= MAXIMUM_REPORTED_ORDINAL
+    ? (value as number)
+    : invalid(`${label} is not a bounded position`);
+
 /** Parse `rehearsal result --json` data; `null` means no result is saved yet. */
 export const parseSavedRunResult = (data: unknown): SavedRunResult | null => {
   const envelope = record(data, "result data");
@@ -105,8 +133,20 @@ export const parseSavedRunResult = (data: unknown): SavedRunResult | null => {
     if (failure.migration !== null && failure.migration !== undefined) {
       const migration = record(failure.migration, "failed migration");
       failedMigration = {
+        target: optional(migration.target, (value) =>
+          boundedText(value, "failed migration target", 200),
+        ),
         filename: filename(migration.filename, "failed migration filename"),
         sha256: sha256(migration.sha256, "failed migration sha256"),
+        position: optional(
+          migration.position,
+          ordinal("failed migration position"),
+        ),
+        statement: optional(
+          migration.statement,
+          ordinal("failed migration statement"),
+        ),
+        line: optional(migration.line, ordinal("failed migration line")),
       };
     }
   }
@@ -115,6 +155,9 @@ export const parseSavedRunResult = (data: unknown): SavedRunResult | null => {
     outcome: outcome as SavedRunResult["outcome"],
     line: boundedText(result.line, "line", MAXIMUM_LINE_LENGTH),
     finishedAt,
+    operationId: optional(result.operationId, (value) =>
+      boundedText(value, "operationId", 64),
+    ),
     migrations,
     failedMigration,
   };
@@ -303,9 +346,12 @@ export const presentMigrationFileState = (
         accessibilityLabel: `Rehearsal: ${name} passed in the last rehearsal. ${OPEN_HINT}`,
       };
     case "failed": {
+      const point = state.result.failedMigration
+        ? failurePoint(state.result.failedMigration)
+        : null;
       const where =
         state.failedAt.kind === "this_file"
-          ? `${name} failed in the last rehearsal.`
+          ? `${name} failed${point ? ` at ${point}` : ""} in the last rehearsal.`
           : state.failedAt.kind === "other_migration"
             ? `The last rehearsal including ${name} failed at ${state.failedAt.filename}.`
             : `The last rehearsal including ${name} failed.`;

@@ -1602,6 +1602,15 @@ summary {
   color: var(--rh-accent-strong);
 }
 
+.field-state--failed {
+  border-color: color-mix(
+    in srgb,
+    var(--vscode-errorForeground, #f48771) 42%,
+    var(--rh-border)
+  );
+  color: var(--rh-error-text);
+}
+
 .empty-state {
   padding: 22px 0 6px;
   color: var(--rh-muted);
