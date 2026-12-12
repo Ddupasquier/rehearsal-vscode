@@ -33,6 +33,8 @@ export type WorkspaceActionId =
   | "showOutput"
   | "inspectionSettings"
   | "cancelOwnedOperation"
+  | "closeTerminalRetry"
+  | "shellIntegrationGuide"
   | "manageTrust"
   | "checkUpdates";
 // Update freshness is separate from the minimum compatibility warning.
@@ -62,6 +64,8 @@ export const WORKSPACE_ACTION_IDS: readonly WorkspaceActionId[] = [
   "showOutput",
   "inspectionSettings",
   "cancelOwnedOperation",
+  "closeTerminalRetry",
+  "shellIntegrationGuide",
   "manageTrust",
   "checkUpdates",
 ];
@@ -76,6 +80,8 @@ export type WorkspaceActionKind =
   | "show_output"
   | "inspection_settings"
   | "cancel_owned_operation"
+  | "close_terminal_retry"
+  | "shell_integration_guide"
   | "manage_trust"
   | "review_engine_shutdown";
 
@@ -563,6 +569,21 @@ export const workspaceActionPlan = (
         label: "Cancel editor-started operation",
         detail:
           "Stop only a Rehearsal terminal operation started by this extension.",
+      };
+    case "closeTerminalRetry":
+      return {
+        id,
+        kind: "close_terminal_retry",
+        label: "Close terminal and retry",
+        detail:
+          "Close the Rehearsal terminal whose command could not be confirmed finished, then retry the action it blocked.",
+      };
+    case "shellIntegrationGuide":
+      return {
+        id,
+        kind: "shell_integration_guide",
+        label: "Set up shell integration",
+        detail: "Read VS Code's manual shell integration instructions.",
       };
     case "manageTrust":
       if (snapshot.availability !== "untrusted") return null;

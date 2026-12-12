@@ -25,14 +25,18 @@ import {
   ENGINE_SHUTDOWN_UI_LABELS,
   type EngineShutdownUiState,
 } from "../../runtime/engines/engine_lifecycle_view.js";
-import { parseActivityData } from "../../contracts.js";
+import { parseActivityData, type ActivityData } from "../../contracts.js";
 import { EXTENSION_ID } from "../../updates/identity/extension_identity.js";
 import { terminalShellFamily } from "../../runtime/transport/platform_runtime.js";
 import { isEligibleCoreUpdate } from "../../updates/advisory/update_advisory.js";
 import { parseImageCleanupReview } from "../../runtime/resources/resource_contract.js";
 import { parseStaleStopReview } from "../../review/contracts/stale_review.js";
 import { createOperationCompletionObserver } from "../../runtime/operations/operation_completion.js";
-import { createActiveOperationMonitor } from "../../runtime/operations/active_operation_monitor.js";
+import {
+  createActiveOperationMonitor,
+  recordedOperationOutcome,
+  type ObservedOperation,
+} from "../../runtime/operations/active_operation_monitor.js";
 import {
   shellCommand,
   WORKSPACE_ACTION_IDS,
@@ -49,8 +53,27 @@ import {
   reconcileActivityHistory,
   type WorkspaceActivityRecord,
 } from "../state/workspace_activity.js";
+import {
+  CLOSABLE_REFUSALS,
+  CLOSE_TERMINAL_WARNING,
+  DISPATCH_REFUSAL_GUIDANCE,
+  SHELL_INTEGRATION_GUIDE_URL,
+  shellIntegrationCause,
+  shellIntegrationCauseText,
+  type DispatchRefusalReason,
+  type WorkspaceTerminalNotice,
+} from "./terminal_compatibility.js";
 
 const DOCUMENTATION_URL = "https://ddupasquier.github.io/rehearsal-db/";
+const CLOSE_AND_RETRY = "Close Terminal and Retry";
+/** After five minutes, a command without shell integration is followed more slowly. */
+const COMPATIBILITY_FOLLOW_UP = { intervalMs: 15_000, maximumMs: 3_300_000 };
+
+/** An action that a refusal can replay once its blocking terminal is closed. */
+interface DispatchRequest {
+  readonly action: WorkspaceActionId;
+  readonly resourceTarget?: unknown;
+}
 class EngineShutdownReviewError extends Error {}
 
 const previewCommand = (arguments_: readonly string[]): string => {
@@ -165,6 +188,23 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
   private readonly settlingTerminals = new Set<vscode.Terminal>();
   private readonly unverifiedTerminals = new Set<vscode.Terminal>();
   private readonly fallbackTerminals = new Set<vscode.Terminal>();
+  /** When each command without shell integration was sent, to attribute Core operations. */
+  private readonly fallbackDispatches = new Map<vscode.Terminal, number>();
+  /** The Core operation each of those commands started, once activity shows it busy. */
+  private readonly fallbackOperations = new Map<
+    vscode.Terminal,
+    ObservedOperation
+  >();
+  private readonly terminalNotices = new Map<string, WorkspaceTerminalNotice>();
+  /** The terminal each dashboard refusal named, and the action it can replay. */
+  private readonly refusals = new Map<
+    string,
+    {
+      readonly label: string;
+      readonly terminal?: vscode.Terminal;
+      readonly request?: DispatchRequest;
+    }
+  >();
   private readonly pendingCancellations = new Set<string>();
   private readonly pendingEngineReviews = new Set<string>();
   private readonly engineShutdownStates = new Map<
@@ -211,6 +251,8 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
           this.completionObservers.delete(key);
           this.activeMonitors.get(key)?.observer.dispose();
           this.activeMonitors.delete(key);
+          this.terminalNotices.delete(key);
+          this.refusals.delete(key);
           for (const [terminal, owner] of this.terminalWorkspaces) {
             if (owner !== key) continue;
             this.terminalWorkspaces.delete(terminal);
@@ -219,6 +261,8 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
             this.shellExecutions.delete(terminal);
             this.unverifiedTerminals.delete(terminal);
             this.fallbackTerminals.delete(terminal);
+            this.fallbackDispatches.delete(terminal);
+            this.fallbackOperations.delete(terminal);
           }
         }
       }),
@@ -229,6 +273,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
         this.terminalWorkspaces.delete(terminal);
         this.shellExecutions.delete(terminal);
         this.unverifiedTerminals.delete(terminal);
+        this.clearRefusalFor(terminal, workspaceKey);
         void this.finishTerminalAction(terminal, workspaceKey, null);
       }),
       vscode.window.onDidStartTerminalShellExecution((event) => {
@@ -404,6 +449,14 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
       case "cancel_owned_operation":
         await this.cancelOwnedOperation(workspaceKey);
         return;
+      case "close_terminal_retry":
+        await this.closeTerminalAndRetry(workspaceKey);
+        return;
+      case "shell_integration_guide":
+        await vscode.env.openExternal(
+          vscode.Uri.parse(SHELL_INTEGRATION_GUIDE_URL),
+        );
+        return;
       case "manage_trust":
         await vscode.commands.executeCommand("workbench.trust.manage");
         return;
@@ -437,6 +490,15 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
           return;
         }
         if (!plan.arguments || plan.arguments.length === 0) return;
+        // A blocker known now is reported in place of the confirmation, so a
+        // confirmed action is not refused afterwards for a reason already known.
+        if (
+          await this.refuseBlockedDispatch(folder, workspaceKey, plan.label, {
+            action,
+            resourceTarget,
+          })
+        )
+          return;
         if (plan.confirmation) {
           const note = options.confirmationNote
             ? `${options.confirmationNote}\n\n`
@@ -466,8 +528,18 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
           workspaceKey,
           plan.label,
           plan.arguments,
+          undefined,
+          true,
+          false,
+          undefined,
+          { action, resourceTarget },
         );
     }
+  }
+
+  /** Dashboard evidence about the project's terminal; never permission to run. */
+  terminalNoticeFor(workspaceKey: string): WorkspaceTerminalNotice | undefined {
+    return this.terminalNotices.get(workspaceKey);
   }
 
   dispose(): void {
@@ -488,6 +560,10 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     this.settlingTerminals.clear();
     this.unverifiedTerminals.clear();
     this.fallbackTerminals.clear();
+    this.fallbackDispatches.clear();
+    this.fallbackOperations.clear();
+    this.terminalNotices.clear();
+    this.refusals.clear();
     this.pendingCancellations.clear();
     for (const observer of this.completionObservers.values())
       observer.dispose();
@@ -1284,6 +1360,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     revealTerminal = true,
     requireShellIntegration = false,
     onDispatched?: (terminal: vscode.Terminal, id: string) => void,
+    request?: DispatchRequest,
   ): Promise<boolean> {
     if (!this.terminalHostSupported(revealTerminal)) return false;
     const canLaunch = () =>
@@ -1299,51 +1376,23 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
       );
     if (!canLaunch() || (authorize && !(await authorize())) || !canLaunch())
       return false;
-    const owned = [...this.terminalWorkspaces.entries()]
-      .filter(
-        ([terminal, owner]) =>
-          owner === workspaceKey && terminal.exitStatus === undefined,
-      )
-      .map(([terminal]) => terminal);
-    const busy = owned.find(
-      (terminal) =>
-        this.terminalActivities.has(terminal) ||
-        this.shellExecutions.has(terminal) ||
-        this.unverifiedTerminals.has(terminal) ||
-        this.settlingTerminals.has(terminal),
-    );
-    if (busy) {
-      if (revealTerminal) busy.show(false);
-      const reason = this.fallbackTerminals.has(busy)
-        ? "compatibility completion unavailable"
-        : this.unverifiedTerminals.has(busy)
-          ? "command completion unverified"
-          : this.settlingTerminals.has(busy)
-            ? "completion refresh pending"
-            : this.terminalActivities.has(busy)
-              ? "owned command running"
-              : "shell command running";
-      this.output.warn(`Rehearsal terminal dispatch blocked: ${reason}.`);
-      const guidance = {
-        "compatibility completion unavailable":
-          "VS Code could not track this Rehearsal command because shell integration was unavailable. If it is still running, let it finish. Once it has finished, close that terminal and try again.",
-        "command completion unverified":
-          "This project's Rehearsal terminal completion is unverified. Finish the current command, then close that terminal and try again.",
-        "completion refresh pending":
-          "The previous Rehearsal command has ended. Its project check is still finishing; try again when the check finishes.",
-        "owned command running":
-          "This project's Rehearsal terminal is still busy. Finish the current command before starting another; Ctrl+C or Ctrl+Z closes a sandbox app.",
-        "shell command running":
-          "A shell command is still running in this project's Rehearsal terminal. Finish it before starting another Rehearsal action.",
-      };
-      if (revealTerminal)
-        void vscode.window.showInformationMessage(guidance[reason]);
+    const blocker = await this.dispatchBlocker(folder, workspaceKey);
+    if (!canLaunch()) return false;
+    if (blocker) {
+      await this.reportNotStarted(
+        workspaceKey,
+        label,
+        blocker.reason,
+        blocker.terminal,
+        revealTerminal,
+        request,
+      );
       return false;
     }
     const correctDirectory = (terminal: vscode.Terminal) =>
       terminal.shellIntegration?.cwd?.scheme === "file" &&
       terminal.shellIntegration.cwd.toString() === folder.uri.toString();
-    const reusable = owned.find(correctDirectory);
+    const reusable = this.ownedTerminals(workspaceKey).find(correctDirectory);
     const terminal =
       reusable ??
       vscode.window.createTerminal({
@@ -1372,7 +1421,15 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
       ((!terminal.shellIntegration?.cwd && !reusable) ||
         correctDirectory(terminal));
     if (!canDispatch()) {
-      await this.finishTerminalAction(terminal, workspaceKey, null);
+      await this.abandonDispatch(terminal, workspaceKey, activity.id, false);
+      if (canLaunch())
+        await this.reportNotStarted(
+          workspaceKey,
+          label,
+          "terminal changed",
+          undefined,
+          revealTerminal,
+        );
       return false;
     }
     if (revealTerminal) terminal.show(false);
@@ -1402,7 +1459,23 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
         },
       ));
     if ((authorize && !(await authorize())) || !canDispatch()) {
-      await this.finishTerminalAction(terminal, workspaceKey, null);
+      // A terminal this call opened that received no command is closed, unless
+      // its context changed underneath it (closed, untrusted, in use, removed).
+      const intact = canDispatch();
+      await this.abandonDispatch(
+        terminal,
+        workspaceKey,
+        activity.id,
+        !reusable && intact,
+      );
+      if (!intact && canLaunch())
+        await this.reportNotStarted(
+          workspaceKey,
+          label,
+          "terminal changed",
+          undefined,
+          revealTerminal,
+        );
       return false;
     }
     // Integration can arrive after the deadline while final authorization awaits.
@@ -1412,11 +1485,17 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
       this.output.info(
         "Automatic Rehearsal package update deferred: verified shell integration is unavailable. No package command was sent.",
       );
-      await this.finishTerminalAction(terminal, workspaceKey, null);
+      await this.abandonDispatch(
+        terminal,
+        workspaceKey,
+        activity.id,
+        !reusable,
+      );
       return false;
     }
     if (currentIntegration) {
       this.output.info(`Dispatching ${label} with verified shell integration.`);
+      this.updateTerminalNotice(workspaceKey, { compatibility: undefined });
       this.terminalExecutions.set(
         terminal,
         currentIntegration.executeCommand(arguments_[0]!, [
@@ -1434,22 +1513,377 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
         this.output.warn(
           "Rehearsal command was not sent: this terminal shell has no verified compatibility quoting.",
         );
-        if (revealTerminal)
-          void vscode.window.showWarningMessage(
-            "Rehearsal did not send this command because shell integration is unavailable and this shell cannot be quoted safely. Use a supported shell with VS Code shell integration. On Windows, open the project with Remote - WSL in a WSL 2 Linux distribution.",
-          );
-        await this.finishTerminalAction(terminal, workspaceKey, null);
+        await this.abandonDispatch(
+          terminal,
+          workspaceKey,
+          activity.id,
+          !reusable,
+        );
+        await this.reportNotStarted(
+          workspaceKey,
+          label,
+          "shell quoting unavailable",
+          undefined,
+          revealTerminal,
+        );
         return false;
       }
       this.output.warn(
-        `Shell integration was unavailable after five seconds; ${label} is using compatibility mode. Its exit cannot be verified; once it finishes, close this terminal before another action.`,
+        `Shell integration was unavailable after five seconds; ${label} is using compatibility mode. Rehearsal watches Core's activity record to see when it finishes.`,
       );
       this.fallbackTerminals.add(terminal);
+      this.fallbackDispatches.set(terminal, Date.parse(activity.startedAt));
+      this.updateTerminalNotice(workspaceKey, {
+        compatibility: { cause: this.shellIntegrationCause(folder) },
+      });
       terminal.sendText(shellCommand(arguments_, shell), true);
     }
+    this.clearRefusal(workspaceKey);
     onDispatched?.(terminal, activity.id);
     this.monitorTerminalActivity(folder, workspaceKey, terminal, activity.id);
     return true;
+  }
+
+  private ownedTerminals(workspaceKey: string): vscode.Terminal[] {
+    return [...this.terminalWorkspaces.entries()]
+      .filter(
+        ([terminal, owner]) =>
+          owner === workspaceKey && terminal.exitStatus === undefined,
+      )
+      .map(([terminal]) => terminal);
+  }
+
+  /** The owned terminal that keeps another action from starting, and why. */
+  private async dispatchBlocker(
+    folder: vscode.WorkspaceFolder,
+    workspaceKey: string,
+  ): Promise<
+    | {
+        readonly terminal: vscode.Terminal;
+        readonly reason: DispatchRefusalReason;
+      }
+    | undefined
+  > {
+    const activity = await this.reconcileFallbackTerminals(
+      folder,
+      workspaceKey,
+    );
+    const terminal = this.ownedTerminals(workspaceKey).find(
+      (owned) =>
+        this.terminalActivities.has(owned) ||
+        this.shellExecutions.has(owned) ||
+        this.unverifiedTerminals.has(owned) ||
+        this.settlingTerminals.has(owned),
+    );
+    if (!terminal) return undefined;
+    const reason: DispatchRefusalReason = this.fallbackTerminals.has(terminal)
+      ? this.fallbackOperations.has(terminal) && activity?.state === "busy"
+        ? "compatibility command running"
+        : this.activeMonitors.get(workspaceKey)?.terminal === terminal
+          ? "owned command running"
+          : "compatibility completion unavailable"
+      : this.unverifiedTerminals.has(terminal)
+        ? "command completion unverified"
+        : this.settlingTerminals.has(terminal)
+          ? "completion refresh pending"
+          : this.terminalActivities.has(terminal)
+            ? "owned command running"
+            : "shell command running";
+    return { terminal, reason };
+  }
+
+  /** Reports a known blocker in place of a confirmation; true when it refused. */
+  private async refuseBlockedDispatch(
+    folder: vscode.WorkspaceFolder,
+    workspaceKey: string,
+    label: string,
+    request: DispatchRequest,
+  ): Promise<boolean> {
+    const blocker = await this.dispatchBlocker(folder, workspaceKey);
+    if (!blocker) return false;
+    await this.reportNotStarted(
+      workspaceKey,
+      label,
+      blocker.reason,
+      blocker.terminal,
+      true,
+      request,
+    );
+    return true;
+  }
+
+  /**
+   * A refused action says it was not started, and why, in a dialog and on the
+   * dashboard until another action starts. Automatic work only logs.
+   */
+  private async reportNotStarted(
+    workspaceKey: string,
+    label: string,
+    reason: DispatchRefusalReason,
+    terminal: vscode.Terminal | undefined,
+    revealTerminal: boolean,
+    request?: DispatchRequest,
+  ): Promise<void> {
+    if (reason !== "shell quoting unavailable")
+      this.output.warn(`Rehearsal terminal dispatch blocked: ${reason}.`);
+    if (!revealTerminal) return;
+    terminal?.show(false);
+    const closeAndRetry = Boolean(
+      request && terminal && CLOSABLE_REFUSALS.has(reason),
+    );
+    const guidance = DISPATCH_REFUSAL_GUIDANCE[reason];
+    this.refusals.set(workspaceKey, {
+      label,
+      ...(terminal ? { terminal } : {}),
+      ...(closeAndRetry && request ? { request } : {}),
+    });
+    this.updateTerminalNotice(workspaceKey, {
+      refusal: { label, guidance, closeAndRetry },
+    });
+    const selected = await vscode.window.showWarningMessage(
+      `${label} was not started.`,
+      {
+        modal: true,
+        detail: closeAndRetry
+          ? `${guidance}\n\n${CLOSE_TERMINAL_WARNING}`
+          : guidance,
+      },
+      ...(closeAndRetry ? [CLOSE_AND_RETRY] : []),
+    );
+    if (selected === CLOSE_AND_RETRY)
+      await this.closeTerminalAndRetry(workspaceKey, true);
+  }
+
+  /**
+   * Closes the owned terminal a refusal named, only while it still blocks for a
+   * reason closing resolves, then offers the refused action again.
+   */
+  private async closeTerminalAndRetry(
+    workspaceKey: string,
+    confirmed = false,
+  ): Promise<void> {
+    const refusal = this.refusals.get(workspaceKey);
+    const request = refusal?.request;
+    const terminal = refusal?.terminal;
+    const folder = vscode.workspace.workspaceFolders?.find(
+      ({ uri }) => uri.toString() === workspaceKey,
+    );
+    if (
+      !refusal ||
+      !request ||
+      !terminal ||
+      !folder ||
+      this.disposed ||
+      !vscode.workspace.isTrusted ||
+      !this.mayStartWork()
+    )
+      return;
+    let blocker = await this.dispatchBlocker(folder, workspaceKey);
+    if (blocker?.terminal === terminal && !confirmed) {
+      const selected = await vscode.window.showWarningMessage(
+        `Close the Rehearsal terminal and retry ${refusal.label}?`,
+        { modal: true, detail: CLOSE_TERMINAL_WARNING },
+        CLOSE_AND_RETRY,
+      );
+      if (
+        selected !== CLOSE_AND_RETRY ||
+        this.refusals.get(workspaceKey) !== refusal
+      )
+        return;
+      blocker = await this.dispatchBlocker(folder, workspaceKey);
+    }
+    if (
+      blocker?.terminal === terminal &&
+      CLOSABLE_REFUSALS.has(blocker.reason)
+    ) {
+      await this.closeOwnedTerminal(terminal, workspaceKey);
+      blocker = await this.dispatchBlocker(folder, workspaceKey);
+    }
+    if (blocker) {
+      await this.reportNotStarted(
+        workspaceKey,
+        refusal.label,
+        blocker.reason,
+        blocker.terminal,
+        true,
+        request,
+      );
+      return;
+    }
+    this.clearRefusal(workspaceKey);
+    await this.runWorkspace(
+      workspaceKey,
+      request.action,
+      request.resourceTarget,
+    );
+  }
+
+  /** Closes an owned terminal at the user's request; its exit stays unverified. */
+  private async closeOwnedTerminal(
+    terminal: vscode.Terminal,
+    workspaceKey: string,
+  ): Promise<void> {
+    if (this.terminalWorkspaces.get(terminal) !== workspaceKey) return;
+    this.terminalWorkspaces.delete(terminal);
+    this.shellExecutions.delete(terminal);
+    this.unverifiedTerminals.delete(terminal);
+    this.fallbackDispatches.delete(terminal);
+    this.fallbackOperations.delete(terminal);
+    terminal.dispose();
+    await this.finishTerminalAction(terminal, workspaceKey, null);
+  }
+
+  /** Nothing was sent: the started record is withdrawn rather than left unverified. */
+  private async abandonDispatch(
+    terminal: vscode.Terminal,
+    workspaceKey: string,
+    id: string,
+    dispose: boolean,
+  ): Promise<void> {
+    await this.writeActivityHistory(
+      workspaceKey,
+      this.activityFor(workspaceKey).filter((entry) => entry.id !== id),
+    );
+    if (this.terminalActivities.get(terminal) !== id) return;
+    this.stopTerminalMonitor(terminal, workspaceKey);
+    this.terminalActivities.delete(terminal);
+    this.terminalExecutions.delete(terminal);
+    this.fallbackTerminals.delete(terminal);
+    this.fallbackDispatches.delete(terminal);
+    this.fallbackOperations.delete(terminal);
+    if (!dispose || this.terminalWorkspaces.get(terminal) !== workspaceKey)
+      return;
+    this.terminalWorkspaces.delete(terminal);
+    this.shellExecutions.delete(terminal);
+    this.unverifiedTerminals.delete(terminal);
+    terminal.dispose();
+  }
+
+  /** One public activity read settles commands sent without shell integration. */
+  private async reconcileFallbackTerminals(
+    folder: vscode.WorkspaceFolder,
+    workspaceKey: string,
+  ): Promise<ActivityData | null> {
+    const pending = this.ownedTerminals(workspaceKey).filter(
+      (terminal) =>
+        this.fallbackOperations.has(terminal) &&
+        this.terminalActivities.has(terminal) &&
+        !this.settlingTerminals.has(terminal),
+    );
+    if (!pending.length || this.disposed || !vscode.workspace.isTrusted)
+      return null;
+    let activity: ActivityData;
+    try {
+      activity = parseActivityData(
+        (
+          await runRehearsalJson<unknown>({
+            workspaceRoot: folder.uri.fsPath,
+            command: ["activity"],
+            expectedCommand: "activity",
+            timeoutMs: 10_000,
+          })
+        ).result.data,
+      );
+    } catch {
+      return null;
+    }
+    if (activity.state !== "idle" || this.disposed) return activity;
+    for (const terminal of pending)
+      await this.completeFallbackAction(terminal, workspaceKey, activity);
+    void this.refresh(workspaceKey, false).catch(() => undefined);
+    return activity;
+  }
+
+  /**
+   * Core's activity shows that the command a terminal without shell integration
+   * ran has ended. The terminal keeps its output but stops being an action
+   * terminal: its directory cannot be verified, so the next action opens another.
+   */
+  private async completeFallbackAction(
+    terminal: vscode.Terminal,
+    workspaceKey: string,
+    activity: ActivityData | null,
+  ): Promise<void> {
+    const id = this.terminalActivities.get(terminal);
+    const operation = this.fallbackOperations.get(terminal);
+    if (
+      !id ||
+      !operation ||
+      this.terminalWorkspaces.get(terminal) !== workspaceKey ||
+      this.packageUpdateLeases.has(terminal)
+    )
+      return;
+    this.stopTerminalMonitor(terminal, workspaceKey);
+    this.terminalWorkspaces.delete(terminal);
+    this.terminalActivities.delete(terminal);
+    this.terminalExecutions.delete(terminal);
+    this.fallbackTerminals.delete(terminal);
+    this.fallbackDispatches.delete(terminal);
+    this.fallbackOperations.delete(terminal);
+    const outcome = recordedOperationOutcome(activity, operation);
+    const record = this.activityFor(workspaceKey).find(
+      (entry) => entry.id === id,
+    );
+    if (record)
+      await this.writeActivity(workspaceKey, {
+        ...record,
+        finishedAt: outcome ? new Date().toISOString() : null,
+        outcome: outcome ?? "unverified",
+        exitCode: null,
+      });
+    this.output.info(
+      `${record?.label ?? "The Rehearsal command"} ended without shell integration; Core's activity record ${outcome ? `reports it ${outcome}` : "names no outcome for it"}.`,
+    );
+    this.clearRefusalFor(terminal, workspaceKey);
+  }
+
+  private shellIntegrationCause(folder: vscode.WorkspaceFolder): string {
+    try {
+      return shellIntegrationCauseText(
+        shellIntegrationCause(
+          vscode.workspace.getConfiguration("terminal.integrated", folder.uri),
+          this.hostPlatform(),
+        ),
+      );
+    } catch {
+      return shellIntegrationCauseText({ kind: "not_installed" });
+    }
+  }
+
+  private updateTerminalNotice(
+    workspaceKey: string,
+    change: {
+      readonly [Key in keyof WorkspaceTerminalNotice]?:
+        WorkspaceTerminalNotice[Key] | undefined;
+    },
+  ): void {
+    const current = this.terminalNotices.get(workspaceKey) ?? {};
+    const compatibility =
+      "compatibility" in change ? change.compatibility : current.compatibility;
+    const refusal = "refusal" in change ? change.refusal : current.refusal;
+    const notice: WorkspaceTerminalNotice = {
+      ...(compatibility ? { compatibility } : {}),
+      ...(refusal ? { refusal } : {}),
+    };
+    if (JSON.stringify(notice) === JSON.stringify(current)) return;
+    if (compatibility || refusal)
+      this.terminalNotices.set(workspaceKey, notice);
+    else this.terminalNotices.delete(workspaceKey);
+    if (!this.disposed) this.activityEmitter.fire(workspaceKey);
+  }
+
+  private clearRefusal(workspaceKey: string): void {
+    this.refusals.delete(workspaceKey);
+    this.updateTerminalNotice(workspaceKey, { refusal: undefined });
+  }
+
+  /** A refusal that named a terminal ends with that terminal's command. */
+  private clearRefusalFor(
+    terminal: vscode.Terminal,
+    workspaceKey: string,
+  ): void {
+    if (this.refusals.get(workspaceKey)?.terminal === terminal)
+      this.clearRefusal(workspaceKey);
   }
 
   private terminalHostSupported(showGuidance: boolean): boolean {
@@ -1470,10 +1904,17 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     workspaceKey: string,
     terminal: vscode.Terminal,
     id: string,
+    resume?: ObservedOperation,
   ): void {
     if (this.disposed) return;
     this.activeMonitors.get(workspaceKey)?.observer.dispose();
-    const record = { terminal, id, observer: createActiveOperationMonitor() };
+    const record = {
+      terminal,
+      id,
+      observer: createActiveOperationMonitor(
+        resume ? COMPATIBILITY_FOLLOW_UP : undefined,
+      ),
+    };
     this.activeMonitors.set(workspaceKey, record);
     const allowed = () =>
       !this.disposed &&
@@ -1499,24 +1940,57 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
             })
           ).result.data,
         publish: (activity) => {
-          if (allowed())
-            this.projects.publishOperationActivity(workspaceKey, activity);
+          if (!allowed()) return;
+          this.observeFallbackOperation(terminal, activity);
+          this.projects.publishOperationActivity(workspaceKey, activity);
         },
+        ...(resume ? { resume } : {}),
       })
       .then(async (result) => {
         if (!allowed()) return;
+        const fallback =
+          this.fallbackTerminals.has(terminal) &&
+          this.fallbackOperations.has(terminal);
         if (result.state === "idle") {
+          if (fallback) {
+            // Without shell integration, Core's activity is the completion signal.
+            await this.completeFallbackAction(
+              terminal,
+              workspaceKey,
+              result.activity,
+            );
+            await this.refresh(workspaceKey, false);
+            return;
+          }
           this.refreshedActivityIds.add(id);
           await this.refresh(workspaceKey, false);
         } else if (result.state === "timeout" && result.observedBusy) {
           // A long-lived `open` session is expected to outlive bounded monitoring.
-          // Reconcile once through public inspection, without extending polling,
-          // replaying old project facts or interpreting the deadline as failure.
+          // Reconcile once through public inspection, without replaying old
+          // project facts or interpreting the deadline as failure.
           await this.refresh(workspaceKey, false);
-          if (allowed())
+          if (!allowed()) return;
+          const operation = this.fallbackOperations.get(terminal);
+          if (fallback && operation && !resume) {
+            // No terminal exit will report this command's end, so keep reading
+            // Activity, more slowly, until Core shows it ended.
             this.output.info(
-              "Live progress monitoring reached its five-minute limit. Rehearsal checked the project again; an open sandbox is not a failed operation.",
+              "Live progress monitoring reached its five-minute limit. The command runs without shell integration, so Rehearsal keeps checking its activity every 15 seconds, for up to an hour, to see when it finishes.",
             );
+            this.monitorTerminalActivity(
+              folder,
+              workspaceKey,
+              terminal,
+              id,
+              operation,
+            );
+            return;
+          }
+          this.output.info(
+            resume
+              ? "Rehearsal stopped checking the command's activity after an hour. It checks again before the next action; an open sandbox is not a failed operation."
+              : "Live progress monitoring reached its five-minute limit. Rehearsal checked the project again; an open sandbox is not a failed operation.",
+          );
         } else if (
           result.state !== "aborted" &&
           !(
@@ -1550,6 +2024,30 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
       });
   }
 
+  /** Attributes a busy Core operation to a command sent without shell integration. */
+  private observeFallbackOperation(
+    terminal: vscode.Terminal,
+    activity: ActivityData,
+  ): void {
+    const dispatchedAt = this.fallbackDispatches.get(terminal);
+    const operation = activity.state === "busy" ? activity.operation : null;
+    // An operation that started before the command was sent belongs to someone else.
+    if (
+      dispatchedAt === undefined ||
+      !operation ||
+      Date.parse(operation.startedAt) < dispatchedAt
+    )
+      return;
+    const identity = `${operation.kind}\0${operation.startedAt}`;
+    const current = this.fallbackOperations.get(terminal);
+    if (current && current.identity !== identity) return;
+    this.fallbackOperations.set(terminal, {
+      identity,
+      progressId:
+        current?.progressId ?? operation.progress?.operationId ?? null,
+    });
+  }
+
   private stopTerminalMonitor(
     terminal: vscode.Terminal,
     workspaceKey: string,
@@ -1573,10 +2071,22 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
       if (!id) return;
       const alreadyRefreshed = this.refreshedActivityIds.delete(id);
       await this.finishActivity(terminal, workspaceKey, exitCode);
+      this.clearRefusalFor(terminal, workspaceKey);
       if (!alreadyRefreshed) await this.refresh(workspaceKey, false);
     } finally {
       this.settlingTerminals.delete(terminal);
     }
+  }
+
+  private async writeActivityHistory(
+    workspaceKey: string,
+    history: readonly WorkspaceActivityRecord[],
+  ): Promise<void> {
+    await this.workspaceState.update(
+      activityStorageKey(workspaceKey),
+      history.slice(0, 20),
+    );
+    this.activityEmitter.fire(workspaceKey);
   }
 
   private async writeActivity(
@@ -1602,6 +2112,8 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     this.terminalActivities.delete(terminal);
     this.terminalExecutions.delete(terminal);
     this.fallbackTerminals.delete(terminal);
+    this.fallbackDispatches.delete(terminal);
+    this.fallbackOperations.delete(terminal);
     const record = this.activityFor(workspaceKey).find(
       (entry) => entry.id === id,
     );

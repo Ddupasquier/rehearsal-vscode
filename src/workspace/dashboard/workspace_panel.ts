@@ -1352,6 +1352,7 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
     // A safety transition must clear stale detail/form controls even during editing.
     if (unsafe) this.editing.delete(workspaceKey);
     const activityHistory = this.actions.activityFor(workspaceKey);
+    const terminalNotice = this.actions.terminalNoticeFor?.(workspaceKey);
     const inspectionState = this.projects.inspectionStateFor(workspaceKey);
     const activity = snapshot.activity;
     const operation = activity?.operation;
@@ -1373,6 +1374,7 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
               },
             },
             activityHistory,
+            terminalNotice,
             inspectionState,
           })
         : null;
@@ -1429,6 +1431,7 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
       this.preferences.get(workspaceKey) ?? DEFAULT_WORKSPACE_PREFERENCES,
       activityHistory,
       inspectionState,
+      terminalNotice,
     );
     if (liveKey !== null) {
       this.liveDocuments.set(workspaceKey, { key: liveKey, delivery: 0 });

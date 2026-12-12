@@ -63,12 +63,18 @@ export const normalizeActivityHistory = (
         outcome === "unverified" &&
         entry.exitCode === null &&
         finishedAt !== null;
+      // A null exit code on an ended command means Core's activity record, not the
+      // terminal, reported how it ended (a terminal without shell integration).
+      const coreReported = entry.exitCode === null;
       if (
         (finishedAt && Date.parse(finishedAt) < Date.parse(entry.startedAt)) ||
         (outcome === "running" && (finishedAt !== null || exitCode !== null)) ||
-        (outcome === "completed" && (finishedAt === null || exitCode !== 0)) ||
+        (outcome === "completed" &&
+          (finishedAt === null || (exitCode !== 0 && !coreReported))) ||
         (outcome === "failed" &&
-          (finishedAt === null || exitCode === null || exitCode === 0)) ||
+          (finishedAt === null ||
+            exitCode === 0 ||
+            (exitCode === null && !coreReported))) ||
         (outcome === "cancelled" && finishedAt === null) ||
         (outcome === "unverified" &&
           (entry.exitCode !== null ||

@@ -429,20 +429,37 @@ and shell execution. Discovered Activity never grants process ownership.
 
 Terminal completion must match the exact returned shell execution, not another command
 or a close event. New terminals wait up to five seconds for integration and re-read it
-after asynchronous approval. Missing integration/exit evidence stays Unverified across
+after asynchronous approval. Without integration, a command sent as quoted text completes
+only on public Activity evidence: an operation that started after the send was busy and
+is now idle. Core's recent record supplies the outcome; the exit code stays unknown. The
+terminal keeps its output but is released, because its directory cannot be verified, so
+the next action opens a new one. Without that evidence the command stays Unverified across
 reloads. Reuse requires confirmed completion and the exact local directory. Manual,
 active, unknown, or pending-completion work blocks reuse; changed/unreported directories
 require a new terminal. User terminals are never adopted; disposal does not kill them.
 Launch reservations precede asynchronous writes, and final guards repeat before dispatch.
-Diagnostics use fixed integration/dispatch states without arguments or terminal contents.
+A terminal a launch opened that receives no command is closed and its receipt withdrawn,
+unless it was closed, put to other use, untrusted or removed meanwhile. Diagnostics use
+fixed integration/dispatch states without arguments or terminal contents.
+
+A blocker known before confirmation replaces the confirmation; a later one is reported
+the same way. Both say the action was not started and why, in a modal and a dashboard
+notice that lasts until an action starts or the blocking command ends. **Close terminal
+and retry** is offered only for an owned terminal whose completion is unconfirmed, warns
+that closing stops anything still running, re-derives the blocker and replays the action
+from its confirmation. The dashboard names the likely missing-integration cause (the
+setting turned off, or a default profile that runs the shell with `-c`) and links VS
+Code's manual setup.
 
 Owned active monitoring reads public Activity serially every two seconds for at most
 five minutes, allowing 30 seconds for startup evidence. Busy-to-idle triggers one refresh;
 end/removal/trust loss/disposal aborts reads and timers. At the limit, one inspection
-reconciles state without labeling the operation failed/successful or extending polling.
-Explicit cancellation has a separate 30-second observer after active monitoring ends.
-Missing evidence never proves completion. Newer samples retire stale reads; no daemon
-or idle-workspace polling exists.
+reconciles state without labeling the operation failed/successful. A command without
+shell integration whose operation Activity showed busy is then read every 15 seconds for
+up to 55 more minutes; the next action's own Activity read also settles it. Explicit
+cancellation has a separate 30-second observer after active monitoring ends. Missing
+evidence never proves completion. Newer samples retire stale reads; no daemon or
+idle-workspace polling exists.
 
 Only running `interactive-session` phase evidence proves a ready hands-on sandbox;
 missing phases stay unknown. Project inspection waits, not the application. Browser

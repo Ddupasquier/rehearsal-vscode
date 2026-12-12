@@ -35,6 +35,7 @@ import {
   isLoopbackUrl,
 } from "../state/workspace_preferences.js";
 import type { WorkspaceActivityRecord } from "../state/workspace_activity.js";
+import type { WorkspaceTerminalNotice } from "../actions/terminal_compatibility.js";
 import {
   resourceManagerMarkup,
   resourcePaginationMarkup,
@@ -159,6 +160,21 @@ const actionButton = (
 
 const actionGroup = (...buttons: readonly string[]): string =>
   `<div class="action-group">${buttons.filter(Boolean).join("")}</div>`;
+
+/** Terminal facts shown in place of passing toasts: refusals and missing shell integration. */
+const terminalNoticeMarkup = (
+  notice: WorkspaceTerminalNotice | undefined,
+  assets: WorkspaceViewAssets,
+): string => {
+  if (!notice?.refusal && !notice?.compatibility) return "";
+  const refusal = notice.refusal
+    ? `<div class="source-banner source-banner--warning" role="status"><span class="source-banner__icon" aria-hidden="true">!</span><div><strong>${escapeHtml(notice.refusal.label)} was not started</strong><span>${escapeHtml(notice.refusal.guidance)}</span></div>${notice.refusal.closeAndRetry ? actionButton(assets, "closeTerminalRetry", "Close terminal and retry") : ""}</div>`
+    : "";
+  const compatibility = notice.compatibility
+    ? `<div class="source-banner" role="note"><span class="source-banner__icon" aria-hidden="true">i</span><div><strong>Commands run without shell integration</strong><span>VS Code shell integration is unavailable in this project's terminal. ${escapeHtml(notice.compatibility.cause)} Rehearsal watches Core's activity record to see when each command finishes.</span></div>${actionButton(assets, "shellIntegrationGuide", "Set up shell integration")}</div>`
+    : "";
+  return `<div class="terminal-notices">${refusal}${compatibility}</div>`;
+};
 
 const availableActionButton = (
   snapshot: ProjectSnapshot,
@@ -772,6 +788,7 @@ export const renderWorkspaceDocument = (
   preferences: WorkspacePreferences = DEFAULT_WORKSPACE_PREFERENCES,
   activityHistory: readonly WorkspaceActivityRecord[] = [],
   inspectionState: "loading" | "idle" = "idle",
+  terminalNotice?: WorkspaceTerminalNotice,
 ): string => {
   const extensionRelease = extensionReleasePresentation(
     assets.extensionVersion ?? "unavailable",
@@ -1074,6 +1091,8 @@ export const renderWorkspaceDocument = (
             ${actionButton(assets, "refresh", "Refresh", "secondary")}
           </div>
         </header>
+
+        ${terminalNoticeMarkup(terminalNotice, assets)}
 
         ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, true, assets.engineShutdownState)}
 

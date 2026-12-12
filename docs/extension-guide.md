@@ -224,10 +224,22 @@ paused. Enter the loopback URL shown by the owning terminal to **Open applicatio
 A saved address is a preference, not proof the app is listening.
 
 Activity can cancel only a command this extension started, after confirmation.
-A terminal without confirmed exit remains **Unverified**; finish the command and
-close that terminal before retrying. Rehearsal never interrupts another command
-to reuse its terminal. Live monitoring is bounded to five minutes; reaching that
-limit does not stop/reset the application or mark the check failed.
+Rehearsal never interrupts another command to reuse its terminal. An action that
+cannot start says it was **not started** and why, in place of its confirmation and
+on the dashboard. When the project's terminal holds a command whose completion is
+unconfirmed, the dashboard offers **Close terminal and retry**; close it only after
+that command has finished.
+
+Without VS Code shell integration in the project's terminal, the dashboard says so,
+names the likely cause (a terminal profile that starts the shell with `-c`, or the
+integration setting turned off) and links VS Code's setup instructions. Rehearsal
+then follows each command through Core's activity record: when it ends, Activity
+shows Core's outcome and the next action opens a new terminal. A command Core never
+showed running stays **Unverified**; close its terminal before retrying.
+
+Live monitoring reads Core's activity every two seconds for five minutes. A command
+without shell integration is then read every 15 seconds for up to an hour. Reaching
+a limit does not stop or reset the application or mark the check failed.
 
 ### Rehearse a migration from its file
 
