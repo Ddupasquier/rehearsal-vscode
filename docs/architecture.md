@@ -319,8 +319,15 @@ source may identify reviewed input/hash and a safe relative path, never actual S
 origin or error coordinates. Baseline/ambiguous attribution has no invented link.
 The exact-source reader handles at most 2 MiB of confined regular UTF-8 input, rejecting
 redirects, identity/hash drift, and dirty documents before opening. Two sequential raw
-checks and current workspace/trust/panel/snapshot checks remain mandatory. Failure
-positions stay null; SQL never enters webviews, reports, or saved state.
+checks and current workspace/trust/panel/snapshot checks remain mandatory.
+Attempted-source positions stay null; SQL never enters webviews, reports, or saved state.
+
+Inspection also reads Core's saved result (`result --json`, Core 2.7.0 or later, never
+during offline review). An unreadable or failing read names nothing and does not fail
+inspection. The failed file, target, position, and the statement or line the database
+tool reported join a receipt only by exact `operationId`. The Migrations list and
+Overview mark the file only while the same target, filename and digest are still a
+candidate; an edited file reads as changed, never as failed.
 
 Explain and independently inspected baseline privacy scopes must agree with each
 reviewed provider. Missing legacy claims remain unknown. Core discovery reports bounded

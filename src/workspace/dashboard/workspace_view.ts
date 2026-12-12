@@ -56,6 +56,13 @@ import {
   renderOperationProgress,
 } from "../../runtime/operations/operation_progress.js";
 import { workspaceFormDraftIdentity } from "../state/workspace_form_drafts.js";
+import {
+  failedCandidateNote,
+  failedCandidateState,
+  failurePlace,
+  failurePoint,
+  pendingFailedMigration,
+} from "../../migrations/failures/failed_migration.js";
 import { renderBaselineShapeEvidence } from "../../runtime/reports/shape_view.js";
 import {
   knownWorkspaceTargets,
@@ -301,6 +308,15 @@ const nextStepMarkup = (
   )
     return `<p>Project readiness is not yet proven. Refresh the read-only check or review setup before starting a sandbox.</p>${actionGroup(actionButton(assets, "refresh", "Check project", "primary"), navigationButton("setup", "Review project setup"))}`;
   if ((snapshot.candidates?.count ?? 0) > 0) {
+    const failed = pendingFailedMigration(snapshot);
+    if (failed?.state === "failed") {
+      // The heading names the file; this card styles code as a command block.
+      const point = failurePoint(failed.migration);
+      const place = failurePlace(failed.migration);
+      return `<p>It failed${point ? ` at ${escapeHtml(point)}` : ""}${place ? ` (${escapeHtml(place)})` : ""} in the last rehearsal. Edit and save that file, then run the rehearsal again. Activity &amp; reports has the database's explanation.</p>${actionGroup(navigationButton("activity", "View the failure"), navigationButton("migrations", "Review migrations"), availableActionButton(snapshot, assets, "runRehearsal", "Run rehearsal"))}`;
+    }
+    if (failed?.state === "changed")
+      return `<p>${escapeHtml(failed.migration.filename)} changed since it failed in the last rehearsal. Review the pending migrations, then run the rehearsal again.</p>${actionGroup(navigationButton("migrations", "Review migrations"), availableActionButton(snapshot, assets, "runRehearsal", "Run rehearsal", "primary"))}`;
     return `<p>Review the pending migration set before running it locally. A display profile does not change the complete reviewed plan.</p>${actionGroup(navigationButton("migrations", "Review migrations"), availableActionButton(snapshot, assets, "runRehearsal", "Run rehearsal", "primary"))}`;
   }
   if (snapshot.candidates && verifiedRuntimeState(snapshot) !== "available") {
@@ -493,10 +509,14 @@ const candidateMarkup = (
     </div>
     <div class="migration-summary" role="status"><strong id="migration-visible-count">${snapshot.candidates.files.length}</strong> visible · <span id="migration-reviewed-count">0 reviewed</span> · <span>all migrations remain in the exact ordered candidate set</span></div>
     <ul class="migration-list" id="migration-list">${migrations
-      .map(
-        (migration, index) =>
-          `<li data-migration-row data-name="${escapeHtml(migration.filename.toLowerCase())}" data-sort-name="${escapeHtml(migration.name.toLowerCase())}" data-target="${escapeHtml(migration.target)}" data-status="candidate" data-version="${escapeHtml(migration.version ?? "")}" data-order="${index}"><label class="migration-check"><input id="${migrationReviewCheckboxId(`${migration.target}:${migration.version || index}`)}" type="checkbox" data-migration-review="${escapeHtml(`${migration.target}:${migration.version || index}`)}" aria-label="Reviewed ${escapeHtml(migration.filename)}" /><span aria-hidden="true">↗</span><span><code>${escapeHtml(migration.filename)}</code><small>${escapeHtml(migration.target)} · ${escapeHtml(migration.version || "Version unavailable")} · ${escapeHtml(migration.sha256.slice(0, 12))}</small></span><strong class="field-state field-state--suggested">waiting</strong></label></li>`,
-      )
+      .map((migration, index) => {
+        // A plain filename carries no file digest, so it cannot be matched.
+        const failure =
+          typeof snapshot.candidates!.files[index] === "string"
+            ? null
+            : failedCandidateState(snapshot.lastFailedMigration, migration);
+        return `<li data-migration-row data-name="${escapeHtml(migration.filename.toLowerCase())}" data-sort-name="${escapeHtml(migration.name.toLowerCase())}" data-target="${escapeHtml(migration.target)}" data-status="candidate" data-version="${escapeHtml(migration.version ?? "")}" data-order="${index}"><label class="migration-check"><input id="${migrationReviewCheckboxId(`${migration.target}:${migration.version || index}`)}" type="checkbox" data-migration-review="${escapeHtml(`${migration.target}:${migration.version || index}`)}" aria-label="Reviewed ${escapeHtml(migration.filename)}" /><span aria-hidden="true">↗</span><span><code>${escapeHtml(migration.filename)}</code><small>${escapeHtml(migration.target)} · ${escapeHtml(migration.version || "Version unavailable")} · ${escapeHtml(migration.sha256.slice(0, 12))}</small>${failure ? `<small>${escapeHtml(failedCandidateNote(snapshot.lastFailedMigration!, failure))}</small>` : ""}</span><strong class="field-state ${failure === "failed" ? "field-state--failed" : "field-state--suggested"}">${failure === "failed" ? "failed in last run" : "waiting"}</strong></label></li>`;
+      })
       .join("")}</ul>
     <div id="migration-filter-empty" class="empty-state" hidden><strong>No migrations match these filters.</strong><button id="clear-migration-filters" type="button" class="button button--secondary">Clear migration filters</button></div>
     <p class="control-note">The checklist tracks your review only; it starts unchecked. Rehearsal still applies the complete dependency-safe ordered set shown by the digest. Version identifiers do not prove wall-clock creation dates.</p>
@@ -783,6 +803,9 @@ export const renderWorkspaceDocument = (
     ? ({ ...snapshot, availability: "loading" } as ProjectSnapshot)
     : snapshot;
   const status = statusFor(guidanceSnapshot);
+  const pendingFailure = isLoading
+    ? undefined
+    : pendingFailedMigration(guidanceSnapshot);
   const sqlite = snapshot.databaseCapabilities?.engine.family === "sqlite";
   const sandboxSession = sandboxSessionPresentation(
     openSandboxSessionState(guidanceSnapshot),
@@ -1076,7 +1099,7 @@ export const renderWorkspaceDocument = (
           <div class="overview-grid">
             <article class="next-step-card">
               <div class="next-step-card__label"><span aria-hidden="true">→</span> Next best step</div>
-              <h2${sandboxSession ? " data-sandbox-session-label" : ""}>${sandboxSession ? escapeHtml(status.label) : (candidateCount ?? 0) > 0 ? "Review your pending migration" : escapeHtml(status.label)}</h2>
+              <h2${sandboxSession ? " data-sandbox-session-label" : ""}>${sandboxSession ? escapeHtml(status.label) : (candidateCount ?? 0) > 0 ? escapeHtml(pendingFailure?.state === "failed" ? `Fix ${pendingFailure.migration.filename}, then rehearse again` : "Review your pending migration") : escapeHtml(status.label)}</h2>
               <div>${nextStepMarkup(guidanceSnapshot, assets, preferences)}</div>
             </article>
             <article class="journey-card">

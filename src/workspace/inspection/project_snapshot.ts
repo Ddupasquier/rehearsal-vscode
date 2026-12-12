@@ -50,8 +50,17 @@ import {
 } from "../../runtime/transport/process_adapter.js";
 import {
   coreCompatibilityFor,
+  coreVersionAtLeast,
   type CoreCompatibility,
 } from "../../updates/advisory/version_compatibility.js";
+import {
+  parseSavedRunResult,
+  SAVED_RESULT_MINIMUM_CORE_VERSION,
+} from "../../migrations/file/migration_file.js";
+import {
+  lastFailedMigrationFrom,
+  type LastFailedMigration,
+} from "../../migrations/failures/failed_migration.js";
 import {
   parseAuthenticationReview,
   parseBaselineScopeReview,
@@ -112,6 +121,8 @@ export interface ProjectSnapshot {
   readonly configurationMetadata?: ConfigurationMetadata;
   readonly databaseCapabilities?: DatabaseCapabilities;
   readonly activity?: ActivityData;
+  /** The file Core's last saved run failed on, read during inspection. */
+  readonly lastFailedMigration?: LastFailedMigration;
   readonly readiness?: {
     readonly state: "READY" | "NOT READY";
     readonly passed: number;
@@ -1058,6 +1069,7 @@ export const inspectProject = async ({
       migrationReview,
       configurationMetadata,
       migrationInsights,
+      savedResult,
     ] = await Promise.all([
       client.command<ExplainData>({
         ...inspectionOptions,
@@ -1142,6 +1154,21 @@ export const inspectProject = async ({
               return null;
             })
         : Promise.resolve(undefined),
+      // Names the file the last run failed on; an unreadable result names none.
+      !offlineOnly &&
+      coreVersionAtLeast(version.version, SAVED_RESULT_MINIMUM_CORE_VERSION)
+        ? client
+            .command<unknown>({
+              ...inspectionOptions,
+              command: ["result"],
+              expectedCommand: "result",
+            })
+            .catch((error: unknown) => {
+              if (error instanceof RehearsalCliError)
+                requireRehearsalVersion(version.version, [error.result]);
+              return null;
+            })
+        : Promise.resolve(null),
     ]);
     const staleSqliteSandbox = statusOutcome === STALE_SQLITE_SANDBOX;
     const status = staleSqliteSandbox ? null : statusOutcome;
@@ -1191,7 +1218,19 @@ export const inspectProject = async ({
       ...(migrationReview ? [migrationReview.result] : []),
       ...(configurationMetadata ? [configurationMetadata.result] : []),
       ...(migrationInsights ? [migrationInsights.result] : []),
+      ...(savedResult ? [savedResult.result] : []),
     ]);
+    let lastFailedMigration: LastFailedMigration | undefined;
+    try {
+      lastFailedMigration =
+        savedResult?.result.status === "success"
+          ? lastFailedMigrationFrom(
+              parseSavedRunResult(savedResult.result.data),
+            )
+          : undefined;
+    } catch {
+      lastFailedMigration = undefined;
+    }
     const finalActivity = parseActivityData(finalActivityExecution.result.data);
     if (finalActivity.state !== "idle") {
       return activityOnlySnapshot({
@@ -1445,6 +1484,7 @@ export const inspectProject = async ({
         ? { packageLocation: version.packageLocation }
         : {}),
       activity: finalActivity,
+      ...(lastFailedMigration ? { lastFailedMigration } : {}),
       engineLifecycle: observedEngine,
       ...discoverySnapshot,
       configPath: safeWorkspaceRelativePath(

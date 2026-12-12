@@ -5,6 +5,11 @@ import {
   parseMigrationFailureDiagnostic,
   type MigrationFailureDiagnostic,
 } from "../../migrations/failures/migration_failure.js";
+import {
+  failurePlace,
+  failurePoint,
+  type LastFailedMigration,
+} from "../../migrations/failures/failed_migration.js";
 
 export const OPERATION_PROGRESS_PHASES = [
   "runtime-lifecycle",
@@ -452,13 +457,37 @@ const progressMarkup = (
   <details class="technical-details"><summary>${progress.completedStages.length} recorded successful stages${progress.truncated.stages ? " · earlier stages omitted" : ""}</summary><ol>${progress.completedStages.map((item) => `<li>${html(phaseLabels[item.phase])} · ${html(item.target ?? "Project-wide")} · ${duration(item.durationMilliseconds)}</li>`).join("") || "<li>No successful stage completion was recorded.</li>"}</ol></details>
   <details class="technical-details"><summary>Safe structured events${progress.truncated.events ? " · earlier events omitted" : ""}</summary><ol>${progress.events.map((item) => `<li><time datetime="${item.at}">${item.at}</time> · ${eventLabels[item.code]}${item.phase ? `: ${html(phaseLabels[item.phase])}` : ""}${item.target ? ` · ${html(item.target)}` : ""}</li>`).join("") || "<li>No event evidence is available.</li>"}</ol><p>Only fixed event codes and public phase/target metadata are included. Raw commands, errors, logs, paths and environment values are never rendered.</p></details>`;
 
+const failedMigrationMarkup = (failed: LastFailedMigration): string => {
+  const point = failurePoint(failed);
+  const place = failurePlace(failed);
+  return `<p>Failed migration: <code>${html(failed.filename)}</code>${point ? ` at ${html(point)}` : ""}${place ? ` (${html(place)})` : ""}.</p>`;
+};
+
+/** The attempted-input note and link; the failed file line replaces the note when Core named it. */
+const sourceMarkup = (
+  source: NonNullable<MigrationFailureDiagnostic["source"]>,
+  operationId: string,
+  failed: boolean,
+): string =>
+  `${failed ? "" : `<p>Attempted ${html(source.kind)} input: <code>${html(source.filename)}</code>. Exact SQL line and column are unavailable; the input does not establish where the failing SQL originated.</p>`}${source.workspaceRelativePath ? `<button type="button" class="button button--secondary" data-open-migration-failure="${operationId}">Open exact migration input</button>` : '<p class="control-note">The recorded input is not available as a project-local file link.</p>'}`;
+
 const failureMarkup = (
   diagnostic: MigrationFailureDiagnostic | undefined,
   operationId: string,
-): string =>
-  diagnostic === undefined
-    ? ""
-    : `<section class="source-banner source-banner--warning" aria-label="Migration failure explanation"><div><strong>${html(diagnostic.summary)}</strong><p>${html(diagnostic.provider)} · ${html(diagnostic.classification.replaceAll("_", " "))} · SQLSTATE ${html(diagnostic.sqlState ?? diagnostic.evidence)}</p>${diagnostic.source ? `<p>Attempted ${html(diagnostic.source.kind)} input: <code>${html(diagnostic.source.filename)}</code>. Exact SQL line and column are unavailable; the input does not establish where the failing SQL originated.</p>${diagnostic.source.workspaceRelativePath ? `<button type="button" class="button button--secondary" data-open-migration-failure="${operationId}">Open exact migration input</button>` : '<p class="control-note">The recorded input is not available as a project-local file link.</p>'}` : '<p class="control-note">Migration-file attribution and SQL position are unavailable.</p>'}<ul class="recovery-list">${diagnostic.suggestions.map((suggestion) => `<li>${html(suggestion)}</li>`).join("")}</ul></div></section>`;
+  failed: LastFailedMigration | undefined,
+): string => {
+  if (diagnostic === undefined)
+    return failed === undefined
+      ? ""
+      : `<section class="source-banner source-banner--warning" aria-label="Migration failure explanation"><div><strong>A migration failed.</strong>${failedMigrationMarkup(failed)}</div></section>`;
+  const located = failed ? failedMigrationMarkup(failed) : "";
+  const source = diagnostic.source
+    ? sourceMarkup(diagnostic.source, operationId, failed !== undefined)
+    : failed
+      ? ""
+      : '<p class="control-note">Migration-file attribution and SQL position are unavailable.</p>';
+  return `<section class="source-banner source-banner--warning" aria-label="Migration failure explanation"><div><strong>${html(diagnostic.summary)}</strong><p>${html(diagnostic.provider)} · ${html(diagnostic.classification.replaceAll("_", " "))} · SQLSTATE ${html(diagnostic.sqlState ?? diagnostic.evidence)}</p>${located}${source}<ul class="recovery-list">${diagnostic.suggestions.map((suggestion) => `<li>${html(suggestion)}</li>`).join("")}</ul></div></section>`;
+};
 
 export const renderOperationProgress = (snapshot: ProjectSnapshot): string => {
   const activity = snapshot.activity;
@@ -494,7 +523,7 @@ export const renderOperationProgress = (snapshot: ProjectSnapshot): string => {
               .reverse()
               .map(
                 (item) =>
-                  `<article class="control-card"><div class="surface-heading"><strong>${html(item.kind)}</strong><span class="state-chip">${item.progress.state === "completed" ? "Completed" : item.progress.state === "failed" ? "Failed" : "Cancelled"}</span></div><p>Core ${html(item.rehearsalVersion ?? "version unavailable")} · ${duration(item.progress.elapsedMilliseconds)} elapsed</p>${failureMarkup(activity.recentFailures?.find(({ operationId }) => operationId === item.progress.operationId)?.diagnostic, item.progress.operationId)}${progressMarkup(item.progress, false)}<details class="technical-details"><summary>Exact operation identity</summary><code>${item.progress.operationId}</code></details></article>`,
+                  `<article class="control-card"><div class="surface-heading"><strong>${html(item.kind)}</strong><span class="state-chip">${item.progress.state === "completed" ? "Completed" : item.progress.state === "failed" ? "Failed" : "Cancelled"}</span></div><p>Core ${html(item.rehearsalVersion ?? "version unavailable")} · ${duration(item.progress.elapsedMilliseconds)} elapsed</p>${failureMarkup(activity.recentFailures?.find(({ operationId }) => operationId === item.progress.operationId)?.diagnostic, item.progress.operationId, snapshot.lastFailedMigration?.operationId === item.progress.operationId ? snapshot.lastFailedMigration : undefined)}${progressMarkup(item.progress, false)}<details class="technical-details"><summary>Exact operation identity</summary><code>${item.progress.operationId}</code></details></article>`,
               )
               .join("")}</div>`;
   return `${current}<article class="surface"><div class="surface-heading"><span><small>Core-owned evidence</small><h2>Recent operation receipts</h2></span>${recent ? `<span class="state-chip">${recent.length} receipts</span>` : ""}</div>${history}<p class="control-note">A recorded stage or successful command is not a complete acceptance report. Real provider consent, browser behavior, account blocking, MFA and other manual checks need separate observed proof. This view does not grant process ownership or permission to cancel another session.</p></article>`;

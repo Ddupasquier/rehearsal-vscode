@@ -2074,6 +2074,60 @@ describe("Rehearsal workspace document", () => {
     expect(html).not.toContain("document.documentElement.innerHTML");
     expect(html).not.toContain("location.reload");
   });
+  it("points Overview at the file the last run failed on and marks it in Migrations", () => {
+    const failed = {
+      operationId: "e".repeat(64),
+      target: "primary",
+      filename: "20261010000100_add_safe_index.sql",
+      sha256: "b".repeat(64),
+      position: 1,
+      count: 1,
+      statement: 1,
+      line: null,
+    };
+    const html = renderWorkspaceDocument(
+      { ...readySnapshot(), lastFailedMigration: failed },
+      assets,
+    );
+    expect(html).toContain(
+      "Fix 20261010000100_add_safe_index.sql, then rehearse again",
+    );
+    expect(html).toContain(
+      "<p>It failed at statement 1 (migration 1 of 1 for primary) in the last rehearsal.",
+    );
+    expect(html).toContain("Last rehearsal failed");
+    expect(html).toContain('field-state--failed">failed in last run');
+    expect(html).toContain(
+      "Failed at statement 1 in the last rehearsal. Fix it, then rehearse again.",
+    );
+    expect(html).not.toContain("Review your pending migration");
+
+    const edited = renderWorkspaceDocument(
+      {
+        ...readySnapshot(),
+        lastFailedMigration: { ...failed, sha256: "c".repeat(64) },
+      },
+      assets,
+    );
+    expect(edited).toContain("Review your pending migration");
+    expect(edited).toContain(
+      "<p>20261010000100_add_safe_index.sql changed since it failed in the last rehearsal.",
+    );
+    expect(edited).not.toContain("field-state--failed");
+    expect(edited).not.toContain("Last rehearsal failed");
+
+    for (const elsewhere of [
+      { ...failed, filename: "20261009000000_applied.sql" },
+      { ...failed, target: "analytics" },
+    ]) {
+      const html = renderWorkspaceDocument(
+        { ...readySnapshot(), lastFailedMigration: elsewhere },
+        assets,
+      );
+      expect(html).toContain("Review your pending migration");
+      expect(html).not.toContain("failed in last run");
+    }
+  });
   it("guides a protected project to policy review instead of suggesting data replacement", () => {
     const current = readySnapshot();
     const html = renderWorkspaceDocument(
