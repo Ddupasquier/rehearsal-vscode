@@ -34,6 +34,30 @@ describe("workspace activity", () => {
       expect(normalizeActivityHistory([invalid])).toEqual([]);
   });
 
+  it("keeps an outcome Core's activity reported without a terminal exit code", () => {
+    const ended = {
+      id: "core-reported",
+      label: "Run rehearsal",
+      startedAt: "2026-10-13T12:00:00Z",
+      finishedAt: "2026-10-13T12:06:00Z",
+      exitCode: null,
+    };
+    for (const outcome of ["completed", "failed", "cancelled"])
+      expect(normalizeActivityHistory([{ ...ended, outcome }])).toEqual([
+        { ...ended, outcome },
+      ]);
+    for (const invalid of [
+      { ...ended, outcome: "completed", finishedAt: null },
+      { ...ended, outcome: "failed", finishedAt: null },
+      { ...ended, outcome: "completed", exitCode: 300 },
+      { ...ended, outcome: "failed", exitCode: "unknown" },
+      { ...ended, outcome: "completed", exitCode: 9 },
+      { ...ended, outcome: "failed", exitCode: 0 },
+      { ...ended, outcome: "completed", exitCode: undefined },
+    ])
+      expect(normalizeActivityHistory([invalid])).toEqual([]);
+  });
+
   it("keeps only bounded, structurally valid activity records", () => {
     const valid = Array.from({ length: 25 }, (_, index) => ({
       id: `run-${index}`,

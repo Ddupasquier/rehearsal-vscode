@@ -482,6 +482,27 @@ summary {
   max-width: 100%;
 }
 
+.terminal-notices {
+  display: grid;
+  gap: 10px;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 16px clamp(30px, 5vw, 64px) 0;
+}
+
+.terminal-notices .source-banner {
+  flex-wrap: wrap;
+}
+
+.terminal-notices .source-banner > div {
+  flex: 1 1 260px;
+}
+
+.terminal-notices .button {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
 .topbar {
   position: sticky;
   z-index: 10;

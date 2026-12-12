@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Terminals without shell integration**: when the project's terminal has no VS Code
+  shell integration, for example a profile that starts the shell with `-c`, Rehearsal
+  follows each command through Core's activity record. The next action no longer waits
+  for the terminal to be closed by hand, and runs over five minutes are seen finishing.
+  The dashboard says that shell integration is unavailable, names the likely cause and
+  links VS Code's setup instructions.
+- An action that cannot start now says it was not started and why, in place of its
+  confirmation and on the dashboard, instead of a passing notification. When an
+  unconfirmed terminal is the reason, **Close terminal and retry** closes it and offers
+  the action again. A terminal Rehearsal opened but sent nothing to, such as a deferred
+  automatic update's, is closed.
 - **The failed migration, named**: when Core's saved result names the migration a run
   failed on, the run's receipt in Activity & reports shows the file, its place in the
   run and the statement or line the database reported. The Migrations list marks that

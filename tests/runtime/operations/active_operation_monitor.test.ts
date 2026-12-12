@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createActiveOperationMonitor } from "../../../src/runtime/operations/active_operation_monitor.js";
+import {
+  createActiveOperationMonitor,
+  recordedOperationOutcome,
+} from "../../../src/runtime/operations/active_operation_monitor.js";
+import { parseActivityData } from "../../../src/contracts.js";
 
 const activity = (
   state: "idle" | "busy" | "stale" | "invalid",
@@ -201,7 +205,139 @@ describe("bounded explicit-action activity monitoring", () => {
       { maximumMs: 300001 },
       { startupGraceMs: 30001 },
       { intervalMs: 0 },
+      { intervalMs: 6000 },
+      { intervalMs: 15_001, maximumMs: 3_600_000 },
+      { intervalMs: 15_000, maximumMs: 3_600_001 },
     ])
       expect(() => createActiveOperationMonitor(options)).toThrow("bounded");
+    expect(() =>
+      createActiveOperationMonitor({
+        intervalMs: 15_000,
+        maximumMs: 3_600_000,
+      }),
+    ).not.toThrow();
+  });
+
+  it("resumes an operation an earlier observation saw busy and reports how it ended", async () => {
+    vi.useFakeTimers();
+    const at = "2026-10-13T12:00:00.000Z";
+    const progress = (state: "running" | "completed") => ({
+      schemaVersion: 1,
+      operationId: "c".repeat(64),
+      state,
+      startedAt: at,
+      updatedAt: at,
+      elapsedMilliseconds: 0,
+      currentStage: null,
+      completedStages: [],
+      events: [
+        {
+          sequence: 1,
+          code: "operation.started",
+          phase: null,
+          target: null,
+          at: at,
+        },
+        ...(state === "completed"
+          ? [
+              {
+                sequence: 2,
+                code: "operation.completed",
+                phase: null,
+                target: null,
+                at: at,
+              },
+            ]
+          : []),
+      ],
+      truncated: { stages: false, events: false },
+    });
+    const busy = {
+      ...activity("busy", at),
+      operation: {
+        ...activity("busy", at).operation!,
+        progress: progress("running"),
+      },
+    };
+    const ended = {
+      ...activity("idle"),
+      recent: [
+        {
+          kind: "run",
+          rehearsalVersion: "0.1.0-rc.4",
+          progress: progress("completed"),
+        },
+      ],
+    };
+    const first = createActiveOperationMonitor({
+      intervalMs: 50,
+      maximumMs: 120,
+    });
+    const timedOut = first.observe({
+      readActivity: async () => busy,
+      publish: vi.fn(),
+      allowed: () => true,
+    });
+    await vi.advanceTimersByTimeAsync(120);
+    const result = await timedOut;
+    expect(result).toMatchObject({
+      state: "timeout",
+      observedBusy: true,
+      operation: {
+        identity: `run\u0000${at}`,
+        progressId: "c".repeat(64),
+      },
+    });
+    const followUp = createActiveOperationMonitor({
+      intervalMs: 10_000,
+      maximumMs: 3_600_000,
+    });
+    const read = vi.fn().mockResolvedValueOnce(busy).mockResolvedValue(ended);
+    const resumed = followUp.observe({
+      readActivity: read,
+      publish: vi.fn(),
+      allowed: () => true,
+      resume: result.operation!,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    const final = await resumed;
+    expect(final).toMatchObject({ state: "idle", observedBusy: true });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(recordedOperationOutcome(final.activity, result.operation!)).toBe(
+      "completed",
+    );
+    // A different operation, or none recorded, names no outcome.
+    expect(
+      recordedOperationOutcome(final.activity, {
+        identity: `run\u0000${at}`,
+        progressId: "d".repeat(64),
+      }),
+    ).toBeNull();
+    expect(
+      recordedOperationOutcome(
+        parseActivityData(activity("idle")),
+        result.operation!,
+      ),
+    ).toBeNull();
+    expect(
+      recordedOperationOutcome(final.activity, {
+        identity: "x",
+        progressId: null,
+      }),
+    ).toBeNull();
+    // Resuming, a changed operation is not the one that was followed.
+    const changed = createActiveOperationMonitor({ intervalMs: 10_000 });
+    expect(
+      await changed.observe({
+        readActivity: async () => activity("busy", "2026-10-13T13:00:00Z"),
+        publish: vi.fn(),
+        allowed: () => true,
+        resume: result.operation!,
+      }),
+    ).toMatchObject({ state: "operation_changed" });
+    expect(vi.getTimerCount()).toBe(0);
+    first.dispose();
+    followUp.dispose();
+    changed.dispose();
   });
 });

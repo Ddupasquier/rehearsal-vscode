@@ -911,6 +911,69 @@ describe("truthful command, proof and next-step presentation", () => {
   });
 });
 
+describe("terminal notices in place of passing toasts", () => {
+  const render = (
+    notice: Parameters<typeof renderWorkspaceDocument>[6],
+  ): string =>
+    renderWorkspaceDocument(
+      readySnapshot(),
+      assets,
+      "overview",
+      DEFAULT_WORKSPACE_PREFERENCES,
+      [],
+      "idle",
+      notice,
+    );
+
+  it("renders nothing without a notice", () => {
+    expect(render(undefined)).not.toContain("terminal-notices");
+    expect(render({})).not.toContain("terminal-notices");
+  });
+
+  it("says a refused action was not started, why, and offers to close the terminal and retry", () => {
+    const html = render({
+      refusal: {
+        label: "Run <Rehearsal>",
+        guidance: "Close that terminal & try again.",
+        closeAndRetry: true,
+      },
+    });
+    expect(html).toContain(
+      "<strong>Run &lt;Rehearsal&gt; was not started</strong><span>Close that terminal &amp; try again.</span>",
+    );
+    expect(html).toContain(
+      `href="${assets.actionUris.closeTerminalRetry}">Close terminal and retry</a>`,
+    );
+    expect(
+      render({
+        refusal: {
+          label: "Run rehearsal",
+          guidance: "Busy.",
+          closeAndRetry: false,
+        },
+      }),
+    ).not.toContain(assets.actionUris.closeTerminalRetry);
+  });
+
+  it("says once that commands run without shell integration, names the cause and links the setup guide", () => {
+    const html = render({
+      compatibility: {
+        cause:
+          'The default terminal profile "zsh" starts the shell with -c, and VS Code cannot add shell integration to a shell started that way.',
+      },
+    });
+    expect(html.match(/Commands run without shell integration/gu)).toHaveLength(
+      1,
+    );
+    expect(html).toContain(
+      "The default terminal profile &quot;zsh&quot; starts the shell with -c",
+    );
+    expect(html).toContain(
+      `href="${assets.actionUris.shellIntegrationGuide}">Set up shell integration</a>`,
+    );
+  });
+});
+
 describe("not-ready configured target rendering", () => {
   it("shows public configured resources and profile target choices without a baseline or verified runtime", () => {
     const original = readySnapshot();

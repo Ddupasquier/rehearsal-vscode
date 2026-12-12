@@ -63,6 +63,7 @@ const mocks = vi.hoisted(() => ({
         exitCode?: number;
       }) => void)
     | undefined,
+  terminalSettings: {} as Record<string, unknown>,
   folderListener: undefined as
     ((event: { removed: readonly unknown[] }) => void) | undefined,
   integrationListener: undefined as
@@ -92,6 +93,9 @@ vi.mock("vscode", () => ({
     get textDocuments() {
       return mocks.documents;
     },
+    getConfiguration: () => ({
+      get: (key: string) => mocks.terminalSettings[key],
+    }),
   },
   window: {
     onDidCloseTerminal: (listener: typeof mocks.closeListener) => {
@@ -237,6 +241,74 @@ const preview = {
 };
 let current = snapshot;
 const runners: RehearsalWorkspaceActions[] = [];
+const coreProgress = (
+  operationId: string,
+  startedAt: string,
+  state: "running" | "completed" | "failed" | "cancelled",
+) => ({
+  schemaVersion: 1,
+  operationId,
+  state,
+  startedAt,
+  updatedAt: startedAt,
+  elapsedMilliseconds: 0,
+  currentStage: null,
+  completedStages: [],
+  events: [
+    {
+      sequence: 1,
+      code: "operation.started",
+      phase: null,
+      target: null,
+      at: startedAt,
+    },
+    ...(state === "running"
+      ? []
+      : [
+          {
+            sequence: 2,
+            code: `operation.${state}`,
+            phase: null,
+            target: null,
+            at: startedAt,
+          },
+        ]),
+  ],
+  truncated: { stages: false, events: false },
+});
+/** Core's public activity for one `run` operation: before, during and after it. */
+const coreActivity = (
+  phase: "before" | "busy" | "completed" | "failed",
+  startedAt: string,
+  operationId = "b".repeat(64),
+) =>
+  phase === "busy"
+    ? {
+        schemaVersion: 1,
+        state: "busy",
+        operation: {
+          kind: "run",
+          startedAt,
+          rehearsalVersion: "2.10.0",
+          progress: coreProgress(operationId, startedAt, "running"),
+        },
+      }
+    : {
+        schemaVersion: 1,
+        state: "idle",
+        operation: null,
+        ...(phase === "before"
+          ? {}
+          : {
+              recent: [
+                {
+                  kind: "run",
+                  rehearsalVersion: "2.10.0",
+                  progress: coreProgress(operationId, startedAt, phase),
+                },
+              ],
+            }),
+      };
 let coordinationDirectory: string;
 const automaticOptions = () => ({ automatic: true, coordinationDirectory });
 const actions = (
@@ -286,6 +358,7 @@ beforeEach(async () => {
   mocks.trusted = true;
   mocks.shell = undefined;
   mocks.documents = [];
+  mocks.terminalSettings = {};
   current = snapshot;
   mocks.folders = [
     {
@@ -488,7 +561,8 @@ describe("reviewed resource actions", () => {
         creationOptions: { shellPath },
       };
       mocks.terminal.mockReturnValue(terminal);
-      const launch = actions().runWorkspace(
+      const runner = actions();
+      const launch = runner.runWorkspace(
         "file:///workspace",
         "startRuntime",
         "primary",
@@ -497,9 +571,21 @@ describe("reviewed resource actions", () => {
       await launch;
       expect(terminal.sendText).not.toHaveBeenCalled();
       expect(mocks.execute).not.toHaveBeenCalled();
-      expect(mocks.confirm).toHaveBeenCalledWith(
-        expect.stringContaining("shell cannot be quoted safely"),
+      expect(mocks.confirm).toHaveBeenLastCalledWith(
+        "Start runtime was not started.",
+        {
+          modal: true,
+          detail: expect.stringContaining("shell cannot be quoted safely"),
+        },
       );
+      // Nothing was sent: the receipt is withdrawn and the new terminal closed.
+      expect(terminal.dispose).toHaveBeenCalledOnce();
+      expect(runner.activityFor("file:///workspace")).toEqual([]);
+      expect(runner.terminalNoticeFor("file:///workspace")?.refusal).toEqual({
+        label: "Start runtime",
+        guidance: expect.stringContaining("cannot be quoted safely"),
+        closeAndRetry: false,
+      });
     },
   );
   const prepareStaleReview = () => {
@@ -1510,9 +1596,11 @@ describe("reviewed resource actions", () => {
     await runner.cleanupImages("file:///workspace", [id]);
     expect(mocks.terminal).toHaveBeenCalledOnce();
     expect(mocks.execute).not.toHaveBeenCalled();
-    expect(runner.activityFor("file:///workspace")[0]?.outcome).toBe(
-      "unverified",
-    );
+    // Nothing was sent: the receipt is withdrawn and the new terminal closed.
+    expect(runner.activityFor("file:///workspace")).toEqual([]);
+    expect(
+      mocks.terminal.mock.results[0]!.value.dispose,
+    ).toHaveBeenCalledOnce();
   });
   it("does not open a review when ownership evidence changes while the core preview is in flight", async () => {
     mocks.read.mockImplementationOnce(async () => {
@@ -2040,13 +2128,29 @@ describe("reviewed resource actions", () => {
     await launch;
     expect(terminal.sendText).toHaveBeenCalledOnce();
     expect(mocks.warn).toHaveBeenCalledWith(
-      "Shell integration was unavailable after five seconds; Start runtime is using compatibility mode. Its exit cannot be verified; once it finishes, close this terminal before another action.",
+      "Shell integration was unavailable after five seconds; Start runtime is using compatibility mode. Rehearsal watches Core's activity record to see when it finishes.",
     );
+    // While the command is starting, the next action waits for it.
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    expect(mocks.warn).toHaveBeenLastCalledWith(
+      "Rehearsal terminal dispatch blocked: owned command running.",
+    );
+    // Core never showed it running, so nothing proves when it finished.
+    await vi.advanceTimersByTimeAsync(30_000);
+    mocks.confirm.mockImplementationOnce(async () => undefined);
     await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
     expect(mocks.terminal).toHaveBeenCalledOnce();
     expect(terminal.sendText).toHaveBeenCalledOnce();
     expect(mocks.warn).toHaveBeenLastCalledWith(
       "Rehearsal terminal dispatch blocked: compatibility completion unavailable.",
+    );
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      "Start runtime was not started.",
+      {
+        modal: true,
+        detail: expect.stringContaining("close that terminal and try again"),
+      },
+      "Close Terminal and Retry",
     );
     mocks.endListener?.({ terminal, execution: {}, exitCode: 0 });
     await vi.advanceTimersByTimeAsync(0);
@@ -2056,7 +2160,258 @@ describe("reviewed resource actions", () => {
     expect(runner.activityFor("file:///workspace")).toMatchObject([
       { outcome: "unverified", exitCode: null, finishedAt: null },
     ]);
+    expect(runner.terminalNoticeFor("file:///workspace")?.refusal).toBe(
+      undefined,
+    );
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("follows a command without shell integration through Core's activity, then opens a new terminal for the next action", async () => {
+    vi.useFakeTimers();
+    mocks.terminalSettings = {
+      "defaultProfile.osx": "zsh (nvm)",
+      "defaultProfile.linux": "zsh (nvm)",
+      "profiles.osx": {
+        "zsh (nvm)": { path: "/bin/zsh", args: ["-l", "-c", "exec zsh -l"] },
+      },
+      "profiles.linux": {
+        "zsh (nvm)": { path: "/bin/zsh", args: ["-l", "-c", "exec zsh -l"] },
+      },
+    };
+    const terminal = { show: vi.fn(), sendText: vi.fn(), dispose: vi.fn() };
+    mocks.terminal.mockReturnValueOnce(terminal);
+    const operationStart = new Date(Date.now() + 6_000).toISOString();
+    let phase: "before" | "busy" | "completed" = "before";
+    mocks.read.mockImplementation(async ({ command }) => ({
+      result: {
+        data:
+          command[0] === "activity"
+            ? coreActivity(phase, operationStart)
+            : preview,
+      },
+      exitCode: 0,
+    }));
+    const runner = actions();
+    const launch = runner.runWorkspace(
+      "file:///workspace",
+      "startRuntime",
+      "primary",
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    await launch;
+    expect(terminal.sendText).toHaveBeenCalledOnce();
+    expect(
+      runner.terminalNoticeFor("file:///workspace")?.compatibility?.cause,
+    ).toBe(
+      'The default terminal profile "zsh (nvm)" starts the shell with -c, and VS Code cannot add shell integration to a shell started that way.',
+    );
+    phase = "busy";
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(runner.activityFor("file:///workspace")[0]?.outcome).toBe("running");
+    phase = "completed";
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(runner.activityFor("file:///workspace")).toMatchObject([
+      {
+        label: "Start runtime",
+        outcome: "completed",
+        exitCode: null,
+        finishedAt: expect.any(String),
+      },
+    ]);
+    expect(mocks.info).toHaveBeenCalledWith(
+      "Start runtime ended without shell integration; Core's activity record reports it completed.",
+    );
+    expect(mocks.refresh).toHaveBeenCalled();
+    // The old terminal keeps its output; its directory cannot be verified for reuse.
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    expect(mocks.terminal).toHaveBeenCalledTimes(2);
+    expect(mocks.execute).toHaveBeenCalledOnce();
+    expect(terminal.dispose).not.toHaveBeenCalled();
+    expect(runner.terminalNoticeFor("file:///workspace")).toBeUndefined();
+  });
+
+  it("keeps following a command without shell integration past five minutes, more slowly, until Core shows it ended", async () => {
+    vi.useFakeTimers();
+    const terminal = { show: vi.fn(), sendText: vi.fn(), dispose: vi.fn() };
+    mocks.terminal.mockReturnValueOnce(terminal);
+    const operationStart = new Date(Date.now() + 6_000).toISOString();
+    let phase: "before" | "busy" | "failed" = "busy";
+    mocks.read.mockImplementation(async ({ command }) => ({
+      result: {
+        data:
+          command[0] === "activity"
+            ? coreActivity(phase, operationStart)
+            : preview,
+      },
+      exitCode: 0,
+    }));
+    const runner = actions();
+    const launch = runner.runWorkspace(
+      "file:///workspace",
+      "startRuntime",
+      "primary",
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    await launch;
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(mocks.info).toHaveBeenCalledWith(
+      "Live progress monitoring reached its five-minute limit. The command runs without shell integration, so Rehearsal keeps checking its activity every 15 seconds, for up to an hour, to see when it finishes.",
+    );
+    const reads = mocks.read.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(mocks.read.mock.calls.length - reads).toBeLessThanOrEqual(1);
+    expect(runner.activityFor("file:///workspace")[0]?.outcome).toBe("running");
+    phase = "failed";
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(runner.activityFor("file:///workspace")).toMatchObject([
+      { outcome: "failed", exitCode: null, finishedAt: expect.any(String) },
+    ]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("settles a finished command without shell integration when the next action starts", async () => {
+    vi.useFakeTimers();
+    const terminal = { show: vi.fn(), sendText: vi.fn(), dispose: vi.fn() };
+    mocks.terminal.mockReturnValueOnce(terminal);
+    const operationStart = new Date(Date.now() + 6_000).toISOString();
+    let phase: "before" | "busy" | "completed" = "busy";
+    mocks.read.mockImplementation(async ({ command }) => ({
+      result: {
+        data:
+          command[0] === "activity"
+            ? coreActivity(phase, operationStart)
+            : preview,
+      },
+      exitCode: 0,
+    }));
+    const runner = actions();
+    const launch = runner.runWorkspace(
+      "file:///workspace",
+      "startRuntime",
+      "primary",
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    await launch;
+    await vi.advanceTimersByTimeAsync(1_000);
+    // Core still shows it running: the next action reports that and starts nothing.
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    expect(mocks.terminal).toHaveBeenCalledOnce();
+    expect(mocks.warn).toHaveBeenLastCalledWith(
+      "Rehearsal terminal dispatch blocked: compatibility command running.",
+    );
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      "Start runtime was not started.",
+      { modal: true, detail: expect.stringContaining("still running") },
+    );
+    // It ends before the next scheduled read; the next action's own read settles it.
+    phase = "completed";
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    expect(mocks.terminal).toHaveBeenCalledTimes(2);
+    expect(mocks.execute).toHaveBeenCalledOnce();
+    expect(runner.activityFor("file:///workspace")).toMatchObject([
+      { outcome: "running" },
+      { label: "Start runtime", outcome: "completed", exitCode: null },
+    ]);
+    expect(runner.terminalNoticeFor("file:///workspace")?.refusal).toBe(
+      undefined,
+    );
+  });
+
+  it("does not credit a command without shell integration with an operation that began before it", async () => {
+    vi.useFakeTimers();
+    const terminal = { show: vi.fn(), sendText: vi.fn(), dispose: vi.fn() };
+    mocks.terminal.mockReturnValueOnce(terminal);
+    const earlier = new Date(Date.now() - 60_000).toISOString();
+    let phase: "before" | "busy" | "completed" = "busy";
+    mocks.read.mockImplementation(async ({ command }) => ({
+      result: {
+        data:
+          command[0] === "activity" ? coreActivity(phase, earlier) : preview,
+      },
+      exitCode: 0,
+    }));
+    const runner = actions();
+    const launch = runner.runWorkspace(
+      "file:///workspace",
+      "startRuntime",
+      "primary",
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    await launch;
+    await vi.advanceTimersByTimeAsync(4_000);
+    phase = "completed";
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(runner.activityFor("file:///workspace")[0]?.outcome).toBe("running");
+    mocks.confirm.mockImplementationOnce(async () => undefined);
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    expect(mocks.terminal).toHaveBeenCalledOnce();
+    expect(mocks.warn).toHaveBeenLastCalledWith(
+      "Rehearsal terminal dispatch blocked: compatibility completion unavailable.",
+    );
+  });
+
+  it("closes an unconfirmed terminal and retries the refused action from the dashboard", async () => {
+    vi.useFakeTimers();
+    const runner = actions();
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    const terminal = mocks.terminal.mock.results[0]!.value;
+    mocks.endListener?.({
+      terminal,
+      execution: mocks.execute.mock.results[0]!.value,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.confirm.mockImplementationOnce(async () => undefined);
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    expect(runner.terminalNoticeFor("file:///workspace")?.refusal).toEqual({
+      label: "Start runtime",
+      guidance: expect.stringContaining("completion is unverified"),
+      closeAndRetry: true,
+    });
+    mocks.confirm.mockImplementationOnce(async () => undefined);
+    await runner.runWorkspace("file:///workspace", "closeTerminalRetry");
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      "Close the Rehearsal terminal and retry Start runtime?",
+      { modal: true, detail: expect.stringContaining("stops anything") },
+      "Close Terminal and Retry",
+    );
+    expect(terminal.dispose).not.toHaveBeenCalled();
+    await runner.runWorkspace("file:///workspace", "closeTerminalRetry");
+    expect(terminal.dispose).toHaveBeenCalledOnce();
+    expect(mocks.terminal).toHaveBeenCalledTimes(2);
+    expect(mocks.execute).toHaveBeenCalledTimes(2);
+    expect(runner.activityFor("file:///workspace")).toMatchObject([
+      { outcome: "running" },
+      { outcome: "unverified", exitCode: null },
+    ]);
+    expect(runner.terminalNoticeFor("file:///workspace")).toBeUndefined();
+  });
+
+  it("closes the terminal an automatic update opened when shell integration never arrives", async () => {
+    const terminal = { show: vi.fn(), sendText: vi.fn(), dispose: vi.fn() };
+    mocks.terminal.mockReturnValue(terminal);
+    const runner = actions();
+    const pending = runner.updatePackageVersion(
+      "file:///workspace",
+      "0.1.0-rc.4",
+      "0.1.0-rc.8",
+      async () => true,
+      "devDependencies",
+      automaticOptions(),
+    );
+    await vi.waitFor(() => expect(mocks.integrationListener).toBeDefined());
+    mocks.integrationListener?.({ terminal, shellIntegration: undefined });
+    expect(await pending).toBe(false);
+    expect(mocks.info).toHaveBeenCalledWith(
+      "Automatic Rehearsal package update deferred: verified shell integration is unavailable. No package command was sent.",
+    );
+    expect(terminal.sendText).not.toHaveBeenCalled();
+    expect(terminal.show).not.toHaveBeenCalled();
+    expect(terminal.dispose).toHaveBeenCalledOnce();
+    expect(runner.activityFor("file:///workspace")).toEqual([]);
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(
+      await readdir(join(coordinationDirectory, "package-update-leases")),
+    ).toEqual([]);
   });
 
   it.each([0, 9, 130])(
@@ -2095,6 +2450,7 @@ describe("reviewed resource actions", () => {
       execution: mocks.execute.mock.results[0]!.value,
     });
     await vi.advanceTimersByTimeAsync(0);
+    mocks.confirm.mockImplementationOnce(async () => undefined);
     await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
     expect(mocks.terminal).toHaveBeenCalledOnce();
     expect(mocks.execute).toHaveBeenCalledOnce();
@@ -2102,7 +2458,12 @@ describe("reviewed resource actions", () => {
       "unverified",
     );
     expect(mocks.confirm).toHaveBeenLastCalledWith(
-      expect.stringContaining("completion is unverified"),
+      "Start runtime was not started.",
+      {
+        modal: true,
+        detail: expect.stringContaining("completion is unverified"),
+      },
+      "Close Terminal and Retry",
     );
     expect(mocks.warn).toHaveBeenLastCalledWith(
       "Rehearsal terminal dispatch blocked: command completion unverified.",
@@ -2117,11 +2478,28 @@ describe("reviewed resource actions", () => {
     expect(mocks.terminal).toHaveBeenCalledOnce();
     expect(mocks.execute).toHaveBeenCalledOnce();
     expect(mocks.confirm).toHaveBeenLastCalledWith(
-      expect.stringContaining("terminal is still busy"),
+      "Start runtime was not started.",
+      {
+        modal: true,
+        detail: expect.stringContaining("terminal is still busy"),
+      },
     );
     expect(mocks.warn).toHaveBeenLastCalledWith(
       "Rehearsal terminal dispatch blocked: owned command running.",
     );
+    expect(runner.terminalNoticeFor("file:///workspace")?.refusal).toEqual({
+      label: "Start runtime",
+      guidance: expect.stringContaining("terminal is still busy"),
+      closeAndRetry: false,
+    });
+    // The refusal names that terminal's command, so it ends when the command does.
+    mocks.endListener?.({
+      terminal: mocks.terminal.mock.results[0]!.value,
+      execution: mocks.execute.mock.results[0]!.value,
+      exitCode: 0,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runner.terminalNoticeFor("file:///workspace")).toBeUndefined();
   });
 
   it("reserves the terminal before simultaneous action launches can overlap", async () => {
@@ -2224,8 +2602,13 @@ describe("reviewed resource actions", () => {
     await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
     expect(mocks.execute).toHaveBeenCalledOnce();
     expect(terminal.dispose).not.toHaveBeenCalled();
-    expect(runner.activityFor("file:///workspace")[0]?.outcome).toBe(
-      "unverified",
+    // Nothing was sent: only the earlier, completed command stays in history.
+    expect(runner.activityFor("file:///workspace")).toMatchObject([
+      { outcome: "completed" },
+    ]);
+    expect(mocks.confirm).toHaveBeenLastCalledWith(
+      "Start runtime was not started.",
+      { modal: true, detail: expect.stringContaining("changed directory") },
     );
   });
 
@@ -2425,9 +2808,7 @@ describe("reviewed resource actions", () => {
     await launch;
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.execute).not.toHaveBeenCalled();
-    expect(runner.activityFor("file:///workspace")[0]?.outcome).toBe(
-      "unverified",
-    );
+    expect(runner.activityFor("file:///workspace")).toEqual([]);
   });
 
   it("never cancels a discovered operation without a live editor-owned terminal", async () => {

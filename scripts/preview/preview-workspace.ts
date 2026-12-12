@@ -43,6 +43,11 @@ import {
   WORKSPACE_PAGES,
   type WorkspacePage,
 } from "../../src/workspace/dashboard/workspace_view.js";
+import {
+  DISPATCH_REFUSAL_GUIDANCE,
+  shellIntegrationCauseText,
+  type WorkspaceTerminalNotice,
+} from "../../src/workspace/actions/terminal_compatibility.js";
 
 const repositoryRoot = resolve(__dirname, "../..");
 const host = "127.0.0.1";
@@ -1966,6 +1971,27 @@ const server = createServer(async (request, response) => {
   const extensionVersion: string = JSON.parse(
     await readFile(resolve(repositoryRoot, "package.json"), "utf8"),
   ).version;
+  // `?terminal-notice=refusal|compatibility|both` previews the terminal notices.
+  const requestedNotice = url.searchParams.get("terminal-notice");
+  const previewRefusal = {
+    label: "Run Rehearsal",
+    guidance: DISPATCH_REFUSAL_GUIDANCE["compatibility completion unavailable"],
+    closeAndRetry: true,
+  };
+  const previewCompatibility = {
+    cause: shellIntegrationCauseText({
+      kind: "command_profile",
+      profile: "zsh (nvm)",
+    }),
+  };
+  const terminalNotice: WorkspaceTerminalNotice | undefined =
+    requestedNotice === "refusal"
+      ? { refusal: previewRefusal }
+      : requestedNotice === "compatibility"
+        ? { compatibility: previewCompatibility }
+        : requestedNotice === "both"
+          ? { refusal: previewRefusal, compatibility: previewCompatibility }
+          : undefined;
   response.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
@@ -1996,6 +2022,7 @@ const server = createServer(async (request, response) => {
     undefined,
     [],
     url.pathname === "/loading" ? "loading" : "idle",
+    terminalNotice,
   );
   if (engineState)
     document = document.replace(

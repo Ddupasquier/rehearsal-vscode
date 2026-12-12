@@ -1,6 +1,26 @@
 /** Activity-only observation during one explicitly editor-started action. No daemon. */
 import { parseActivityData, type ActivityData } from "../../contracts.js";
 
+/** The Core operation an observation followed, so a later observation can resume it. */
+export interface ObservedOperation {
+  readonly identity: string;
+  readonly progressId: string | null;
+}
+
+/** How Core recorded an operation it ran ending; null when its record names no outcome. */
+export const recordedOperationOutcome = (
+  activity: ActivityData | null | undefined,
+  operation: ObservedOperation,
+): "completed" | "failed" | "cancelled" | null => {
+  if (!operation.progressId) return null;
+  const state = activity?.recent?.find(
+    ({ progress }) => progress.operationId === operation.progressId,
+  )?.progress.state;
+  return state === "completed" || state === "failed" || state === "cancelled"
+    ? state
+    : null;
+};
+
 export type ActiveOperationMonitorState =
   | "idle"
   | "stale"
@@ -14,6 +34,10 @@ export interface ActiveOperationMonitorResult {
   readonly state: ActiveOperationMonitorState;
   readonly observedBusy: boolean;
   readonly elapsedMs: number;
+  /** The busy operation this observation followed, if any. */
+  readonly operation: ObservedOperation | null;
+  /** The last activity record read, such as the idle record naming how it ended. */
+  readonly activity: ActivityData | null;
 }
 
 export const createActiveOperationMonitor = ({
@@ -27,13 +51,16 @@ export const createActiveOperationMonitor = ({
   readonly startupGraceMs?: number;
   readonly now?: () => number;
 } = {}) => {
+  // Reads every few seconds stop within five minutes; reads at least ten seconds
+  // apart, which follow an operation already observed, stop within an hour.
+  const slow = intervalMs >= 10_000 && intervalMs <= 15_000;
   if (
     !Number.isSafeInteger(intervalMs) ||
     intervalMs < 1 ||
-    intervalMs > 5000 ||
+    (intervalMs > 5000 && !slow) ||
     !Number.isSafeInteger(maximumMs) ||
     maximumMs < 1 ||
-    maximumMs > 300_000 ||
+    maximumMs > (slow ? 3_600_000 : 300_000) ||
     !Number.isSafeInteger(startupGraceMs) ||
     startupGraceMs < 1 ||
     startupGraceMs > 30_000
@@ -48,10 +75,13 @@ export const createActiveOperationMonitor = ({
     readActivity,
     publish,
     allowed,
+    resume,
   }: {
     readonly readActivity: (signal: AbortSignal) => Promise<unknown>;
     readonly publish: (activity: ActivityData) => void;
     readonly allowed: () => boolean;
+    /** An operation an earlier observation saw busy: idle now means it ended. */
+    readonly resume?: ObservedOperation;
   }): Promise<ActiveOperationMonitorResult> => {
     if (pending) return pending;
     if (disposed || !allowed())
@@ -59,13 +89,16 @@ export const createActiveOperationMonitor = ({
         state: "aborted",
         observedBusy: false,
         elapsedMs: 0,
+        operation: null,
+        activity: null,
       });
     const owned = new AbortController();
     controller = owned;
     const started = now();
-    let observedBusy = false;
-    let identity: string | null = null;
-    let progressId: string | null = null;
+    let observedBusy = resume !== undefined;
+    let identity: string | null = resume?.identity ?? null;
+    let progressId: string | null = resume?.progressId ?? null;
+    let last: ActivityData | null = null;
     let stoppedReason: "aborted" | "timeout" | "not_observed" = "aborted";
     const limit = setInterval(
       () => {
@@ -92,6 +125,8 @@ export const createActiveOperationMonitor = ({
       state,
       observedBusy,
       elapsedMs: Math.max(0, Math.min(maximumMs, Math.round(now() - started))),
+      operation: identity === null ? null : { identity, progressId },
+      activity: last,
     });
     const untilAbort = <Value>(task: Promise<Value>): Promise<Value> =>
       new Promise((resolve, reject) => {
@@ -148,6 +183,7 @@ export const createActiveOperationMonitor = ({
           } catch {
             return result("invalid");
           }
+          last = activity;
           if (activity.state === "busy") {
             const currentIdentity = `${activity.operation!.kind}\0${activity.operation!.startedAt}`;
             const currentProgressId =
