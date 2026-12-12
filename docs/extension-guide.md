@@ -76,7 +76,7 @@ CLI updates do not cross major versions.
 
 ### Prisma 8 compiled graphs
 
-Starter **0.1.31 / Core 2.4.0** supports the exact Prisma ORM and PostgreSQL
+Rehearsal DB **0.1.31** or later with Core **2.4.0** or later supports the exact Prisma ORM and PostgreSQL
 **8.0.0-rc.25** toolchain alongside Prisma Migrate **7.10.1**. This is a
 release-candidate profile, not a general stable Prisma 8 compatibility claim.
 Rehearsal does not upgrade your Prisma dependencies automatically.
@@ -300,7 +300,7 @@ Unavailable optional analysis does not block ordinary review or rehearsal.
 
 ### Project setup and runtime review
 
-With **Starter 1.1** and compatible **Core 2.6**, PostgreSQL and Supabase projects
+With Rehearsal DB **1.1** or later and Core **2.6** or later, PostgreSQL and Supabase projects
 can retain validated configuration, baseline and migration metadata before runtime
 setup is complete. **Offline review available** still means **NOT READY**: it is
 not a completed rehearsal or a running database, and runtime actions remain unavailable.
