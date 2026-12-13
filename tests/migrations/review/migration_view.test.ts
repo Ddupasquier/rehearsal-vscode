@@ -132,6 +132,7 @@ describe("migration review rendering", () => {
   );
 
   it.each([
+    ["waiting", "Waiting first"],
     ["order", "Migration order"],
     ["name", "Name"],
     ["date", "Version prefix"],
