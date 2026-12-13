@@ -1,8 +1,18 @@
+import { createRequire } from "node:module";
 import { describe, it, expect } from "vitest";
 import {
   nativeEditorBundle,
   nativeEditorHost,
 } from "../../scripts/native/verify-native-prisma-editor.js";
+
+const reads = createRequire(__filename)(
+  "../../scripts/native/native-editor-reads.cjs",
+) as {
+  assertNativeEditorPlatform(
+    host: unknown,
+    observed?: { platform: string; arch: string },
+  ): void;
+};
 
 const ubuntu = 'ID=ubuntu\nVERSION_ID="24.04"\n';
 const runner = {
@@ -82,5 +92,45 @@ describe("native editor bundle layout", () => {
       packageManifest:
         "/owned/Visual Studio Code.app/Contents/Resources/app/package.json",
     });
+  });
+});
+
+describe("native editor review platform", () => {
+  it.each([
+    ["the Ubuntu runner", "github-ubuntu", { platform: "linux", arch: "x64" }],
+    [
+      "an Apple silicon Mac",
+      "local-macos",
+      { platform: "darwin", arch: "arm64" },
+    ],
+  ])("runs the review scenario on %s", (_name, host, observed) => {
+    expect(() =>
+      reads.assertNativeEditorPlatform(host, observed),
+    ).not.toThrow();
+  });
+  it.each([
+    [
+      "a Mac under the Ubuntu host",
+      "github-ubuntu",
+      { platform: "darwin", arch: "arm64" },
+    ],
+    [
+      "Linux under the Mac host",
+      "local-macos",
+      { platform: "linux", arch: "x64" },
+    ],
+    ["an Intel Mac", "local-macos", { platform: "darwin", arch: "x64" }],
+    [
+      "a configuration without a host",
+      undefined,
+      { platform: "linux", arch: "x64" },
+    ],
+    [
+      "an inherited key as the host",
+      "constructor",
+      { platform: "linux", arch: "x64" },
+    ],
+  ])("refuses %s", (_name, host, observed) => {
+    expect(() => reads.assertNativeEditorPlatform(host, observed)).toThrow();
   });
 });

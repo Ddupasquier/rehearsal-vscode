@@ -1375,6 +1375,8 @@ export async function runNativeEditorAcceptance(
                   ? "knex-review"
                   : "prisma-review",
         migrationKind,
+        // The review scenarios check that Code runs on this host's platform.
+        host,
         ...(prisma8Receipt ? { prisma8Receipt } : {}),
         root,
         evidence,

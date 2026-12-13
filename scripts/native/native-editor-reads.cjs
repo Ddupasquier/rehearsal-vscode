@@ -331,7 +331,22 @@ function createReadClient({
   }
   return { publicJson, cleanup };
 }
+/** Where Code runs on each host the editor review launcher admits (`nativeEditorHost`). */
+const nativeEditorPlatforms = Object.freeze({
+  "github-ubuntu": Object.freeze({ platform: "linux", arch: "x64" }),
+  "local-macos": Object.freeze({ platform: "darwin", arch: "arm64" }),
+});
+/** A review scenario inside Code runs only on the platform of the host its launcher admitted. */
+function assertNativeEditorPlatform(host, observed = process) {
+  assert.ok(
+    typeof host === "string" && Object.hasOwn(nativeEditorPlatforms, host),
+    "The launcher names the host it admitted.",
+  );
+  assert.equal(observed.platform, nativeEditorPlatforms[host].platform);
+  assert.equal(observed.arch, nativeEditorPlatforms[host].arch);
+}
 module.exports = {
+  assertNativeEditorPlatform,
   readRegular,
   processArguments,
   parseProcessRows,
