@@ -1,3 +1,5 @@
+import { isAbsolute, relative, sep } from "node:path";
+
 export const PROJECT_REFRESH_PATHS = [
   "package.json",
   "package-lock.json",
@@ -10,6 +12,11 @@ export const PROJECT_REFRESH_PATHS = [
   "rehearsal.config.mjs",
   "infrastructure/rehearsal/rehearsal.config.mjs",
 ] as const;
+
+// VS Code escapes glob metacharacters with single-character ranges, not backslashes.
+// https://code.visualstudio.com/docs/editor/glob-patterns#_why-does-my-glob-pattern-not-work
+const exactGlob = (path: string): string =>
+  path.replace(/[\[\]{}*?]/gu, (character) => `[${character}]`);
 
 /** Exact, workspace-relative files only; never interpret a configured filename as a glob. */
 export const projectRefreshPatterns = (
@@ -45,12 +52,73 @@ export const projectRefreshPatterns = (
       }
     }
   }
-  // VS Code escapes glob metacharacters with single-character ranges, not backslashes.
-  // https://code.visualstudio.com/docs/editor/glob-patterns#_why-does-my-glob-pattern-not-work
-  return [...paths].map((path) =>
-    path.replace(/[\[\]{}*?]/gu, (character) => `[${character}]`),
-  );
+  return [...paths].map(exactGlob);
 };
+
+const MAXIMUM_MIGRATION_DIRECTORIES = 16;
+
+const migrationDirectoryOf = (plan: unknown): unknown =>
+  plan && typeof plan === "object" && "paths" in plan
+    ? (plan.paths as { migrationDirectory?: unknown } | null)
+        ?.migrationDirectory
+    : undefined;
+
+/**
+ * The migration folders Core's plan names, relative to the workspace. A folder
+ * outside the workspace or the workspace root itself is left out: watching the
+ * root would re-inspect the project on every saved file.
+ */
+export const migrationDirectoriesFrom = (
+  workspaceRoot: string,
+  plan: unknown,
+): readonly string[] => {
+  const targets =
+    plan && typeof plan === "object" && "targets" in plan
+      ? plan.targets
+      : undefined;
+  const absolute = [
+    migrationDirectoryOf(plan),
+    ...(Array.isArray(targets)
+      ? targets.map((target: unknown) =>
+          migrationDirectoryOf(
+            target && typeof target === "object" && "plan" in target
+              ? target.plan
+              : undefined,
+          ),
+        )
+      : []),
+  ];
+  const directories = new Set<string>();
+  for (const value of absolute) {
+    if (
+      typeof value !== "string" ||
+      value.length > 4096 ||
+      !isAbsolute(value) ||
+      /[\u0000-\u001f\u007f]/u.test(value)
+    )
+      continue;
+    const path = relative(workspaceRoot, value);
+    if (
+      !path ||
+      path === ".." ||
+      path.startsWith(`..${sep}`) ||
+      isAbsolute(path)
+    )
+      continue;
+    directories.add(path.split(sep).join("/"));
+    if (directories.size === MAXIMUM_MIGRATION_DIRECTORIES) break;
+  }
+  return [...directories];
+};
+
+/** Saves while a migration is being written restart the inspection; wait for a pause. */
+export const MIGRATION_REFRESH_DELAY_MS = 3000;
+
+/** Everything under each migration folder, so added, edited and removed files refresh counts. */
+export const migrationRefreshPatterns = (
+  directories: readonly string[] | undefined,
+): readonly string[] =>
+  (directories ?? []).map((directory) => `${exactGlob(directory)}/**`);
 
 export class WorkspaceRefreshScheduler {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -60,13 +128,13 @@ export class WorkspaceRefreshScheduler {
     private readonly delayMs = 900,
   ) {}
 
-  schedule(workspaceKey: string): void {
+  schedule(workspaceKey: string, delayMs = this.delayMs): void {
     const existing = this.timers.get(workspaceKey);
     if (existing) clearTimeout(existing);
     const timer = setTimeout(() => {
       this.timers.delete(workspaceKey);
       void this.refresh(workspaceKey);
-    }, this.delayMs);
+    }, delayMs);
     timer.unref?.();
     this.timers.set(workspaceKey, timer);
   }

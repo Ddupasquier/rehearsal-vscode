@@ -481,6 +481,58 @@ describe("last failed migration inspection", () => {
     }
   });
 
+  it("keeps what the last saved run took and the plan's migration folders", async () => {
+    const passed = () => {
+      const saved = savedRun(newShape);
+      return {
+        ...saved,
+        result: { ...saved.result, outcome: "passed", failure: null },
+      };
+    };
+    const base = client();
+    const snapshot = await inspectProject({
+      workspaceName: "fixture",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: {
+        ...base,
+        async version(...args: Parameters<SnapshotClient["version"]>) {
+          return { ...(await base.version(...args)), version: "2.10.0" };
+        },
+        async command<Data>(options: Parameters<SnapshotClient["command"]>[0]) {
+          const execution =
+            options.expectedCommand === "result"
+              ? envelope("result", passed())
+              : await base.command<Data>(options);
+          const data =
+            options.expectedCommand === "explain"
+              ? {
+                  ...(execution.result.data as object),
+                  paths: {
+                    migrationDirectory: "/workspace/supabase/migrations",
+                  },
+                }
+              : execution.result.data;
+          return {
+            ...execution,
+            result: { ...execution.result, data, rehearsalVersion: "2.10.0" },
+          } as never;
+        },
+      },
+    });
+    expect(snapshot.availability).toBe("ready");
+    expect(snapshot.lastFailedMigration).toBeUndefined();
+    expect(snapshot.lastRunMigrations).toEqual([
+      { target: "primary", filename: failedFile, sha256: "b".repeat(64) },
+    ]);
+    expect(snapshot.migrationDirectories).toEqual(["supabase/migrations"]);
+    const unreadable = await inspectWith("2.10.0", () =>
+      savedRun({ ...newShape, statement: 0 }),
+    );
+    expect(unreadable.lastRunMigrations).toBeUndefined();
+    expect(unreadable.migrationDirectories).toEqual([]);
+  });
+
   it("does not ask a Core older than 2.7.0 for a saved result", async () => {
     const calls: string[] = [];
     const snapshot = await inspectWith(

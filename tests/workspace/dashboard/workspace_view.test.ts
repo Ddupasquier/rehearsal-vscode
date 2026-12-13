@@ -18,6 +18,7 @@ import {
 } from "../../../src/workspace/state/workspace_view_state.js";
 import { changedConfigurationFormValues } from "../../../src/configuration/forms/configuration_form.js";
 import { migrationReviewCheckboxId } from "../../../src/migrations/review/migration_view.js";
+import { parseMigrationReviewPlan } from "../../../src/migrations/review/migration_review.js";
 import { sqliteCapabilities } from "../../runtime/reports/database_capabilities_fixture.js";
 import {
   applyConfigurationProposal,
@@ -2359,6 +2360,127 @@ describe("Rehearsal workspace document", () => {
     expect(versionsHeading(single)).not.toContain("1 versions");
     expect(versionsHeading(multiple)).toContain(
       '<span class="state-chip">2 versions</span>',
+    );
+  });
+
+  it("offers to reset and rehearse when the sandbox already has every migration", () => {
+    const current = readySnapshot();
+    const entry = (
+      version: string,
+      order: number,
+      status: "represented_by_baseline" | "applied_to_current_runtime",
+    ) => ({
+      id: `primary:${version}`,
+      target: "primary",
+      version,
+      timestamp: version,
+      name: `change_${order}`,
+      filename: `${version}_change_${order}.sql`,
+      sha256: String(order).repeat(64),
+      order,
+      status,
+      required: false,
+      dependsOn: order ? [`primary:2026101000000${order - 1}`] : [],
+      warnings: [],
+      selectionReason: "Complete ordered suffix.",
+    });
+    const html = renderWorkspaceDocument(
+      {
+        ...current,
+        candidates: { ...current.candidates!, count: 0, files: [] },
+        migrationReview: parseMigrationReviewPlan({
+          schemaVersion: 1,
+          candidateSha256: "a".repeat(64),
+          candidateCount: 0,
+          selection: "complete-ordered-suffix",
+          safety: {
+            readsSqlBodiesForSafety: false,
+            executesSql: false,
+            startsEngine: false,
+          },
+          targets: [
+            {
+              name: "primary",
+              provider: "postgresql",
+              baselineGenerationId: "generation-1",
+              candidateSha256: "a".repeat(64),
+              entries: [
+                entry("20261010000000", 0, "represented_by_baseline"),
+                entry("20261010000001", 1, "applied_to_current_runtime"),
+                entry("20261010000002", 2, "applied_to_current_runtime"),
+              ],
+            },
+          ],
+        }),
+      },
+      assets,
+    );
+    expect(html).toContain(">Reset and rehearse all 2</a>");
+    expect(html).toContain(
+      "The sandbox already has all 2 migrations after the baseline. Reset and rehearse restores the baseline and applies them again.",
+    );
+    expect(html).not.toContain(">Create sandbox<");
+    expect(html).not.toContain(">Apply without reset<");
+  });
+
+  it("shows when the project was last checked and what Refresh reads", () => {
+    const current = readySnapshot();
+    const checked = renderWorkspaceDocument(
+      {
+        ...current,
+        inspectedAt: "2026-12-12T10:04:05.000Z",
+        migrationDirectories: ["supabase/migrations"],
+      },
+      assets,
+    );
+    expect(checked).toMatch(/>Checked [^<]+<\/span>/u);
+    expect(checked).toContain(
+      "Last inspection 2026-12-12T10:04:05.000Z. Saved migration files refresh it automatically.",
+    );
+    expect(checked).toContain(
+      'title="Refresh re-reads the configuration, migration files, baseline, sandbox status and readiness. It changes nothing.">Refresh</a>',
+    );
+    const unwatched = renderWorkspaceDocument(
+      { ...current, inspectedAt: "2026-12-12T10:04:05.000Z" },
+      assets,
+    );
+    expect(unwatched).toContain(
+      "Migration files are not watched; use Refresh after changing them.",
+    );
+    expect(renderWorkspaceDocument(current, assets)).not.toContain(">Checked ");
+    expect(
+      renderWorkspaceDocument(
+        { ...current, inspectedAt: "not a time" },
+        assets,
+      ),
+    ).not.toContain(">Checked ");
+  });
+
+  it("marks a waiting migration new since the last run in the plain candidate list", () => {
+    const current = readySnapshot();
+    const html = (sha256: string) =>
+      renderWorkspaceDocument(
+        {
+          ...current,
+          lastRunMigrations: [
+            {
+              target: "primary",
+              filename: "20261010000100_add_safe_index.sql",
+              sha256,
+            },
+          ],
+        },
+        assets,
+      );
+    expect(html("b".repeat(64))).toContain(
+      "Applied in the last run; it runs again from the baseline.",
+    );
+    expect(html("c".repeat(64))).toContain("Changed since the last run.");
+    expect(
+      renderWorkspaceDocument({ ...current, lastRunMigrations: [] }, assets),
+    ).toContain("New since the last run.");
+    expect(renderWorkspaceDocument(current, assets)).not.toContain(
+      "since the last run",
     );
   });
 

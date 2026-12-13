@@ -198,6 +198,16 @@ separate. A running database is not proof of a successful run. Recorded proof is
 historical and does not verify today's configuration or migrations. Database-only
 projects offer **Verify database** without requiring an application.
 
+Saving, adding or removing a file in a migration folder refreshes the dashboard on
+its own once edits pause for three seconds, for folders inside the workspace. The top
+bar shows when the project was last checked. **Refresh** re-reads the configuration,
+migration files, baseline, sandbox status and readiness, and changes nothing.
+
+After a run, each waiting migration says whether it is new since the last run, changed
+since it, or a replay of a file the last run applied: a run restores the baseline and
+applies every migration after it. When nothing is waiting because the sandbox already
+has every migration, **Reset and rehearse all N** runs them again from the baseline.
+
 The Migrations list opens with **Waiting first**: migrations waiting to run, then the
 rest, each group in migration order. Your sort, filters and search are remembered for
 the project. Sorting changes only the display; Core still runs migrations in order.

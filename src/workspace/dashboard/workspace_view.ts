@@ -66,6 +66,11 @@ import {
 } from "../../migrations/failures/failed_migration.js";
 import { renderBaselineShapeEvidence } from "../../runtime/reports/shape_view.js";
 import {
+  appliedToSandboxCount,
+  sinceLastRun,
+  SINCE_LAST_RUN_NOTES,
+} from "../../migrations/review/last_run.js";
+import {
   knownWorkspaceTargets,
   resolveWorkspaceViewScope,
   migrationReviewIdentity,
@@ -155,8 +160,22 @@ const actionButton = (
   action: WorkspaceActionId,
   label: string,
   tone: "primary" | "secondary" | "danger" = "secondary",
+  title?: string,
 ): string =>
-  `<a class="button button--${tone}" href="${escapeHtml(assets.actionUris[action])}">${escapeHtml(label)}</a>`;
+  `<a class="button button--${tone}" href="${escapeHtml(assets.actionUris[action])}"${title ? ` title="${escapeHtml(title)}"` : ""}>${escapeHtml(label)}</a>`;
+
+const REFRESH_SCOPE =
+  "Refresh re-reads the configuration, migration files, baseline, sandbox status and readiness. It changes nothing.";
+
+/** When the shown evidence was read; saved migration files refresh it on their own. */
+const inspectedAtMarkup = (snapshot: ProjectSnapshot): string => {
+  const at = snapshot.inspectedAt ? new Date(snapshot.inspectedAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return "";
+  const watched = snapshot.migrationDirectories?.length
+    ? "Saved migration files refresh it automatically."
+    : "Migration files are not watched; use Refresh after changing them.";
+  return `<span class="topbar__badge" title="${escapeHtml(`Last inspection ${at.toISOString()}. ${watched} ${REFRESH_SCOPE}`)}">Checked ${escapeHtml(at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}</span>`;
+};
 
 const actionGroup = (...buttons: readonly string[]): string =>
   `<div class="action-group">${buttons.filter(Boolean).join("")}</div>`;
@@ -531,7 +550,11 @@ const candidateMarkup = (
           typeof snapshot.candidates!.files[index] === "string"
             ? null
             : failedCandidateState(snapshot.lastFailedMigration, migration);
-        return `<li data-migration-row data-name="${escapeHtml(migration.filename.toLowerCase())}" data-sort-name="${escapeHtml(migration.name.toLowerCase())}" data-target="${escapeHtml(migration.target)}" data-status="candidate" data-version="${escapeHtml(migration.version ?? "")}" data-order="${index}"><label class="migration-check"><input id="${migrationReviewCheckboxId(`${migration.target}:${migration.version || index}`)}" type="checkbox" data-migration-review="${escapeHtml(`${migration.target}:${migration.version || index}`)}" aria-label="Reviewed ${escapeHtml(migration.filename)}" /><span aria-hidden="true">↗</span><span><code>${escapeHtml(migration.filename)}</code><small>${escapeHtml(migration.target)} · ${escapeHtml(migration.version || "Version unavailable")} · ${escapeHtml(migration.sha256.slice(0, 12))}</small>${failure ? `<small>${escapeHtml(failedCandidateNote(snapshot.lastFailedMigration!, failure))}</small>` : ""}</span><strong class="field-state ${failure === "failed" ? "field-state--failed" : "field-state--suggested"}">${failure === "failed" ? "failed in last run" : "waiting"}</strong></label></li>`;
+        const since =
+          typeof snapshot.candidates!.files[index] === "string" || failure
+            ? undefined
+            : sinceLastRun(snapshot.lastRunMigrations, migration);
+        return `<li data-migration-row data-name="${escapeHtml(migration.filename.toLowerCase())}" data-sort-name="${escapeHtml(migration.name.toLowerCase())}" data-target="${escapeHtml(migration.target)}" data-status="candidate" data-version="${escapeHtml(migration.version ?? "")}" data-order="${index}"><label class="migration-check"><input id="${migrationReviewCheckboxId(`${migration.target}:${migration.version || index}`)}" type="checkbox" data-migration-review="${escapeHtml(`${migration.target}:${migration.version || index}`)}" aria-label="Reviewed ${escapeHtml(migration.filename)}" /><span aria-hidden="true">↗</span><span><code>${escapeHtml(migration.filename)}</code><small>${escapeHtml(migration.target)} · ${escapeHtml(migration.version || "Version unavailable")} · ${escapeHtml(migration.sha256.slice(0, 12))}</small>${failure ? `<small>${escapeHtml(failedCandidateNote(snapshot.lastFailedMigration!, failure))}</small>` : since ? `<small>${SINCE_LAST_RUN_NOTES[since]}</small>` : ""}</span><strong class="field-state ${failure === "failed" ? "field-state--failed" : "field-state--suggested"}">${failure === "failed" ? "failed in last run" : "waiting"}</strong></label></li>`;
       })
       .join("")}</ul>
     <div id="migration-filter-empty" class="empty-state" hidden><strong>No migrations match these filters.</strong><button id="clear-migration-filters" type="button" class="button button--secondary">Clear migration filters</button></div>
@@ -816,6 +839,7 @@ export const renderWorkspaceDocument = (
   ) => availableActionButton(snapshot, assets, action, label, tone);
   const isLoading =
     inspectionState === "loading" || snapshot.availability === "loading";
+  const appliedToSandbox = appliedToSandboxCount(snapshot.migrationReview);
   const guidanceSnapshot = isLoading
     ? ({ ...snapshot, availability: "loading" } as ProjectSnapshot)
     : snapshot;
@@ -1088,7 +1112,8 @@ export const renderWorkspaceDocument = (
             <span class="topbar__badge topbar__local">Local only</span>
             <span class="topbar__badge">Core ${escapeHtml(coreBadgeText(snapshot, isLoading))}</span>
             <a id="extension-version" class="topbar__badge topbar__version" href="${escapeHtml(assets.actionUris.checkUpdates)}" title="${escapeHtml(extensionRelease.title)}" data-state="${extensionRelease.state}"><span id="extension-version-label" role="status" aria-live="polite">${escapeHtml(extensionRelease.text)}</span></a>
-            ${actionButton(assets, "refresh", "Refresh", "secondary")}
+            ${inspectedAtMarkup(snapshot)}
+            ${actionButton(assets, "refresh", "Refresh", "secondary", REFRESH_SCOPE)}
           </div>
         </header>
 
@@ -1096,7 +1121,7 @@ export const renderWorkspaceDocument = (
 
         ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, true, assets.engineShutdownState)}
 
-        ${isLoading ? `<div class="inspection-banner" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><span><strong>Checking ${safeName}</strong><small>Reading safe local project information. Existing results remain visible while this finishes.</small></span></div>` : ""}
+        ${isLoading ? `<div class="inspection-banner" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><span><strong>Checking ${safeName}</strong><small>Re-reading the configuration, migration files, baseline, sandbox status and readiness. Nothing is changed, and existing results remain visible while this finishes.</small></span></div>` : ""}
 
         <section id="overview" class="workspace-page${activePage === "overview" ? " workspace-page--active" : ""}"${activePage === "overview" ? "" : " hidden"}>
           <div class="overview-heading">
@@ -1143,7 +1168,8 @@ export const renderWorkspaceDocument = (
               <div class="surface-heading"><span><small>Candidate set</small><h2>${candidateCount === 1 ? "1 migration waiting" : `${formatCount(candidateCount)} migrations waiting`}</h2></span>${snapshot.candidates ? `<code title="Full candidate digest">${escapeHtml(snapshot.candidates.digest.slice(0, 12))}</code>` : ""}</div>
               <p class="control-note" data-scope-summary role="status">${escapeHtml(viewScope.warning ?? `Displaying ${viewScope.targets.length} of ${configuredTargets.length} targets. Profiles and filters never change the complete approval digest.`)}</p>${actionGroup(navigationButton("runtime", "Change display profile"))}
               ${candidateMarkup(snapshot, preferences)}
-              ${snapshot.candidates ? actionGroup(permittedAction("reviewPlan", "Review exact plan"), ...(snapshot.candidates.count > 0 ? [permittedAction("runRehearsal", "Run rehearsal", "primary"), permittedAction("migrate", "Apply without reset")] : verifiedRuntimeState(snapshot) === "available" ? [] : [permittedAction("runRehearsal", "Create sandbox", "primary")])) : ""}
+              ${snapshot.candidates?.count === 0 && appliedToSandbox > 0 ? `<p class="control-note">The sandbox already has all ${formatCount(appliedToSandbox)} migration${appliedToSandbox === 1 ? "" : "s"} after the baseline. Reset and rehearse restores the baseline and applies ${appliedToSandbox === 1 ? "it" : "them"} again.</p>` : ""}
+              ${snapshot.candidates ? actionGroup(permittedAction("reviewPlan", "Review exact plan"), ...(snapshot.candidates.count > 0 ? [permittedAction("runRehearsal", "Run rehearsal", "primary"), permittedAction("migrate", "Apply without reset")] : appliedToSandbox > 0 ? [permittedAction("runRehearsal", `Reset and rehearse all ${appliedToSandbox}`, "primary")] : verifiedRuntimeState(snapshot) === "available" ? [] : [permittedAction("runRehearsal", "Create sandbox", "primary")])) : ""}
             </article>
             <article class="surface">
               <div class="surface-heading"><span><small>Verified baseline</small><h2>${snapshot.baseline ? "Ready" : "Not available"}</h2></span></div>

@@ -9,6 +9,15 @@
 - After VS Code accepts an extension update, the header badge reads
   "Extension 1.1.0 · 1.1.1 installed · reload to use" instead of pairing two versions
   without saying which one is running. After the reload it shows the one version.
+- **A new migration shows up without Refresh**: saving, adding or removing a file in a
+  migration folder inside the workspace re-checks the project, so the waiting count is
+  current. The top bar shows when the project was last checked, and Refresh says what
+  it re-reads.
+- **Rehearse again without a manual reset**: when nothing is waiting because the
+  sandbox already has every migration, the Migrations page offers **Reset and rehearse
+  all N**, which restores the baseline and applies them again in one step.
+- After a run, the Migrations list marks each waiting migration as new since the last
+  run, changed since it, or a replay of a file the last run applied.
 - **Terminals without shell integration**: when the project's terminal has no VS Code
   shell integration, for example a profile that starts the shell with `-c`, Rehearsal
   follows each command through Core's activity record. The next action no longer waits

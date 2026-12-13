@@ -90,6 +90,43 @@ describe("workspace action catalog", () => {
     expect(workspaceActionPlan(empty, "migrate")).toBeNull();
   });
 
+  it("offers to reset and rehearse the migrations the sandbox already has", () => {
+    const applied = snapshot({
+      candidates: { count: 0, digest: "c".repeat(64), files: [], targets: [] },
+      migrationReview: {
+        targets: [
+          {
+            entries: [
+              { status: "represented_by_baseline" },
+              { status: "applied_to_current_runtime" },
+            ],
+          },
+          { entries: [{ status: "applied_to_current_runtime" }] },
+        ],
+      } as never,
+    });
+    const plan = workspaceActionPlan(applied, "runRehearsal");
+    expect(plan?.arguments).toEqual([
+      "npx",
+      "--no-install",
+      "rehearsal",
+      "run",
+      `--confirm-candidates=${"c".repeat(64)}`,
+      "--config=infrastructure/rehearsal/rehearsal.config.mjs",
+    ]);
+    expect(plan).toMatchObject({
+      label: "Reset and rehearse all 2",
+      confirmation: {
+        title: "Reset and rehearse all 2 migrations?",
+        detail: expect.stringContaining(
+          "apply the same 2 migrations again (candidate set cccccccccccc)",
+        ),
+        confirmLabel: "Reset and Rehearse",
+      },
+    });
+    expect(workspaceActionPlan(applied, "migrate")).toBeNull();
+  });
+
   it("never promises to open an application without observed readiness configuration", () => {
     expect(workspaceActionPlan(snapshot(), "openSandbox")).toBeNull();
     const configuration = {
