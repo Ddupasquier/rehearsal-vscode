@@ -641,7 +641,8 @@ summary {
   overflow-wrap: anywhere;
 }
 
-.topbar__version[data-state="available"] {
+.topbar__version[data-state="available"],
+.topbar__version[data-state="installed"] {
   color: var(--rh-yellow-text);
   border-color: currentColor;
 }

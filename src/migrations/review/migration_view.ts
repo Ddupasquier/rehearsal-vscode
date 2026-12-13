@@ -19,6 +19,7 @@ const statusLabels = {
 } satisfies Record<WorkspacePreferences["migrationStatus"], string>;
 
 const sortLabels = {
+  waiting: "Waiting first",
   order: "Migration order",
   name: "Name",
   date: "Version prefix",

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The Migrations list opens with **Waiting first**: the migrations waiting to run come
+  before the rest, each group in migration order, so a single pending migration no
+  longer sits at the bottom of a long history. **Migration order** and the other sorts
+  remain, and your choice is remembered for the project.
+- After VS Code accepts an extension update, the header badge reads
+  "Extension 1.1.0 · 1.1.1 installed · reload to use" instead of pairing two versions
+  without saying which one is running. After the reload it shows the one version.
 - **A new migration shows up without Refresh**: saving, adding or removing a file in a
   migration folder inside the workspace re-checks the project, so the waiting count is
   current. The top bar shows when the project was last checked, and Refresh says what

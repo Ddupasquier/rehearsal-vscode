@@ -100,7 +100,39 @@ describe("extension release presentation", () => {
     expect(presentation.text).toBe("Extension 0.1.11");
   });
 
+  it("states the running version apart from an update waiting for a reload", () => {
+    for (const evidence of [
+      { ...checked(), installedUpdate: "0.1.12" },
+      { ...checked(), status: "checking" as const, installedUpdate: "0.1.12" },
+      { ...checked("0.1.13"), installedUpdate: "0.1.12" },
+    ])
+      expect(extensionReleasePresentation("0.1.11", evidence)).toEqual({
+        text: "Extension 0.1.11 · 0.1.12 installed · reload to use",
+        title:
+          "Extension 0.1.11 is running. VS Code's installer accepted 0.1.12; reload the window to use it.",
+        state: "installed",
+      });
+  });
+
+  it.each(["0.1.11", "0.1.10", "0.1.12<script>", "latest"])(
+    "drops the reload pair when %s is not a newer installed version",
+    (installedUpdate) => {
+      expect(
+        extensionReleasePresentation("0.1.11", {
+          ...checked("0.1.11"),
+          installedUpdate,
+        }),
+      ).toMatchObject({ text: "Extension 0.1.11", state: "current" });
+    },
+  );
+
   it("does not invent an installed extension version", () => {
+    expect(
+      extensionReleasePresentation("unavailable", {
+        ...checked(),
+        installedUpdate: "0.1.12",
+      }),
+    ).toMatchObject({ text: "Extension unavailable", state: "unknown" });
     expect(
       extensionReleasePresentation("unavailable", checked()),
     ).toMatchObject({
@@ -154,6 +186,24 @@ describe("extension release header-only reconciliation", () => {
     });
     expect(f.label.title).toBe("original title");
     expect(f.badge.textContent).toBe("original text");
+  });
+
+  it("shows an accepted update that waits for a reload", () => {
+    const f = domFixture();
+    const update = {
+      type: "extensionReleaseUpdated",
+      ...extensionReleasePresentation("0.1.11", {
+        ...checked(),
+        installedUpdate: "0.1.12",
+      }),
+    };
+    expect(applyExtensionReleaseUpdate(f.document, update)).toBe(true);
+    expect(f.label.textContent).toBe(
+      "Extension 0.1.11 · 0.1.12 installed · reload to use",
+    );
+    expect(f.writes).toEqual([
+      ["extension-version", "data-state", "installed"],
+    ]);
   });
 
   it("keeps hostile-looking strings literal rather than interpreting HTML", () => {

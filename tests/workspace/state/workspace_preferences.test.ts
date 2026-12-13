@@ -52,6 +52,16 @@ describe("workspace preferences", () => {
     });
   });
 
+  it("opens migrations with waiting entries first and keeps a chosen sort", () => {
+    expect(normalizeWorkspacePreferences({}).migrationSort).toBe("waiting");
+    expect(
+      normalizeWorkspacePreferences({ migrationSort: "oldest" }).migrationSort,
+    ).toBe("waiting");
+    expect(
+      normalizeWorkspacePreferences({ migrationSort: "order" }).migrationSort,
+    ).toBe("order");
+  });
+
   it("rejects non-loopback URLs and does not expose the workspace path in its key", () => {
     expect(isLoopbackUrl("http://127.0.0.1:5175/auth")).toBe(true);
     expect(isLoopbackUrl("https://example.com")).toBe(false);
