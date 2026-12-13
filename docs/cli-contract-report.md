@@ -142,6 +142,14 @@ Test Lab. Do not reuse a personal database, private consumer baseline, or unknow
 recovery tree. Native launchers retain their existing artifact pins, platform,
 resource, process-identity, dirty-document, deadline, and cleanup guards.
 
+The native editor review launchers, including the real-consumer scenario, run on the
+pinned Ubuntu 24.04 x64 GitHub runner with its display, available-memory and owned IPC
+namespace checks, or outside GitHub on an Apple silicon Mac under normal memory pressure.
+On the Mac, owned Code keeps its sockets in the short private profile, as the update
+verifier does. A run on either host is evidence for that host only;
+[compatibility](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+still owns which hosts are qualified.
+
 | Entry point                                                               | Scope                                                                                                                               |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run check`                                                           | Types, contract/unit checks, compiled controller, and maintained checks                                                             |
@@ -155,7 +163,7 @@ resource, process-identity, dirty-document, deadline, and cleanup guards.
 | `scripts/native/verify-scope-policy-review.ts`                            | Baseline/provider scope, resource policies, and exact refusal classifications                                                       |
 | `scripts/native/verify-native-cancellation.ts`                            | Opt-in exact-artifact terminal cancellation and selected workbench scenarios                                                        |
 | `scripts/native/verify-native-migration-failure.ts`                       | Native diagnosis/source API and optional private synthetic Insights handoff                                                         |
-| `scripts/native/verify-native-real-consumer.ts`                           | Existing Linux native, read-only disposable-consumer scenario                                                                       |
+| `scripts/native/verify-native-real-consumer.ts`                           | Existing native, read-only disposable-consumer scenario                                                                             |
 | `scripts/native/verify-automatic-updates.ts`                              | Isolated extension update/recovery lanes; [runbook](commercial-release-runbook.md#native-extension-update-recovery) owns invocation |
 
 The native cancellation launcher has distinct cancellation, workbench-review,

@@ -771,6 +771,10 @@ async function drive(
         ),
         true,
       );
+      // Select the whole query with this host's own shortcut. On macOS that is Cmd+A,
+      // and a synthesized key event reaches no menu, so it carries the editing command
+      // the menu would run; Ctrl+A there only moves the caret.
+      const macOS = process.platform === "darwin";
       for (const type of ["keyDown", "keyUp"])
         await send(
           "Input.dispatchKeyEvent",
@@ -779,10 +783,19 @@ async function drive(
             key: "a",
             code: "KeyA",
             windowsVirtualKeyCode: 65,
-            modifiers: 2,
+            modifiers: macOS ? 4 : 2,
+            ...(macOS && type === "keyDown" ? { commands: ["selectAll"] } : {}),
           },
           context.session,
         );
+      assert.equal(
+        await evaluate(
+          context,
+          "(()=>{const input=document.getElementById('migration-search');return input.selectionStart===0&&input.selectionEnd===input.value.length&&input.value.length>0;})()",
+        ),
+        true,
+        "The search query was not selected before it was cleared.",
+      );
       for (const type of ["keyDown", "keyUp"])
         await send(
           "Input.dispatchKeyEvent",
@@ -1030,24 +1043,91 @@ export const parseNativeEditorAcceptanceArguments = (
     assert.ok(isAbsolute(args.get(name)!));
   return args;
 };
+/**
+ * Where an owned native editor acceptance runs: GitHub's pinned Ubuntu 24.04 x64 runner
+ * with its display, or an Apple silicon Mac outside GitHub Actions whose own desktop shows
+ * Code. Each keeps its memory guard: available memory on the runner, normal memory pressure
+ * on macOS, where free memory says little.
+ */
+export type NativeEditorHost = "github-ubuntu" | "local-macos";
+export function nativeEditorHost(observed: {
+  platform: string;
+  arch: string;
+  environment: NodeJS.ProcessEnv;
+  osRelease: string | null;
+  freeBytes: number;
+  macosPressure: number | null;
+}): NativeEditorHost {
+  if (observed.platform === "darwin") {
+    assert.equal(
+      observed.arch,
+      "arm64",
+      "Local native editor acceptance runs on Apple silicon.",
+    );
+    assert.notEqual(
+      observed.environment.GITHUB_ACTIONS,
+      "true",
+      "A GitHub job keeps the pinned Ubuntu runner.",
+    );
+    assert.equal(
+      observed.macosPressure,
+      1,
+      "Native editor requires normal macOS memory pressure.",
+    );
+    return "local-macos";
+  }
+  assert.equal(observed.platform, "linux");
+  assert.equal(observed.arch, "x64");
+  assert.equal(observed.environment.GITHUB_ACTIONS, "true");
+  assert.equal(observed.environment.RUNNER_OS, "Linux");
+  assert.ok(observed.environment.DISPLAY);
+  assert.match(observed.osRelease ?? "", /^ID=ubuntu$/m);
+  assert.match(observed.osRelease ?? "", /^VERSION_ID="24\.04"$/m);
+  assert.ok(
+    observed.freeBytes >= 3 * 1024 ** 3,
+    "Native editor requires3GiB available memory.",
+  );
+  return "github-ubuntu";
+}
+/** The Code CLI and package manifest paired with an Electron executable on each host. */
+export function nativeEditorBundle(host: NativeEditorHost, electron: string) {
+  const executables = dirname(electron);
+  return host === "local-macos"
+    ? {
+        code: resolve(executables, "../Resources/app/bin/code"),
+        packageManifest: resolve(executables, "../Resources/app/package.json"),
+      }
+    : {
+        code: join(executables, "bin/code"),
+        packageManifest: join(executables, "resources/app/package.json"),
+      };
+}
 export async function runNativeEditorAcceptance(
   values: readonly string[] = process.argv.slice(2),
   scenario: NativeEditorScenario = "prisma-review",
 ) {
-  assert.equal(process.platform, "linux");
-  assert.equal(process.arch, "x64");
-  assert.equal(process.env.GITHUB_ACTIONS, "true");
-  assert.equal(process.env.RUNNER_OS, "Linux");
-  assert.ok(process.env.DISPLAY);
-  assert.match(await readFile("/etc/os-release", "utf8"), /^ID=ubuntu$/m);
-  assert.match(
-    await readFile("/etc/os-release", "utf8"),
-    /^VERSION_ID="24\.04"$/m,
-  );
-  assert.ok(
-    freemem() >= 3 * 1024 ** 3,
-    "Native editor requires3GiB available memory.",
-  );
+  const host = nativeEditorHost({
+    platform: process.platform,
+    arch: process.arch,
+    environment: process.env,
+    osRelease:
+      process.platform === "linux"
+        ? await readFile("/etc/os-release", "utf8")
+        : null,
+    freeBytes: freemem(),
+    macosPressure:
+      process.platform === "darwin"
+        ? Number(
+            (
+              await execute(
+                "/usr/sbin/sysctl",
+                ["-n", "kern.memorystatus_vm_pressure_level"],
+                { encoding: "utf8", timeout: 10000 },
+              )
+            ).stdout.trim(),
+          )
+        : null,
+  });
   const args = parseNativeEditorAcceptanceArguments(values, scenario);
   const migrationKind = args.get("migration-kind") ?? "prisma";
   const get = (name: string) => args.get(name)!;
@@ -1063,20 +1143,15 @@ export async function runNativeEditorAcceptance(
   assertNativeEditorNamespace(approved, workspace, get("evidence"));
   assert.equal(await realpath(get("code")), get("code"));
   assert.equal(await realpath(get("electron")), get("electron"));
-  assert.equal(get("code"), join(dirname(get("electron")), "bin/code"));
+  const bundle = nativeEditorBundle(host, get("electron"));
+  assert.equal(get("code"), bundle.code);
   assert.equal(
     sha(await regular(get("electron"), 256 * 1024 * 1024)),
     get("electron-sha"),
   );
   assert.equal(
-    JSON.parse(
-      (
-        await regular(
-          join(dirname(get("electron")), "resources/app/package.json"),
-          1024 * 1024,
-        )
-      ).toString(),
-    ).version,
+    JSON.parse((await regular(bundle.packageManifest, 1024 * 1024)).toString())
+      .version,
     get("code-version"),
   );
   assert.equal(
@@ -1239,17 +1314,20 @@ export async function runNativeEditorAcceptance(
       !environment.VSCODE_PORTABLE,
       "Owned Code portable mode cannot bypass its IPC namespace.",
     );
-    const ipc = await createNativeEditorIpcNamespace(
-      approved,
-      profile,
-      get("code-version"),
-    );
-    environment.XDG_RUNTIME_DIR = ipc.directory;
-    await writeFile(
-      join(evidence, "ipc-namespace.json"),
-      JSON.stringify(ipc.receipt),
-      { mode: 0o600 },
-    );
+    // macOS Code keeps its sockets in the short owned profile, as the update harness does.
+    if (host === "github-ubuntu") {
+      const ipc = await createNativeEditorIpcNamespace(
+        approved,
+        profile,
+        get("code-version"),
+      );
+      environment.XDG_RUNTIME_DIR = ipc.directory;
+      await writeFile(
+        join(evidence, "ipc-namespace.json"),
+        JSON.stringify(ipc.receipt),
+        { mode: 0o600 },
+      );
+    }
     phase = "isolated-extension-install";
     await run(get("code"), [...isolated, "--install-extension", get("vsix")]);
     const installed = join(
@@ -1310,6 +1388,8 @@ export async function runNativeEditorAcceptance(
                   ? "knex-review"
                   : "prisma-review",
         migrationKind,
+        // The review scenarios check that Code runs on this host's platform.
+        host,
         ...(prisma8Receipt ? { prisma8Receipt } : {}),
         root,
         evidence,

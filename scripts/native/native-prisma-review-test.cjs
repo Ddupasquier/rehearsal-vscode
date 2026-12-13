@@ -6,7 +6,11 @@ const { createHash } = require("node:crypto");
 const { setTimeout: delay } = require("node:timers/promises");
 const vscode = require("vscode");
 const { readConfiguration } = require("./native-editor-driver.cjs");
-const { readRegular, writeJson } = require("./native-editor-reads.cjs");
+const {
+  assertNativeEditorPlatform,
+  readRegular,
+  writeJson,
+} = require("./native-editor-reads.cjs");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function wait(check) {
   const end = Date.now() + 60000;
@@ -77,8 +81,7 @@ exports.run = async () => {
   const migrationKind = config.migrationKind ?? "prisma";
   assert.ok(["prisma", "drizzle", "knex"].includes(migrationKind));
   assert.equal(config.scenario, migrationKind + "-review");
-  assert.equal(process.platform, "linux");
-  assert.equal(process.arch, "x64");
+  assertNativeEditorPlatform(config.host);
   assert.equal(vscode.workspace.isTrusted, true);
   assert.equal(vscode.workspace.workspaceFolders.length, 1);
   const folder = vscode.workspace.workspaceFolders[0];
