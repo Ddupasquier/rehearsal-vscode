@@ -103,6 +103,23 @@ describe("shared migration display filtering", () => {
     ]);
     expect(entries.map(({ order }) => order)).toEqual([0, 1, 2, 3]);
   });
+  it("lists waiting migrations first, each group in migration order", () => {
+    expect(ids({ sort: "waiting" })).toEqual([
+      "primary:2",
+      "publication:2",
+      "primary:1",
+      "publication:1",
+    ]);
+    expect(ids({ sort: "waiting", targets: ["publication"] })).toEqual([
+      "publication:2",
+      "publication:1",
+    ]);
+    expect(ids({ sort: "waiting", status: "candidate" })).toEqual([
+      "primary:2",
+      "publication:2",
+    ]);
+    expect(entries.map(({ order }) => order)).toEqual([0, 1, 2, 3]);
+  });
   it("combines target, status, warning, date and case-insensitive text filters", () => {
     expect(
       ids({

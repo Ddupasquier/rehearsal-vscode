@@ -8,12 +8,15 @@ export interface ExtensionReleaseEvidence {
   readonly latestVersion: string | null;
   readonly checkedAt: number | null;
   readonly channel: "stable" | "preview";
+  /** A newer version VS Code's installer accepted; it runs after a reload. */
+  readonly installedUpdate?: string;
 }
 
 export interface ExtensionReleasePresentation {
   readonly text: string;
   readonly title: string;
-  readonly state: "unknown" | "checking" | "current" | "available" | "ahead";
+  readonly state:
+    "unknown" | "checking" | "current" | "available" | "ahead" | "installed";
 }
 
 /** Loaded extension identity and consented release evidence never stand in for core. */
@@ -28,6 +31,17 @@ export const extensionReleasePresentation = (
     title: `${text}. Update availability is unknown. Use Check for updates to review optional release checks.`,
     state: "unknown",
   };
+  const awaitingReload = evidence?.installedUpdate;
+  if (
+    validInstalled &&
+    isPublishedVersion(awaitingReload) &&
+    comparePublishedVersions(awaitingReload, installed) === 1
+  )
+    return {
+      text: `${text} · ${awaitingReload} installed · reload to use`,
+      title: `${text} is running. VS Code's installer accepted ${awaitingReload}; reload the window to use it.`,
+      state: "installed",
+    };
   if (
     !validInstalled ||
     !evidence ||
@@ -117,9 +131,14 @@ export const applyExtensionReleaseUpdate = (
     update.title.length > 1024 ||
     /[\x00-\x1f\x7f]/u.test(update.title) ||
     typeof update.state !== "string" ||
-    !["unknown", "checking", "current", "available", "ahead"].includes(
-      update.state,
-    )
+    ![
+      "unknown",
+      "checking",
+      "current",
+      "available",
+      "ahead",
+      "installed",
+    ].includes(update.state)
   )
     return false;
   const label = document.getElementById("extension-version-label");

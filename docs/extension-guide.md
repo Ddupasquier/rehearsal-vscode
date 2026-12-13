@@ -150,7 +150,9 @@ together. Historical downloads keep their original terms and checksums.
 Use Marketplace **Update**, a verified GitHub VSIX, or **Rehearsal: Check for
 Updates**. The dashboard's **Extension** badge shows the loaded extension version
 separately from **Core**. Unchecked/offline availability remains unknown; an
-installed update may need a later reload before it becomes the loaded version.
+installed update may need a later reload before it becomes the loaded version. After
+VS Code accepts an update Rehearsal installed, the badge names both, for example
+**Extension 1.1.0 · 1.1.1 installed · reload to use**, until you reload the window.
 From Starter 0.1.33, when a newer CLI or extension release is confirmed, the notice shows both
 versions and links to that release's notes and update instructions. Opening a link
 does not install anything or save automatic-update preferences.
@@ -196,6 +198,9 @@ separate. A running database is not proof of a successful run. Recorded proof is
 historical and does not verify today's configuration or migrations. Database-only
 projects offer **Verify database** without requiring an application.
 
+The Migrations list opens with **Waiting first**: migrations waiting to run, then the
+rest, each group in migration order. Your sort, filters and search are remembered for
+the project. Sorting changes only the display; Core still runs migrations in order.
 Migration checkmarks record your review; they never select, reorder, or exclude
 migrations from execution. Up to 1,000 checked IDs survive refresh. Display
 profiles select targets and an optional browser address; they do not create a

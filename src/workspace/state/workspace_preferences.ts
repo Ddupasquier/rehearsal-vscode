@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { isLocalEndpoint } from "../../runtime/transport/local_endpoint.js";
 
-export const MIGRATION_SORTS = ["order", "name", "date", "target"] as const;
+/** "waiting" lists the migrations waiting to run first, each group in migration order. */
+export const MIGRATION_SORTS = [
+  "waiting",
+  "order",
+  "name",
+  "date",
+  "target",
+] as const;
 export type MigrationSort = (typeof MIGRATION_SORTS)[number];
 
 export const WORKSPACE_PROFILES = ["full", "primary", "minimal"] as const;
@@ -48,7 +55,7 @@ export const DEFAULT_WORKSPACE_PREFERENCES: WorkspacePreferences =
     resourceOwnership: "all",
     resourceSort: "name",
     migrationQuery: "",
-    migrationSort: "order",
+    migrationSort: "waiting",
     selectedTarget: "all",
     migrationStatus: "all",
     migrationFrom: "",
@@ -76,7 +83,7 @@ export const normalizeWorkspacePreferences = (
     record.migrationSort as MigrationSort,
   )
     ? (record.migrationSort as MigrationSort)
-    : "order";
+    : "waiting";
   const profile = WORKSPACE_PROFILES.includes(
     record.profile as (typeof WORKSPACE_PROFILES)[number],
   )

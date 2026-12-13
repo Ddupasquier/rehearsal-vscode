@@ -350,6 +350,31 @@ describe("native update consent and review host", () => {
     expect(mocks.install).toHaveBeenCalledOnce();
     f.controller.dispose();
   });
+  it("restates the release badge once VS Code accepts the extension update", async () => {
+    const f = fixture(true);
+    mocks.automatic = { extension: true, cli: false };
+    await f.controller.check(key);
+    expect(mocks.install).toHaveBeenCalledOnce();
+    expect(f.onExtensionRelease).toHaveBeenLastCalledWith(key, {
+      status: "checked",
+      latestVersion: "0.1.8",
+      checkedAt: expect.any(Number),
+      channel: "preview",
+      installedUpdate: "0.1.8",
+    });
+    f.controller.dispose();
+  });
+  it("leaves the release badge alone when VS Code does not accept the update", async () => {
+    const f = fixture(true);
+    mocks.automatic = { extension: true, cli: false };
+    mocks.install.mockResolvedValue(false);
+    await f.controller.check(key);
+    expect(mocks.install).toHaveBeenCalledOnce();
+    expect(f.onExtensionRelease).toHaveBeenCalled();
+    for (const [, evidence] of f.onExtensionRelease.mock.calls)
+      expect(evidence).not.toHaveProperty("installedUpdate");
+    f.controller.dispose();
+  });
   it("does not retry a deferred extension after automatic consent is revoked", async () => {
     const f = fixture(true);
     mocks.automatic = { extension: true, cli: false };
