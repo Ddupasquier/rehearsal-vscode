@@ -71,6 +71,11 @@ import {
   SINCE_LAST_RUN_NOTES,
 } from "../../migrations/review/last_run.js";
 import {
+  heldCheckedLabel,
+  heldDuringOperation,
+  operationHoldSentence,
+} from "../inspection/held_inspection.js";
+import {
   knownWorkspaceTargets,
   resolveWorkspaceViewScope,
   migrationReviewIdentity,
@@ -605,6 +610,7 @@ const formatGiB = (bytes: number): string =>
 const resourceInventoryMarkup = (
   snapshot: ProjectSnapshot,
   preferences: WorkspacePreferences,
+  held = false,
 ): string => {
   const inventory = snapshot.resources;
   if (!inventory) {
@@ -635,7 +641,7 @@ const resourceInventoryMarkup = (
       )}</div>${resourcePaginationMarkup("resource-targets", "Target resource summaries", "summary")}
     ${inventory.engine.resources.length ? `<dl class="facts-list">${inventory.engine.resources.map((entry) => `<div><dt>${escapeHtml(entry.type)}</dt><dd>${escapeHtml(entry.size ?? "Unknown size")}${entry.reclaimable ? ` · ${escapeHtml(entry.reclaimable)} reclaimable` : ""}</dd></div>`).join("")}</dl>` : ""}
     <p class="control-note">Engine totals and shared images describe the whole Docker engine. Target and profile filters limit project-owned rows only; they never imply image ownership or a partial rehearsal. This is read-only evidence from Rehearsal core. Cleanup still requires its exact preview and confirmation.</p>
-    ${resourceManagerMarkup(inventory, preferences)}
+    ${held ? '<p class="control-note">Environment controls return when the operation finishes and the project is checked again.</p>' : resourceManagerMarkup(inventory, preferences)}
   </div>`;
 };
 
@@ -840,6 +846,22 @@ export const renderWorkspaceDocument = (
   const isLoading =
     inspectionState === "loading" || snapshot.availability === "loading";
   const appliedToSandbox = appliedToSandboxCount(snapshot.migrationReview);
+  // While an operation holds the lock, panels show the last values, labeled.
+  const operationHold =
+    snapshot.availability === "operation_active" ||
+    snapshot.availability === "operation_attention";
+  const held = heldDuringOperation(snapshot);
+  const editorOperation = activityHistory.find(
+    ({ outcome }) => outcome === "running",
+  )?.label;
+  const environmentView: ProjectSnapshot = held
+    ? {
+        ...snapshot,
+        ...(held.runtime ? { runtime: held.runtime } : {}),
+        ...(held.resources ? { resources: held.resources } : {}),
+        ...(held.baseline ? { baseline: held.baseline } : {}),
+      }
+    : snapshot;
   const guidanceSnapshot = isLoading
     ? ({ ...snapshot, availability: "loading" } as ProjectSnapshot)
     : snapshot;
@@ -869,6 +891,10 @@ export const renderWorkspaceDocument = (
   const safeName = escapeHtml(snapshot.workspaceName);
   const candidateCount = snapshot.candidates?.count;
   const targetCount = configuredTargets.length || undefined;
+  // Held targets keep their count while an operation pauses inspection.
+  const environmentTargetCount = held
+    ? knownWorkspaceTargets(environmentView).length || undefined
+    : targetCount;
   const decisionCount = profile?.decisions.length;
   const summaryMetrics =
     !isLoading && snapshot.availability === "operation_active"
@@ -1119,7 +1145,7 @@ export const renderWorkspaceDocument = (
 
         ${terminalNoticeMarkup(terminalNotice, assets)}
 
-        ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, true, assets.engineShutdownState)}
+        ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, true, assets.engineShutdownState, editorOperation)}
 
         ${isLoading ? `<div class="inspection-banner" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><span><strong>Checking ${safeName}</strong><small>Re-reading the configuration, migration files, baseline, sandbox status and readiness. Nothing is changed, and existing results remain visible while this finishes.</small></span></div>` : ""}
 
@@ -1185,9 +1211,10 @@ export const renderWorkspaceDocument = (
 
         <section id="runtime" class="workspace-page${activePage === "runtime" ? " workspace-page--active" : ""}"${activePage === "runtime" ? "" : " hidden"}>
           ${pageHeader("ENVIRONMENTS", "Your local resources, under control", "Browse sandboxes, persistent data volumes, and service images. Review exactly what stays and what can safely go.")}
+          ${operationHold ? `<div class="source-banner" role="status"><span>${escapeHtml(operationHoldSentence(snapshot))} ${escapeHtml(held ? `Inspection is on hold, so this page shows the values ${heldCheckedLabel(held)}; it is checked again when the operation finishes.` : "Inspection is on hold; this page is checked again when the operation finishes.")}</span>${navigationButton("activity", "View operation progress")}</div>` : ""}
           <div class="two-column">
             <article class="surface surface--large">
-              <div class="surface-heading"><span><small>Database targets</small><h2>${escapeHtml(snapshot.runtime?.state ?? "Unavailable")}</h2></span><span class="state-chip">${formatCount(targetCount)} ${targetCount === 1 ? "target" : "targets"}</span></div>
+              <div class="surface-heading"><span><small>Database targets</small><h2>${escapeHtml(environmentView.runtime ? `${environmentView.runtime.state}${held ? " · on hold" : ""}` : operationHold ? "On hold" : "Unavailable")}</h2></span><span class="state-chip">${formatCount(environmentTargetCount)} ${environmentTargetCount === 1 ? "target" : "targets"}</span></div>
               <div class="environment-controls">
                 <label><span>View target</span><select id="environment-target"><option value="all"${preferences.selectedTarget === "all" ? " selected" : ""}>All configured targets</option>${configuredTargets.map((name) => `<option value="${escapeHtml(name)}"${preferences.selectedTarget === name ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select></label>
                 <label><span>View profile</span><select id="workspace-profile"><option value="full"${preferences.profile === "full" ? " selected" : ""}>Full project</option><option value="primary"${preferences.profile === "primary" ? " selected" : ""}>Primary target</option><option value="minimal"${preferences.profile === "minimal" ? " selected" : ""}>Project-owned resources</option>${(snapshot.configurationMetadata?.profiles ?? []).map((profile) => `<option value="${escapeHtml(`named:${profile.name}`)}"${preferences.profile === `named:${profile.name}` ? " selected" : ""}>${escapeHtml(profile.name)}</option>`).join("")}</select></label>
@@ -1195,7 +1222,7 @@ export const renderWorkspaceDocument = (
               <p class="control-note">Selecting a view never changes data. Use each environment's explicitly target-scoped controls for start, stop, and discard; full rehearsals retain the complete reviewed dependency plan.</p>
               <p id="workspace-scope-summary" class="control-note" role="status">${escapeHtml(viewScope.warning ?? `Showing ${viewScope.targets.length} of ${configuredTargets.length} configured targets. Display only; project operations retain all targets.`)}</p>
               ${namedProfileControls(snapshot)}
-              ${targetMarkup(snapshot)}
+              ${operationHold && !environmentView.runtime && !environmentView.resources?.environments.length ? '<div class="empty-state">Database targets are checked again when the operation finishes.</div>' : targetMarkup(environmentView)}
               ${snapshot.availability === "ready" ? (verifiedRuntimeState(snapshot) === "available" ? actionGroup(permittedAction("openSandbox", "Open sandbox", "primary"), permittedAction("startRuntime", "Start all targets"), permittedAction("verify", "Verify project"), permittedAction("stopRuntime", "Stop project services")) : actionGroup(permittedAction("runRehearsal", "Create sandbox", "primary"), permittedAction("cleanupPreview", "Inspect local resources"))) : ""}
               ${verifiedRuntimeState(snapshot) === "available" && workspaceExecutionState(snapshot).applicationMode === "database_only" ? '<p class="control-note">Database-only testing is configured. A browser application and HTTP readiness endpoint are not required for the CLI proof.</p>' : ""}
             </article>
@@ -1212,14 +1239,14 @@ export const renderWorkspaceDocument = (
           </div>
           <article class="surface environment-resources">
             <div class="surface-heading"><span><small>Local resources</small><h2>Capacity and ownership</h2></span><span class="state-chip">preview first</span></div>
-              ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, false, assets.engineShutdownState)}
-              ${resourceInventoryMarkup(snapshot, preferences)}
+              ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, false, assets.engineShutdownState, editorOperation)}
+              ${operationHold && !environmentView.resources ? '<div class="empty-state">Containers and Docker capacity are checked again when the operation finishes.</div>' : resourceInventoryMarkup(environmentView, preferences, held !== undefined)}
             ${actionGroup(actionButton(assets, "refresh", "Refresh inventory"), permittedAction("cleanupPreview", "Preview safe cleanup"), ...(snapshot.configurationMetadata ? ['<button id="review-stale-stop" type="button" class="button button--secondary">Review long-running environments</button>'] : []))}
             ${snapshot.configurationMetadata ? '<p class="control-note">Uses your configured stale cutoff. Age is not proof of inactivity; exact reviewed stop retains all data and the shared engine.</p>' : ""}
           </article>
           <article class="surface environment-versions">
-            <div class="surface-heading"><span><small>Environment versions</small><h2>Retained verified baselines</h2></span><span class="state-chip">${formatCount(snapshot.baseline?.generations?.length)} ${snapshot.baseline?.generations?.length === 1 ? "version" : "versions"}</span></div>
-            ${baselineVersionsMarkup(snapshot)}
+            <div class="surface-heading"><span><small>Environment versions</small><h2>Retained verified baselines</h2></span><span class="state-chip">${formatCount(environmentView.baseline?.generations?.length)} ${environmentView.baseline?.generations?.length === 1 ? "version" : "versions"}</span></div>
+            ${operationHold && !environmentView.baseline?.generations?.length ? '<div class="empty-state">Baseline versions are checked again when the operation finishes.</div>' : baselineVersionsMarkup(environmentView)}
           </article>
           ${snapshot.availability === "ready" && verifiedRuntimeState(snapshot) === "available" ? `<article class="danger-zone"><div><small>Sandbox maintenance</small><h2>Reset or remove disposable resources</h2><p>These actions remain scoped to the whole project and require confirmation. A display filter never narrows deletion.</p></div>${actionGroup(permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("reset", "Reset sandbox", "danger"), permittedAction("discardRuntime", "Discard runtime", "danger"))}</article>` : ""}
         </section>

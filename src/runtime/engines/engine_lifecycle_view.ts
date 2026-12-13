@@ -1,5 +1,10 @@
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
 import { ENGINE_LIFECYCLE_REASON_LABELS } from "./engine_lifecycle_contract.js";
+import {
+  heldCheckedLabel,
+  heldDuringOperation,
+  operationHoldSentence,
+} from "../../workspace/inspection/held_inspection.js";
 
 const html = (value: string) =>
   value
@@ -52,7 +57,21 @@ export const engineLifecyclePresentation = (snapshot: ProjectSnapshot) => {
       detail:
         "This target uses an owned SQLite file. VM state was not inspected; other projects may still have a VM running.",
     };
-  const observation = snapshot.engineLifecycle;
+  const held = heldDuringOperation(snapshot);
+  const observation = snapshot.engineLifecycle ?? held?.engineLifecycle;
+  const fromHeld = !snapshot.engineLifecycle && observation !== undefined;
+  const holding =
+    (snapshot.availability === "operation_active" ||
+      snapshot.availability === "operation_attention") &&
+    snapshot.activity !== undefined &&
+    snapshot.activity.state !== "idle";
+  const waits = `VM shutdown waits until it ${snapshot.activity?.state === "busy" ? "finishes" : "is reviewed"}.`;
+  if (holding && !observation)
+    return {
+      selected: "Engine not inspected during the operation",
+      profile: "VM state on hold",
+      detail: `${operationHoldSentence(snapshot)} Inspection resumes afterwards. ${waits}`,
+    };
   if (!observation || observation.state !== "available")
     return {
       selected: "Engine state unavailable",
@@ -81,11 +100,16 @@ export const engineLifecyclePresentation = (snapshot: ProjectSnapshot) => {
         : report.colimaDefault.state === "not-observed"
           ? "VM shutdown unavailable"
           : "Colima profile: unknown";
-  const detail =
-    snapshot.activity?.state !== "idle"
+  const detail = holding
+    ? `${operationHoldSentence(snapshot)}${fromHeld ? ` Inspection is on hold, so these are the values ${heldCheckedLabel(held!)}.` : ""} ${waits}`
+    : snapshot.activity?.state !== "idle"
       ? "Finish the active operation and refresh before reviewing VM shutdown."
       : ENGINE_LIFECYCLE_REASON_LABELS[report.colimaDefault.reason];
-  return { selected, profile, detail };
+  return {
+    selected: fromHeld ? `${selected} · on hold` : selected,
+    profile,
+    detail,
+  };
 };
 /** Persistent local engine facts remain separate from the selected project's runtime. */
 export const engineLifecycleMarkup = (
@@ -93,9 +117,20 @@ export const engineLifecycleMarkup = (
   _actionUri: string,
   compact = false,
   shutdownState?: EngineShutdownUiState,
+  /** The label of an editor-started action Core may not report yet. */
+  editorOperation?: string,
 ): string => {
-  const display = engineLifecyclePresentation(snapshot),
-    enabled = shutdownState !== "running" && engineShutdownAvailable(snapshot);
+  const presentation = engineLifecyclePresentation(snapshot),
+    available =
+      shutdownState !== "running" && engineShutdownAvailable(snapshot),
+    enabled = available && editorOperation === undefined,
+    display =
+      available && editorOperation !== undefined
+        ? {
+            ...presentation,
+            detail: `${editorOperation} was started from the editor and has not finished. VM shutdown waits until it does.`,
+          }
+        : presentation;
   const descriptionId = compact
     ? "engine-shutdown-header-description"
     : "engine-shutdown-resources-description";
@@ -105,6 +140,7 @@ export const engineLifecycleMarkup = (
 export const engineShutdownUpdateFor = (
   snapshot: ProjectSnapshot,
   state?: EngineShutdownUiState,
+  editorOperationRunning = false,
 ) => {
   const report =
     snapshot.engineLifecycle?.state === "available"
@@ -113,7 +149,10 @@ export const engineShutdownUpdateFor = (
   return {
     type: "engineShutdownUpdated" as const,
     state: state ?? null,
-    canReview: state !== "running" && engineShutdownAvailable(snapshot),
+    canReview:
+      state !== "running" &&
+      !editorOperationRunning &&
+      engineShutdownAvailable(snapshot),
     selectedState: report?.selected.state ?? null,
     profileState: report?.colimaDefault.state ?? null,
     reason: report?.colimaDefault.reason ?? null,

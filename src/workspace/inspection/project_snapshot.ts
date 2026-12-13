@@ -13,6 +13,7 @@ import {
   type DatabaseCapabilities,
 } from "../../runtime/reports/database_capabilities.js";
 import { realpath } from "node:fs/promises";
+import type { HeldInspection } from "./held_inspection.js";
 import {
   parseEngineLifecycleStatus,
   type EngineLifecycleObservation,
@@ -132,6 +133,8 @@ export interface ProjectSnapshot {
   readonly lastRunMigrations?: readonly LastRunMigration[];
   /** Workspace-relative migration folders from Core's plan, watched for changes. */
   readonly migrationDirectories?: readonly string[];
+  /** Last engine and environment evidence, shown as held during an operation. */
+  readonly heldInspection?: HeldInspection;
   readonly readiness?: {
     readonly state: "READY" | "NOT READY";
     readonly passed: number;
@@ -704,7 +707,9 @@ export const inspectProject = async ({
       ? { source: "bootstrap", profile: bootstrapDiscovery }
       : undefined;
   let observedReadiness: ProjectSnapshot["readiness"] | undefined;
-  let observedEngine: EngineLifecycleObservation = { state: "unsupported" };
+  // Undefined until the engine is inspected. Target-aware packages inspect it
+  // after the activity check, so a running operation leaves it unread.
+  let observedEngine: EngineLifecycleObservation | undefined;
   let observedDatabaseCapabilities: DatabaseCapabilities | undefined;
   let observedCapabilities: CommandCapabilitiesObservation | undefined;
   try {
@@ -845,7 +850,7 @@ export const inspectProject = async ({
           ? { packageLocation: version.packageLocation }
           : {}),
         activity,
-        engineLifecycle: observedEngine,
+        ...(observedEngine ? { engineLifecycle: observedEngine } : {}),
         commandCapabilities: observedCapabilities,
       });
     }
@@ -1032,7 +1037,7 @@ export const inspectProject = async ({
               ? { packageLocation: version.packageLocation }
               : {}),
             activity: finalActivity,
-            engineLifecycle: observedEngine,
+            ...(observedEngine ? { engineLifecycle: observedEngine } : {}),
             commandCapabilities: observedCapabilities,
           });
         return {
@@ -1046,7 +1051,7 @@ export const inspectProject = async ({
             ? { packageLocation: version.packageLocation }
             : {}),
           activity: finalActivity,
-          engineLifecycle: observedEngine,
+          ...(observedEngine ? { engineLifecycle: observedEngine } : {}),
           commandCapabilities: observedCapabilities,
           ...discoverySnapshot,
           readiness,
@@ -1252,7 +1257,7 @@ export const inspectProject = async ({
           ? { packageLocation: version.packageLocation }
           : {}),
         activity: finalActivity,
-        engineLifecycle: observedEngine,
+        ...(observedEngine ? { engineLifecycle: observedEngine } : {}),
         commandCapabilities: observedCapabilities,
       });
     }
@@ -1501,7 +1506,7 @@ export const inspectProject = async ({
         workspaceRoot,
         explain.result.data,
       ),
-      engineLifecycle: observedEngine,
+      ...(observedEngine ? { engineLifecycle: observedEngine } : {}),
       ...discoverySnapshot,
       configPath: safeWorkspaceRelativePath(
         workspaceRoot,

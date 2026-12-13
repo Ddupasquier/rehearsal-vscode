@@ -329,6 +329,74 @@ describe("RehearsalTreeProvider project watchers", () => {
     provider.dispose();
   });
 
+  it("holds the last engine and environment evidence while an operation runs", async () => {
+    const provider = new RehearsalTreeProvider(outputChannel() as never);
+    const key = vscode.folder.uri.toString();
+    const runtime: NonNullable<ProjectSnapshot["runtime"]> = {
+      state: "running",
+      targets: [],
+    };
+    const engineLifecycle: ProjectSnapshot["engineLifecycle"] = {
+      state: "unavailable",
+    };
+    const inspected: ProjectSnapshot = {
+      workspaceName: "synthetic",
+      workspaceRoot: vscode.folder.uri.fsPath,
+      availability: "ready",
+      inspectedAt: "2026-12-12T10:04:05.000Z",
+      runtime,
+      engineLifecycle,
+    };
+    const snapshots = (
+      provider as unknown as { snapshots: Map<string, ProjectSnapshot> }
+    ).snapshots;
+    snapshots.set(key, inspected);
+    const busy = {
+      schemaVersion: 1,
+      state: "busy",
+      operation: {
+        kind: "reset",
+        startedAt: "2026-12-12T10:05:00Z",
+        rehearsalVersion: "2.10.0",
+      },
+    };
+    const held = {
+      inspectedAt: "2026-12-12T10:04:05.000Z",
+      engineLifecycle,
+      runtime,
+    };
+    provider.publishOperationActivity(key, busy);
+    expect(provider.snapshotFor(key)).toMatchObject({
+      availability: "operation_active",
+      heldInspection: held,
+    });
+    expect(provider.snapshotFor(key)).not.toHaveProperty("runtime");
+    // Later activity carries the same held values forward.
+    provider.publishOperationActivity(key, { ...busy, state: "stale" });
+    expect(provider.snapshotFor(key)).toMatchObject({
+      availability: "operation_attention",
+      heldInspection: held,
+    });
+    // An inspection that meets the running operation keeps them too.
+    inspections.bootstrap.mockResolvedValue(undefined);
+    inspections.inspect.mockResolvedValueOnce({
+      workspaceName: "synthetic",
+      workspaceRoot: vscode.folder.uri.fsPath,
+      availability: "operation_active",
+      activity: busy,
+    });
+    await provider.refreshWorkspace(key);
+    expect(provider.snapshotFor(key)).toMatchObject({
+      availability: "operation_active",
+      heldInspection: held,
+    });
+    // A monitor failure is not an operation, so it holds nothing.
+    provider.publishOperationActivity(key, undefined, "timeout");
+    expect(provider.snapshotFor(key)).toMatchObject({ availability: "error" });
+    expect(provider.snapshotFor(key)).not.toHaveProperty("heldInspection");
+    provider.dispose();
+  });
+
   it("does not publish observed activity into an untrusted or unrelated workspace", () => {
     const provider = new RehearsalTreeProvider(
       {

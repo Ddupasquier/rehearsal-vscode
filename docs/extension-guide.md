@@ -258,6 +258,13 @@ Live monitoring reads Core's activity every two seconds for five minutes. A comm
 without shell integration is then read every 15 seconds for up to an hour. Reaching
 a limit does not stop or reset the application or mark the check failed.
 
+While a command holds the project lock, inspection waits for it. Environments and
+the engine panel keep the values last checked before it started, marked **on hold**
+with the time they were read, and their controls return when the project is checked
+again. Operation progress shows when Core last reported progress. When Rehearsal must
+first ask Core whether a terminal's last command finished, the next action shows that
+check while it runs.
+
 ### Rehearse a migration from its file
 
 Open a pending migration and select **Rehearse This Migration** in the editor title
@@ -377,6 +384,8 @@ choosing a destination, refresh and export again.
 **Rehearsal: Shut Down VM**. It stops the shared VM, including other projects'
 workloads. Use **Stop project services** for this project alone. Review affected
 workloads and confirm; data volumes, baselines, and recovery files are preserved.
+It is unavailable while a command holds the project lock or a command started from
+the editor has not finished.
 
 Shutdown requires compatible Core and the qualified macOS Apple Silicon / Colima
 0.10.3 / VZ / default-profile setup. Unsupported setups show guidance. An

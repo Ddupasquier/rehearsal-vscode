@@ -5,6 +5,7 @@ import {
 } from "../inspection/bootstrap_discovery.js";
 import { inspectProject } from "../inspection/project_snapshot.js";
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
+import { heldInspectionFrom } from "../inspection/held_inspection.js";
 import { parseActivityData } from "../../contracts.js";
 import { redactDiagnosticText } from "../../runtime/transport/diagnostic_redaction.js";
 import type { ActiveOperationMonitorState } from "../../runtime/operations/active_operation_monitor.js";
@@ -269,6 +270,7 @@ export class RehearsalTreeProvider
       activity = undefined;
     }
     if (activity?.state === "idle") return;
+    const held = activity ? heldInspectionFrom(previous) : undefined;
     const snapshot: ProjectSnapshot = {
       workspaceName: previous.workspaceName,
       workspaceRoot: previous.workspaceRoot,
@@ -286,6 +288,7 @@ export class RehearsalTreeProvider
           : activity
             ? "operation_attention"
             : "error",
+      ...(held ? { heldInspection: held } : {}),
       ...(activity
         ? { activity }
         : {
@@ -440,6 +443,15 @@ export class RehearsalTreeProvider
       return undefined;
     }
     this.controllers.delete(key);
+    if (
+      (snapshot.availability === "operation_active" ||
+        snapshot.availability === "operation_attention") &&
+      !snapshot.heldInspection
+    ) {
+      // An inspection that met a running operation read no project details.
+      const held = heldInspectionFrom(this.snapshots.get(key));
+      if (held) snapshot = { ...snapshot, heldInspection: held };
+    }
     this.snapshots.set(key, snapshot);
     if (snapshot.migrationDirectories) {
       this.migrationDirectories.set(key, snapshot.migrationDirectories);

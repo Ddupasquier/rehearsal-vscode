@@ -154,6 +154,71 @@ describe("independent engine lifecycle contract", () => {
       engineLifecycleMarkup(current, "command:safe", true, "running"),
     ).toContain(" disabled");
   });
+  it("shows held engine values while an operation holds the lock, with shutdown disabled", () => {
+    const current = engineSnapshot();
+    const operating = {
+      workspaceName: "fixture",
+      workspaceRoot: "/workspace",
+      availability: "operation_active" as const,
+      activity: {
+        schemaVersion: 1 as const,
+        state: "busy" as const,
+        operation: {
+          kind: "reset",
+          startedAt: "2026-12-12T10:05:00Z",
+          rehearsalVersion: "2.10.0",
+        },
+      },
+    };
+    const held = engineLifecyclePresentation({
+      ...operating,
+      heldInspection: {
+        inspectedAt: "2026-12-12T10:04:05.000Z",
+        engineLifecycle: current.engineLifecycle!,
+      },
+    });
+    expect(held.profile).toBe("Colima VM: running");
+    expect(held.selected).toBe("Selected engine: running (colima) · on hold");
+    expect(held.detail).toMatch(
+      /^The rehearsal reset command is running\. Inspection is on hold, so these are the values last checked \S.* VM shutdown waits until it finishes\.$/u,
+    );
+    const unheld = engineLifecyclePresentation(operating);
+    expect(unheld).toEqual({
+      selected: "Engine not inspected during the operation",
+      profile: "VM state on hold",
+      detail:
+        "The rehearsal reset command is running. Inspection resumes afterwards. VM shutdown waits until it finishes.",
+    });
+    expect(unheld.detail).not.toContain("core version");
+    const html = engineLifecycleMarkup(
+      {
+        ...operating,
+        heldInspection: { engineLifecycle: current.engineLifecycle! },
+      },
+      "command:safe",
+      true,
+    );
+    expect(html).toContain("Colima VM: running");
+    expect(html).toContain(" disabled");
+  });
+  it("keeps VM shutdown disabled while editor-started work has not finished", () => {
+    const current = engineSnapshot();
+    const html = engineLifecycleMarkup(
+      current,
+      "command:safe",
+      true,
+      undefined,
+      "Reset sandbox",
+    );
+    expect(html).toContain(" disabled");
+    expect(html).toContain(
+      "Reset sandbox was started from the editor and has not finished. VM shutdown waits until it does.",
+    );
+    expect(engineShutdownUpdateFor(current, undefined, true).canReview).toBe(
+      false,
+    );
+    expect(engineShutdownUpdateFor(current).canReview).toBe(true);
+  });
   it("never enables a busy, unsafe or unknown-activity shutdown and escapes context labels", () => {
     for (const availability of [
       "untrusted",

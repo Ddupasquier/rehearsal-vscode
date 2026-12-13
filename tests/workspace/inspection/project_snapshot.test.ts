@@ -2971,6 +2971,43 @@ describe("capability-aware setup inspection", () => {
     },
   );
 
+  it("leaves the engine unread, not unsupported, when a target-aware Core meets a running operation", async () => {
+    const calls: string[] = [],
+      base = client();
+    const snapshot = await inspectProject({
+      workspaceName: "Busy PostgreSQL",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: {
+        version: async (...args) => ({
+          ...(await base.version(...args)),
+          projectDiscoverySchema: 1,
+          databaseCapabilitiesSchema: 1,
+          engineLifecycleSchema: 1,
+        }),
+        command: async <Data>(
+          request: Parameters<SnapshotClient["command"]>[0],
+        ) => {
+          calls.push(request.expectedCommand);
+          if (request.expectedCommand !== "activity")
+            throw Error("A running operation pauses project inspection.");
+          return envelope("activity", {
+            schemaVersion: 1,
+            state: "busy",
+            operation: {
+              kind: "reset",
+              startedAt: "2026-12-12T10:05:00Z",
+              rehearsalVersion: "0.1.0-rc.4",
+            },
+          }) as { result: ResultEnvelope<Data>; exitCode: number };
+        },
+      },
+    });
+    expect(snapshot.availability).toBe("operation_active");
+    expect(snapshot).not.toHaveProperty("engineLifecycle");
+    expect(calls).toEqual(["activity"]);
+  });
+
   it.each(["postgresql", "supabase"] as const)(
     "accepts actual READY %s server Doctor without a configuration-success row",
     async (service) => {
