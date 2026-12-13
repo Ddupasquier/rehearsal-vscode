@@ -132,6 +132,7 @@ describe("migration review rendering", () => {
   );
 
   it.each([
+    ["waiting", "Waiting first"],
     ["order", "Migration order"],
     ["name", "Name"],
     ["date", "Version prefix"],
@@ -179,6 +180,50 @@ describe("migration review rendering", () => {
     );
     expect(history).not.toContain("Failed in last run");
     expect(history).not.toContain("in the last rehearsal");
+  });
+  it("tells migrations new or edited since the last run from replays", () => {
+    const value = plan();
+    value.candidateCount = 2;
+    value.targets[0]!.entries.push({
+      ...value.targets[0]!.entries[1]!,
+      id: "primary:20260103000000",
+      version: "20260103000000",
+      timestamp: "20260103000000",
+      name: "add_column",
+      filename: "20260103000000_add_column.sql",
+      sha256: "f".repeat(64),
+      order: 2,
+      dependsOn: ["primary:20260102000000"],
+    });
+    const lastRun = (sha256: string) =>
+      migrationReviewMarkup(
+        {
+          ...snapshotFor(value),
+          lastRunMigrations: [
+            {
+              target: "primary",
+              filename: "20260102000000_add_index.sql",
+              sha256,
+            },
+          ],
+        },
+        normalizeWorkspacePreferences(undefined),
+      )!;
+    const replayed = lastRun("d".repeat(64));
+    expect(replayed).toContain(
+      "Applied in the last run; it runs again from the baseline.",
+    );
+    expect(replayed).toContain("New since the last run.");
+    expect(replayed).toContain("1 new or changed since the last run");
+    const edited = lastRun("e".repeat(64));
+    expect(edited).toContain("Changed since the last run.");
+    expect(edited).toContain("2 new or changed since the last run");
+    const unknown = migrationReviewMarkup(
+      snapshotFor(value),
+      normalizeWorkspacePreferences(undefined),
+    )!;
+    expect(unknown).not.toContain("since the last run");
+    expect(unknown).not.toContain("Applied in the last run");
   });
   it("labels applied history while preserving exact current-runtime status", () => {
     const applied = plan();

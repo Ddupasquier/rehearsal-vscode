@@ -71,6 +71,11 @@ export function selectMigrationView<T extends MigrationFilterEntry>(
     return a - b || left.order - right.order;
   };
   const ordered = [...entries].sort((left, right) => {
+    if (filters.sort === "waiting")
+      return (
+        Number(right.status === "candidate") -
+          Number(left.status === "candidate") || left.order - right.order
+      );
     if (filters.sort === "name")
       return (left.sortName ?? left.name)
         .toLowerCase()

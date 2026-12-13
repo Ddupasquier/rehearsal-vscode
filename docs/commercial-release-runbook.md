@@ -39,12 +39,15 @@ existing coverage. Required check names and publication approvals remain unchang
 3. Run `npm run test:lab -- /absolute/path/to/core.tgz` and complete applicable
    real-consumer checks without changing that consumer's tracked files. Retain separate
    native/accessibility, security and manual gates; do not replace them with a green build.
-4. Run the Test Lab release suite with the frozen core artifact and this extension
-   commit. A failing combination of feature, database or migration tool holds the
-   release. After a fix, rerun the whole suite on the candidate you will publish.
-5. Package once with `npm run package:vsix -- --out /absolute/path/to/rehearsal-db-VERSION.vsix`.
-6. Verify that exact file with `npm run verify:vsix -- /absolute/path/to/rehearsal-db-VERSION.vsix`.
+4. Package once with `npm run package:vsix -- --out /absolute/path/to/rehearsal-db-VERSION.vsix`
+   and record its SHA-256. Packaging is not byte-reproducible, so this file is the
+   candidate from here on; never package the commit again for this release.
+5. Verify that exact file with `npm run verify:vsix -- /absolute/path/to/rehearsal-db-VERSION.vsix`.
    Append the previous reviewed VSIX as the second path to verify an upgrade.
+6. Run the Test Lab release suite with the frozen core artifact, this extension commit
+   and that exact VSIX file. A failing combination of feature, database or migration
+   tool holds the release. After a fix, package and verify a new file, then rerun the
+   whole suite on it.
 7. Confirm clean install, upgrade, rollback, uninstall, and offline behavior. Reuse
    exact-artifact evidence where still valid; missing required acceptance remains open.
 8. Record extension/core versions, SHA-256 values, supported platforms, limitations and

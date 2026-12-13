@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   shell: undefined as string | undefined,
   confirm: vi.fn(),
   error: vi.fn(),
+  progress: vi.fn(),
   read: vi.fn(),
   binding: vi.fn(),
   shutdown: vi.fn(),
@@ -122,8 +123,10 @@ vi.mock("vscode", () => ({
     showInformationMessage: mocks.confirm,
     showErrorMessage: mocks.error,
     createTerminal: mocks.terminal,
-    withProgress: async (_options: unknown, task: Function) =>
-      task({}, { onCancellationRequested: () => ({ dispose() {} }) }),
+    withProgress: async (options: unknown, task: Function) => {
+      mocks.progress(options);
+      return task({}, { onCancellationRequested: () => ({ dispose() {} }) });
+    },
   },
   EventEmitter: class {
     event = () => ({ dispose() {} });
@@ -2294,7 +2297,14 @@ describe("reviewed resource actions", () => {
     await launch;
     await vi.advanceTimersByTimeAsync(1_000);
     // Core still shows it running: the next action reports that and starts nothing.
+    mocks.progress.mockClear();
     await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    // The click answers at once while Core is asked whether it finished.
+    expect(mocks.progress).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Checking whether the last Rehearsal command finished…",
+      }),
+    );
     expect(mocks.terminal).toHaveBeenCalledOnce();
     expect(mocks.warn).toHaveBeenLastCalledWith(
       "Rehearsal terminal dispatch blocked: compatibility command running.",

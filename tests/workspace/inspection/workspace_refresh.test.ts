@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  migrationDirectoriesFrom,
+  migrationRefreshPatterns,
+  MIGRATION_REFRESH_DELAY_MS,
   PROJECT_REFRESH_PATHS,
   projectRefreshPatterns,
   WorkspaceRefreshScheduler,
@@ -86,6 +89,66 @@ describe("project refresh inputs", () => {
   });
 });
 
+describe("migration folder watchers", () => {
+  const root = "/workspace/project";
+  const planFor = (migrationDirectory: unknown) => ({
+    paths: { migrationDirectory },
+  });
+
+  it("names each plan's migration folder relative to the workspace", () => {
+    expect(
+      migrationDirectoriesFrom(
+        root,
+        planFor("/workspace/project/supabase/migrations"),
+      ),
+    ).toEqual(["supabase/migrations"]);
+    expect(
+      migrationDirectoriesFrom(root, {
+        ...planFor("/workspace/project/db/migrations"),
+        targets: [
+          { plan: planFor("/workspace/project/db/migrations") },
+          { plan: planFor("/workspace/project/publication/migrations") },
+        ],
+      }),
+    ).toEqual(["db/migrations", "publication/migrations"]);
+  });
+
+  it.each([
+    ["the workspace root", "/workspace/project"],
+    ["a folder outside the workspace", "/workspace/other/migrations"],
+    ["a parent folder", "/workspace"],
+    ["a relative path", "supabase/migrations"],
+    ["a control character", "/workspace/project/mig\nrations"],
+    ["a non-string", 42],
+  ])("leaves out %s", (_label, directory) => {
+    expect(migrationDirectoriesFrom(root, planFor(directory))).toEqual([]);
+  });
+
+  it("ignores malformed plans and bounds the folder count", () => {
+    for (const plan of [
+      null,
+      undefined,
+      "plan",
+      [],
+      { paths: null },
+      { targets: "plans" },
+      { targets: [null, { plan: null }, {}] },
+    ])
+      expect(migrationDirectoriesFrom(root, plan)).toEqual([]);
+    const targets = Array.from({ length: 20 }, (_, index) => ({
+      plan: planFor(`/workspace/project/target-${index}`),
+    }));
+    expect(migrationDirectoriesFrom(root, { targets })).toHaveLength(16);
+  });
+
+  it("watches everything under each folder with glob syntax escaped", () => {
+    expect(
+      migrationRefreshPatterns(["supabase/migrations", "db/[v1]{a}*?"]),
+    ).toEqual(["supabase/migrations/**", "db/[[]v1[]][{]a[}][*][?]/**"]);
+    expect(migrationRefreshPatterns(undefined)).toEqual([]);
+  });
+});
+
 describe("WorkspaceRefreshScheduler", () => {
   it("coalesces an install's related writes into one trailing refresh", async () => {
     vi.useFakeTimers();
@@ -103,6 +166,20 @@ describe("WorkspaceRefreshScheduler", () => {
 
     expect(refresh).toHaveBeenCalledOnce();
     expect(refresh).toHaveBeenCalledWith("blendcalc");
+    scheduler.dispose();
+  });
+
+  it("waits for a longer pause when a migration file is being written", async () => {
+    vi.useFakeTimers();
+    const refresh = vi
+      .fn<(workspaceKey: string) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const scheduler = new WorkspaceRefreshScheduler(refresh, 900);
+    scheduler.schedule("project", MIGRATION_REFRESH_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(MIGRATION_REFRESH_DELAY_MS - 1);
+    expect(refresh).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(refresh).toHaveBeenCalledExactlyOnceWith("project");
     scheduler.dispose();
   });
 

@@ -481,6 +481,58 @@ describe("last failed migration inspection", () => {
     }
   });
 
+  it("keeps what the last saved run took and the plan's migration folders", async () => {
+    const passed = () => {
+      const saved = savedRun(newShape);
+      return {
+        ...saved,
+        result: { ...saved.result, outcome: "passed", failure: null },
+      };
+    };
+    const base = client();
+    const snapshot = await inspectProject({
+      workspaceName: "fixture",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: {
+        ...base,
+        async version(...args: Parameters<SnapshotClient["version"]>) {
+          return { ...(await base.version(...args)), version: "2.10.0" };
+        },
+        async command<Data>(options: Parameters<SnapshotClient["command"]>[0]) {
+          const execution =
+            options.expectedCommand === "result"
+              ? envelope("result", passed())
+              : await base.command<Data>(options);
+          const data =
+            options.expectedCommand === "explain"
+              ? {
+                  ...(execution.result.data as object),
+                  paths: {
+                    migrationDirectory: "/workspace/supabase/migrations",
+                  },
+                }
+              : execution.result.data;
+          return {
+            ...execution,
+            result: { ...execution.result, data, rehearsalVersion: "2.10.0" },
+          } as never;
+        },
+      },
+    });
+    expect(snapshot.availability).toBe("ready");
+    expect(snapshot.lastFailedMigration).toBeUndefined();
+    expect(snapshot.lastRunMigrations).toEqual([
+      { target: "primary", filename: failedFile, sha256: "b".repeat(64) },
+    ]);
+    expect(snapshot.migrationDirectories).toEqual(["supabase/migrations"]);
+    const unreadable = await inspectWith("2.10.0", () =>
+      savedRun({ ...newShape, statement: 0 }),
+    );
+    expect(unreadable.lastRunMigrations).toBeUndefined();
+    expect(unreadable.migrationDirectories).toEqual([]);
+  });
+
   it("does not ask a Core older than 2.7.0 for a saved result", async () => {
     const calls: string[] = [];
     const snapshot = await inspectWith(
@@ -2918,6 +2970,43 @@ describe("capability-aware setup inspection", () => {
       expect(calls).toEqual(["activity", "discover", "doctor", "activity"]);
     },
   );
+
+  it("leaves the engine unread, not unsupported, when a target-aware Core meets a running operation", async () => {
+    const calls: string[] = [],
+      base = client();
+    const snapshot = await inspectProject({
+      workspaceName: "Busy PostgreSQL",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: {
+        version: async (...args) => ({
+          ...(await base.version(...args)),
+          projectDiscoverySchema: 1,
+          databaseCapabilitiesSchema: 1,
+          engineLifecycleSchema: 1,
+        }),
+        command: async <Data>(
+          request: Parameters<SnapshotClient["command"]>[0],
+        ) => {
+          calls.push(request.expectedCommand);
+          if (request.expectedCommand !== "activity")
+            throw Error("A running operation pauses project inspection.");
+          return envelope("activity", {
+            schemaVersion: 1,
+            state: "busy",
+            operation: {
+              kind: "reset",
+              startedAt: "2026-12-12T10:05:00Z",
+              rehearsalVersion: "0.1.0-rc.4",
+            },
+          }) as { result: ResultEnvelope<Data>; exitCode: number };
+        },
+      },
+    });
+    expect(snapshot.availability).toBe("operation_active");
+    expect(snapshot).not.toHaveProperty("engineLifecycle");
+    expect(calls).toEqual(["activity"]);
+  });
 
   it.each(["postgresql", "supabase"] as const)(
     "accepts actual READY %s server Doctor without a configuration-success row",

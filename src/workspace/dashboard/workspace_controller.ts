@@ -272,7 +272,7 @@ export const renderWorkspaceController = (
         const applyMigrationView = () => {
           const scope = currentViewScope();
           const status = migrationStatus?.value ?? "all";
-          const sort = migrationSort?.value ?? "order";
+          const sort = migrationSort?.value ?? "waiting";
           const selection=selectMigrationView(migrationRows.map(row=>({row,name:String(row.dataset.name),sortName:row.dataset.sortName,target:String(row.dataset.target),status:String(row.dataset.status),version:String(row.dataset.version),...(row.dataset.nativeKind==='knex'?{nativeIdentity:{kind:'knex',name:String(row.dataset.nativeName)}}:row.dataset.nativeWhen?{nativeIdentity:{when:Number(row.dataset.nativeWhen),idx:Number(row.dataset.nativeIdx),tag:String(row.dataset.nativeTag)}}:row.dataset.nativeHash?{nativeIdentity:{kind:"prisma8",migrationHash:String(row.dataset.nativeHash),to:String(row.dataset.nativeTo)}}:{}),order:Number(row.dataset.order),hasWarning:row.dataset.warning==='warnings'})),{query:migrationSearch?.value??'',targets:scope.targets,status,sort,from:migrationFrom?.value??'',to:migrationTo?.value??'',warning:migrationWarning?.value??'all'});
           const visibleRows=new Set(selection.visible.map(entry=>entry.row));
           const list = document.querySelector("#migration-list");
