@@ -174,7 +174,13 @@ exports.run = async () => {
       folder.uri.toString(),
     );
     phase = "rendered-graph";
-    const nativeRows = rows.map((row) => ({
+    // The Migrations list opens sorted Waiting first: candidates before the rest, each
+    // group in migration order.
+    const waiting = rows.filter((row) => row.status === "candidate");
+    const nativeRows = [
+      ...waiting,
+      ...rows.filter((row) => !waiting.includes(row)),
+    ].map((row) => ({
       filename: row.filename,
       hash: row.nativeIdentity.migrationHash,
       to: row.nativeIdentity.to,
