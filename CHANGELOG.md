@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — Live migration counts and failed-migration names
 
 - The Migrations list opens with **Waiting first**: the migrations waiting to run come
   before the rest, each group in migration order, so a single pending migration no
@@ -41,7 +41,7 @@
   run and the statement or line the database reported. The Migrations list marks that
   candidate, and Overview's next step reads "Fix _file_, then rehearse again" until
   the file changes. The status bar tooltip names the statement or line too. Supabase
-  failures need a Core that names the failed file. SQL stays withheld.
+  failures need Core 2.11.0 or later. SQL stays withheld.
 
 ## 1.3.0 — Knex migrations
 
