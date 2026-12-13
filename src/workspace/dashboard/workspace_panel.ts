@@ -1341,7 +1341,13 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
       const shutdownState = this.actions.engineShutdownStateFor?.(workspaceKey);
       if (snapshot.engineLifecycle !== undefined || shutdownState !== undefined)
         void panel.webview.postMessage(
-          engineShutdownUpdateFor(snapshot, shutdownState),
+          engineShutdownUpdateFor(
+            snapshot,
+            shutdownState,
+            this.actions
+              .activityFor(workspaceKey)
+              .some(({ outcome }) => outcome === "running"),
+          ),
         );
       void panel.webview.postMessage({
         type: "inspectionUpdated",

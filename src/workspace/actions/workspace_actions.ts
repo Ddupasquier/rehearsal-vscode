@@ -1557,6 +1557,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
   private async dispatchBlocker(
     folder: vscode.WorkspaceFolder,
     workspaceKey: string,
+    visible = false,
   ): Promise<
     | {
         readonly terminal: vscode.Terminal;
@@ -1567,6 +1568,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     const activity = await this.reconcileFallbackTerminals(
       folder,
       workspaceKey,
+      visible,
     );
     const terminal = this.ownedTerminals(workspaceKey).find(
       (owned) =>
@@ -1599,7 +1601,9 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     label: string,
     request: DispatchRequest,
   ): Promise<boolean> {
-    const blocker = await this.dispatchBlocker(folder, workspaceKey);
+    // A click answers at once, even when Core must first say whether the last
+    // command finished.
+    const blocker = await this.dispatchBlocker(folder, workspaceKey, true);
     if (!blocker) return false;
     await this.reportNotStarted(
       workspaceKey,
@@ -1763,6 +1767,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
   private async reconcileFallbackTerminals(
     folder: vscode.WorkspaceFolder,
     workspaceKey: string,
+    visible = false,
   ): Promise<ActivityData | null> {
     const pending = this.ownedTerminals(workspaceKey).filter(
       (terminal) =>
@@ -1773,8 +1778,8 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
     if (!pending.length || this.disposed || !vscode.workspace.isTrusted)
       return null;
     let activity: ActivityData;
-    try {
-      activity = parseActivityData(
+    const read = async () =>
+      parseActivityData(
         (
           await runRehearsalJson<unknown>({
             workspaceRoot: folder.uri.fsPath,
@@ -1784,6 +1789,16 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
           })
         ).result.data,
       );
+    try {
+      activity = visible
+        ? await vscode.window.withProgress(
+            {
+              location: vscode.ProgressLocation.Notification,
+              title: "Checking whether the last Rehearsal command finished…",
+            },
+            read,
+          )
+        : await read();
     } catch {
       return null;
     }

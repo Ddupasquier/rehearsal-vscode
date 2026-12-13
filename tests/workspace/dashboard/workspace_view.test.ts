@@ -2100,6 +2100,118 @@ describe("Rehearsal workspace document", () => {
         );
     },
   );
+  it("shows the last environment values, labeled as held, while an operation holds the lock", () => {
+    const ready = readySnapshot();
+    const html = renderWorkspaceDocument(
+      {
+        workspaceName: "Active project",
+        workspaceRoot: "/synthetic",
+        availability: "operation_active",
+        activity: {
+          schemaVersion: 1,
+          state: "busy",
+          operation: {
+            kind: "reset",
+            startedAt: "2026-12-12T10:05:00.000Z",
+            rehearsalVersion: "2.10.0",
+          },
+        },
+        heldInspection: {
+          inspectedAt: "2026-12-12T10:04:05.000Z",
+          runtime: ready.runtime!,
+          resources: ready.resources!,
+          baseline: ready.baseline!,
+        },
+      },
+      assets,
+      "runtime",
+    );
+    const environments =
+      html.match(
+        /<section id="runtime"[\s\S]*?(?=<section id="data-auth")/u,
+      )?.[0] ?? "";
+    expect(environments).toMatch(
+      /The rehearsal reset command is running\. Inspection is on hold, so this page shows the values last checked \S.*; it is checked again when the operation finishes\./u,
+    );
+    expect(environments).toContain("View operation progress");
+    expect(environments).toContain("<h2>stopped · on hold</h2>");
+    expect(environments).toContain(">1 target</span>");
+    expect(environments).toContain('data-summary-target="primary"');
+    expect(environments).toContain("20261010T000000Z-aaaaaaaaaaaa");
+    expect(environments).toContain(
+      "Environment controls return when the operation finishes and the project is checked again.",
+    );
+    expect(environments).not.toContain("local-resource-manager");
+    expect(environments).not.toContain("Reset or remove disposable resources");
+  });
+  it.each([
+    [
+      "operation_active",
+      "busy",
+      "The rehearsal run command is running. Inspection is on hold; this page is checked again when the operation finishes.",
+    ],
+    [
+      "operation_attention",
+      "stale",
+      "An interrupted rehearsal run command still holds the project lock. Inspection is on hold; this page is checked again when the operation finishes.",
+    ],
+  ] as const)(
+    "says Environments panels are checked again when nothing was held (%s)",
+    (availability, state, sentence) => {
+      const html = renderWorkspaceDocument(
+        {
+          workspaceName: "Active project",
+          workspaceRoot: "/synthetic",
+          availability,
+          activity: {
+            schemaVersion: 1,
+            state,
+            operation: {
+              kind: "run",
+              startedAt: "2026-12-12T10:05:00.000Z",
+              rehearsalVersion: "2.10.0",
+            },
+          },
+        },
+        assets,
+        "runtime",
+      );
+      const environments =
+        html.match(
+          /<section id="runtime"[\s\S]*?(?=<section id="data-auth")/u,
+        )?.[0] ?? "";
+      expect(environments).toContain(sentence);
+      expect(environments).toContain("<h2>On hold</h2>");
+      expect(environments).toContain(
+        "Database targets are checked again when the operation finishes.",
+      );
+      expect(environments).toContain(
+        "Containers and Docker capacity are checked again when the operation finishes.",
+      );
+      expect(environments).toContain(
+        "Baseline versions are checked again when the operation finishes.",
+      );
+      expect(environments).not.toContain("Unavailable");
+    },
+  );
+  it("ignores held values once the project is inspected again", () => {
+    const ready = readySnapshot();
+    const html = renderWorkspaceDocument(
+      {
+        ...ready,
+        heldInspection: { runtime: { state: "running", targets: [] } },
+      },
+      assets,
+      "runtime",
+    );
+    const environments =
+      html.match(
+        /<section id="runtime"[\s\S]*?(?=<section id="data-auth")/u,
+      )?.[0] ?? "";
+    expect(environments).toContain("<h2>stopped</h2>");
+    expect(environments).not.toContain("on hold");
+    expect(environments).not.toContain("Inspection is on hold");
+  });
   it("retains inspection loading guidance while rechecking an active-operation snapshot", () => {
     const html = renderWorkspaceDocument(
       {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Panels during an operation**: while a command holds the project lock, Environments
+  and the engine panel keep the values last checked before it started, marked on hold
+  with their time, instead of showing them as unavailable or the engine as unsupported.
+  Environment controls return when the project is checked again. VM shutdown also waits
+  for a command started from the editor. When an action must first ask Core whether the
+  last command finished, it shows that check, and operation progress names its time as
+  Core's last progress event.
 - **Terminals without shell integration**: when the project's terminal has no VS Code
   shell integration, for example a profile that starts the shell with `-c`, Rehearsal
   follows each command through Core's activity record. The next action no longer waits
