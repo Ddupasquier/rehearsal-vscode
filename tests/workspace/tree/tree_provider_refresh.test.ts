@@ -549,6 +549,57 @@ describe("RehearsalTreeProvider project watchers", () => {
     provider.dispose();
   });
 
+  it("watches the migration folders an inspection names, also while an operation runs", async () => {
+    const key = vscode.folder.uri.toString();
+    const provider = new RehearsalTreeProvider(outputChannel() as never);
+    expect(vscode.watchers.map(({ pattern }) => pattern)).toEqual(
+      PROJECT_REFRESH_PATHS,
+    );
+    inspections.bootstrap.mockResolvedValue(undefined);
+    inspections.inspect.mockResolvedValue({
+      workspaceName: "synthetic",
+      workspaceRoot: vscode.folder.uri.fsPath,
+      availability: "ready",
+      migrationDirectories: ["supabase/migrations", "db/[legacy]"],
+    } satisfies ProjectSnapshot);
+    await provider.refreshWorkspace(key);
+    const active = () =>
+      vscode.watchers
+        .filter(({ dispose }) => dispose.mock.calls.length === 0)
+        .map(({ pattern }) => pattern);
+    expect(active()).toEqual([
+      ...PROJECT_REFRESH_PATHS,
+      "supabase/migrations/**",
+      "db/[[]legacy[]]/**",
+    ]);
+    vi.useFakeTimers();
+    const refresh = vi
+      .spyOn(provider, "refreshWorkspace")
+      .mockResolvedValue(undefined);
+    provider.publishOperationActivity(key, {
+      schemaVersion: 1,
+      state: "busy",
+      operation: {
+        kind: "run",
+        startedAt: "2026-12-12T10:00:00Z",
+        rehearsalVersion: "2.10.0",
+      },
+    });
+    expect(active()).toContain("supabase/migrations/**");
+    vscode.watchers
+      .find(
+        ({ pattern, dispose }) =>
+          pattern === "supabase/migrations/**" &&
+          dispose.mock.calls.length === 0,
+      )
+      ?.create?.();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(refresh).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(key);
+    provider.dispose();
+  });
+
   it("replaces setting-owned watchers, cancels their pending work, and ignores stale callbacks", async () => {
     vi.useFakeTimers();
     const key = vscode.folder.uri.toString();

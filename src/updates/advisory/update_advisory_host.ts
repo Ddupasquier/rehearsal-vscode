@@ -6,6 +6,7 @@ import {
   fetchUpdateMetadata,
   updateAdvisoryStorageKey,
   isPublishedVersion,
+  comparePublishedVersions,
   type PublishedUpdates,
   type UpdateProjectIdentity,
 } from "./update_advisory.js";
@@ -77,6 +78,22 @@ export function createUpdateAdvisory({
           : {}),
       })
     : undefined;
+  // Each project's last release evidence, restated once VS Code accepts an update.
+  const releases = new Map<string, ExtensionReleaseEvidence>();
+  let installedUpdate: string | undefined;
+  const forwardRelease = (key: string, evidence: ExtensionReleaseEvidence) => {
+    if (
+      disposed ||
+      !vscode.workspace.isTrusted ||
+      folder(key)?.uri.scheme !== "file"
+    )
+      return;
+    releases.set(key, evidence);
+    onExtensionRelease?.(
+      key,
+      installedUpdate ? { ...evidence, installedUpdate } : evidence,
+    );
+  };
   const settings = () =>
     prompts ? readAutomaticUpdateSettings() : { extension: false, cli: false };
   type Pending = {
@@ -211,6 +228,14 @@ export function createUpdateAdvisory({
               ))
             )
               continue;
+            if (
+              !installedUpdate ||
+              comparePublishedVersions(job.version, installedUpdate) === 1
+            ) {
+              installedUpdate = job.version;
+              for (const [releaseKey, evidence] of releases)
+                forwardRelease(releaseKey, evidence);
+            }
           } else {
             const selected = folder(key);
             if (
@@ -373,10 +398,7 @@ export function createUpdateAdvisory({
         const policy = settings();
         return policy.extension || policy.cli;
       },
-      extensionRelease: (key, evidence) => {
-        if (vscode.workspace.isTrusted && folder(key)?.uri.scheme === "file")
-          onExtensionRelease?.(key, evidence);
-      },
+      extensionRelease: forwardRelease,
       checking: async (action) =>
         vscode.window.withProgress(
           {
@@ -589,11 +611,13 @@ export function createUpdateAdvisory({
     resumeAutomatic,
     remove: (key: string) => {
       pending.delete(key);
+      releases.delete(key);
       controller.remove(key);
     },
     dispose: () => {
       disposed = true;
       pending.clear();
+      releases.clear();
       prompts?.dispose();
       installer?.dispose();
       controller.dispose();

@@ -150,7 +150,9 @@ together. Historical downloads keep their original terms and checksums.
 Use Marketplace **Update**, a verified GitHub VSIX, or **Rehearsal: Check for
 Updates**. The dashboard's **Extension** badge shows the loaded extension version
 separately from **Core**. Unchecked/offline availability remains unknown; an
-installed update may need a later reload before it becomes the loaded version.
+installed update may need a later reload before it becomes the loaded version. After
+VS Code accepts an update Rehearsal installed, the badge names both, for example
+**Extension 1.1.0 · 1.1.1 installed · reload to use**, until you reload the window.
 From Starter 0.1.33, when a newer CLI or extension release is confirmed, the notice shows both
 versions and links to that release's notes and update instructions. Opening a link
 does not install anything or save automatic-update preferences.
@@ -196,6 +198,19 @@ separate. A running database is not proof of a successful run. Recorded proof is
 historical and does not verify today's configuration or migrations. Database-only
 projects offer **Verify database** without requiring an application.
 
+Saving, adding or removing a file in a migration folder refreshes the dashboard on
+its own once edits pause for three seconds, for folders inside the workspace. The top
+bar shows when the project was last checked. **Refresh** re-reads the configuration,
+migration files, baseline, sandbox status and readiness, and changes nothing.
+
+After a run, each waiting migration says whether it is new since the last run, changed
+since it, or a replay of a file the last run applied: a run restores the baseline and
+applies every migration after it. When nothing is waiting because the sandbox already
+has every migration, **Reset and rehearse all N** runs them again from the baseline.
+
+The Migrations list opens with **Waiting first**: migrations waiting to run, then the
+rest, each group in migration order. Your sort, filters and search are remembered for
+the project. Sorting changes only the display; Core still runs migrations in order.
 Migration checkmarks record your review; they never select, reorder, or exclude
 migrations from execution. Up to 1,000 checked IDs survive refresh. Display
 profiles select targets and an optional browser address; they do not create a
@@ -214,8 +229,10 @@ When Core's saved result names the migration a run failed on, that run's receipt
 the file, its place in the run, such as `migration 14 of 14 for primary`, and the
 statement or line the database reported. The Migrations list marks the candidate, and
 Overview's next step tells you to fix that file, then rehearse again, until you change
-it. SQL stays withheld. Core 2.10.0 and earlier name only PostgreSQL and SQLite
-files, without the position, statement or line.
+it. SQL stays withheld. Core 2.10.0 and earlier name only plain SQL PostgreSQL and
+SQLite files, without the position, statement or line. Prisma Migrate and Drizzle
+apply migrations with their own tools and give Core no file, so their failed runs
+name none.
 
 During a hands-on session, Overview distinguishes opening, running, and closing
 when Core provides phase evidence. Missing evidence says **Sandbox session open**.
@@ -265,7 +282,8 @@ With Core 2.7.0 or later, the status bar shows the last saved result from
 
 - **passed** or **failed**: the saved file is the version that was last rehearsed.
   The tooltip names the migration or step that failed, and the statement or line
-  when Core reports one.
+  when Core reports one. When Core names no file, as for Prisma 7 and Drizzle, every
+  migration in the failed run shows that run's failure without blaming one.
 - **changed since last run**: the saved file differs from the version that was
   rehearsed.
 - **not rehearsed**: the file is a candidate but has not been rehearsed yet, or the

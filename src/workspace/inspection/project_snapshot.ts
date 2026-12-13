@@ -59,6 +59,11 @@ import {
   SAVED_RESULT_MINIMUM_CORE_VERSION,
 } from "../../migrations/file/migration_file.js";
 import {
+  lastRunMigrationsFrom,
+  type LastRunMigration,
+} from "../../migrations/review/last_run.js";
+import { migrationDirectoriesFrom } from "./workspace_refresh.js";
+import {
   lastFailedMigrationFrom,
   type LastFailedMigration,
 } from "../../migrations/failures/failed_migration.js";
@@ -124,6 +129,10 @@ export interface ProjectSnapshot {
   readonly activity?: ActivityData;
   /** The file Core's last saved run failed on, read during inspection. */
   readonly lastFailedMigration?: LastFailedMigration;
+  /** What Core's last saved `run` applied, to tell new files from replays. */
+  readonly lastRunMigrations?: readonly LastRunMigration[];
+  /** Workspace-relative migration folders from Core's plan, watched for changes. */
+  readonly migrationDirectories?: readonly string[];
   /** Last engine and environment evidence, shown as held during an operation. */
   readonly heldInspection?: HeldInspection;
   readonly readiness?: {
@@ -1226,15 +1235,17 @@ export const inspectProject = async ({
       ...(savedResult ? [savedResult.result] : []),
     ]);
     let lastFailedMigration: LastFailedMigration | undefined;
+    let lastRunMigrations: readonly LastRunMigration[] | undefined;
     try {
-      lastFailedMigration =
+      const saved =
         savedResult?.result.status === "success"
-          ? lastFailedMigrationFrom(
-              parseSavedRunResult(savedResult.result.data),
-            )
-          : undefined;
+          ? parseSavedRunResult(savedResult.result.data)
+          : null;
+      lastFailedMigration = lastFailedMigrationFrom(saved);
+      lastRunMigrations = lastRunMigrationsFrom(saved);
     } catch {
       lastFailedMigration = undefined;
+      lastRunMigrations = undefined;
     }
     const finalActivity = parseActivityData(finalActivityExecution.result.data);
     if (finalActivity.state !== "idle") {
@@ -1490,6 +1501,11 @@ export const inspectProject = async ({
         : {}),
       activity: finalActivity,
       ...(lastFailedMigration ? { lastFailedMigration } : {}),
+      ...(lastRunMigrations ? { lastRunMigrations } : {}),
+      migrationDirectories: migrationDirectoriesFrom(
+        workspaceRoot,
+        explain.result.data,
+      ),
       ...(observedEngine ? { engineLifecycle: observedEngine } : {}),
       ...discoverySnapshot,
       configPath: safeWorkspaceRelativePath(
