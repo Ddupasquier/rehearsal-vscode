@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { runInNewContext } from "node:vm";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
   mkdtemp,
@@ -22,6 +22,9 @@ import {
   parseNativeEditorAcceptanceArguments,
   assertInstalledPrismaEditorManifest,
 } from "../../scripts/native/verify-native-prisma-editor.js";
+// The verifiers require real paths, and macOS's default temporary folder sits
+// behind the /var symlink, so every fixture starts from the resolved folder.
+const temporaryRoot = realpathSync(tmpdir());
 const args = () => [
   "--vsix=/approved/input/editor.vsix",
   `--vsix-sha=${"a".repeat(64)}`,
@@ -282,7 +285,7 @@ describe("closed native companion scenario dispatch", () => {
     "utf8",
   );
   it("accepts the launcher Knex configuration and dispatches only its existing native review companion", async () => {
-    const root = await mkdtemp(join(tmpdir(), "knex-companion-config-"));
+    const root = await mkdtemp(join(temporaryRoot, "knex-companion-config-"));
     try {
       const evidence = join(root, "evidence");
       await mkdir(evidence);
@@ -370,7 +373,9 @@ describe("closed native companion scenario dispatch", () => {
     }
   });
   it("refuses unknown and path-like scenarios before selecting any companion", async () => {
-    const root = await mkdtemp(join(tmpdir(), "unknown-companion-config-"));
+    const root = await mkdtemp(
+      join(temporaryRoot, "unknown-companion-config-"),
+    );
     try {
       const configPath = join(root, "config.json");
       for (const scenario of [
@@ -601,7 +606,7 @@ describe("real-consumer selected-input preservation", () => {
   const fixture = async (
     run: (root: string, workspace: string) => Promise<void>,
   ) => {
-    const root = await mkdtemp(join(tmpdir(), "consumer-native-input-")),
+    const root = await mkdtemp(join(temporaryRoot, "consumer-native-input-")),
       workspace = join(root, "consumer");
     try {
       await mkdir(workspace);

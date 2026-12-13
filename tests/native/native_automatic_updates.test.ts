@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFile, spawn } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
   mkdtemp,
@@ -35,6 +36,9 @@ import {
   updateProcessState,
 } from "../../src/updates/automatic/extension_update_reservation.js";
 
+// The verifiers require real paths, and macOS's default temporary folder sits
+// behind the /var symlink, so every fixture starts from the resolved folder.
+const temporaryRoot = realpathSync(tmpdir());
 const nativeRequire = createRequire(__filename);
 const ui = nativeRequire("../../scripts/native/native-update-ui.cjs") as {
   notificationButtonProbe(label: string): string;
@@ -1155,7 +1159,7 @@ describe("native updater exact-input and installed-byte boundaries", () => {
       ).toThrow();
   });
   it("compares actual payload contents, extra files and native manifest bytes", async () => {
-    const root = await mkdtemp(join(tmpdir(), "native-update-payload-"));
+    const root = await mkdtemp(join(temporaryRoot, "native-update-payload-"));
     const expected = join(root, "archive/extension"),
       installed = join(root, "installed");
     try {
@@ -1265,7 +1269,7 @@ describe("owned workbench UI refusal", () => {
 async function workerFixture(
   phase: "preparing" | "installer-dispatched" | "live",
 ) {
-  const root = await mkdtemp(join(tmpdir(), "native-update-worker-"));
+  const root = await mkdtemp(join(temporaryRoot, "native-update-worker-"));
   const runtimeRoot = join(root, "runtime"),
     storagePath = join(root, "storage"),
     loadedPath = join(root, "installed");
@@ -1412,7 +1416,9 @@ describe("production-written native crash-state fixtures", () => {
     "refuses %s storage before writing a reservation",
     async (kind) => {
       const fixture = await workerFixture("preparing");
-      const outside = await mkdtemp(join(tmpdir(), "native-update-outside-"));
+      const outside = await mkdtemp(
+        join(temporaryRoot, "native-update-outside-"),
+      );
       try {
         if (kind === "escaped") fixture.config.storagePath = outside;
         else {
