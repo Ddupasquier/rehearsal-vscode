@@ -12,6 +12,8 @@ import { overviewItemAccessibilityLabel, overviewItems } from "./tree_model.js";
 import type { OverviewItem } from "./tree_model.js";
 import {
   projectRefreshPatterns,
+  migrationRefreshPatterns,
+  MIGRATION_REFRESH_DELAY_MS,
   WorkspaceRefreshScheduler,
 } from "../inspection/workspace_refresh.js";
 
@@ -131,6 +133,8 @@ export class RehearsalTreeProvider
   private readonly inspectionChanges =
     new vscode.EventEmitter<InspectionUpdate>();
   private readonly snapshots = new Map<string, ProjectSnapshot>();
+  /** From the last full inspection; activity-only snapshots keep the folders watched. */
+  private readonly migrationDirectories = new Map<string, readonly string[]>();
   private readonly loadingWorkspaces = new Set<string>();
   private readonly controllers = new Map<string, AbortController>();
   private readonly workspaceWatchers = new Map<
@@ -437,6 +441,10 @@ export class RehearsalTreeProvider
     }
     this.controllers.delete(key);
     this.snapshots.set(key, snapshot);
+    if (snapshot.migrationDirectories) {
+      this.migrationDirectories.set(key, snapshot.migrationDirectories);
+      this.syncWorkspaceWatchers();
+    }
     this.setInspectionState(key, "idle");
     this.snapshotChanges.fire({ workspaceKey: key, snapshot });
     this.output.appendLine(
@@ -498,6 +506,9 @@ export class RehearsalTreeProvider
     for (const key of this.snapshots.keys()) {
       if (!active.has(key)) this.snapshots.delete(key);
     }
+    for (const key of this.migrationDirectories.keys()) {
+      if (!active.has(key)) this.migrationDirectories.delete(key);
+    }
     for (const key of this.loadingWorkspaces) {
       if (!active.has(key)) this.loadingWorkspaces.delete(key);
     }
@@ -532,11 +543,15 @@ export class RehearsalTreeProvider
     }
     for (const folder of folders) {
       const key = folder.uri.toString();
-      const patterns = projectRefreshPatterns(
+      const projectPatterns = projectRefreshPatterns(
         vscode.workspace
           .getConfiguration("rehearsal", folder.uri)
           .get<unknown>("configPath", ""),
       );
+      const patterns = [
+        ...projectPatterns,
+        ...migrationRefreshPatterns(this.migrationDirectories.get(key)),
+      ];
       const previous = this.workspaceWatchers.get(key);
       if (
         previous?.patterns.length === patterns.length &&
@@ -549,13 +564,17 @@ export class RehearsalTreeProvider
         watchers: [] as vscode.FileSystemWatcher[],
       };
       this.workspaceWatchers.set(key, subscription);
-      for (const pattern of patterns) {
+      for (const [index, pattern] of patterns.entries()) {
         const watcher = vscode.workspace.createFileSystemWatcher(
           new vscode.RelativePattern(folder, pattern),
         );
+        const delay =
+          index < projectPatterns.length
+            ? undefined
+            : MIGRATION_REFRESH_DELAY_MS;
         const changed = () => {
           if (this.workspaceWatchers.get(key) === subscription) {
-            this.refreshScheduler.schedule(key);
+            this.refreshScheduler.schedule(key, delay);
           }
         };
         watcher.onDidChange(changed);

@@ -1,5 +1,6 @@
 import { supportsOfflineInspection } from "../../runtime/reports/command_capabilities_contract.js";
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
+import { appliedToSandboxCount } from "../../migrations/review/last_run.js";
 import { engineShutdownAvailable } from "../../runtime/engines/engine_lifecycle_view.js";
 import { isPublishedVersion } from "../../updates/advisory/update_advisory.js";
 import type { TerminalShellFamily } from "../../runtime/transport/platform_runtime.js";
@@ -351,6 +352,22 @@ export const workspaceActionPlan = (
       if (!snapshot.candidates || snapshot.availability !== "ready")
         return null;
       if (snapshot.candidates.count === 0) {
+        // Nothing waits because the sandbox has every migration after the
+        // baseline; run restores the baseline and applies them all again.
+        const applied = appliedToSandboxCount(snapshot.migrationReview);
+        if (applied > 0)
+          return terminalPlan(
+            snapshot,
+            id,
+            `Reset and rehearse all ${applied}`,
+            "Restore the verified baseline, apply every migration after it again, and run verification.",
+            ["run", `--confirm-candidates=${snapshot.candidates.digest}`],
+            {
+              title: `Reset and rehearse all ${applied} migration${applied === 1 ? "" : "s"}?`,
+              detail: `None are waiting because the sandbox already has them. Rehearsal will reset only this project's disposable runtime to its verified baseline, then apply the same ${applied === 1 ? "migration" : `${applied} migrations`} again (candidate set ${snapshot.candidates.digest.slice(0, 12)}).`,
+              confirmLabel: "Reset and Rehearse",
+            },
+          );
         return terminalPlan(
           snapshot,
           id,
