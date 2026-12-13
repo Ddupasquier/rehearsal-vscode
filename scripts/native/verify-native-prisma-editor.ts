@@ -771,6 +771,10 @@ async function drive(
         ),
         true,
       );
+      // Select the whole query with this host's own shortcut. On macOS that is Cmd+A,
+      // and a synthesized key event reaches no menu, so it carries the editing command
+      // the menu would run; Ctrl+A there only moves the caret.
+      const macOS = process.platform === "darwin";
       for (const type of ["keyDown", "keyUp"])
         await send(
           "Input.dispatchKeyEvent",
@@ -779,10 +783,19 @@ async function drive(
             key: "a",
             code: "KeyA",
             windowsVirtualKeyCode: 65,
-            modifiers: 2,
+            modifiers: macOS ? 4 : 2,
+            ...(macOS && type === "keyDown" ? { commands: ["selectAll"] } : {}),
           },
           context.session,
         );
+      assert.equal(
+        await evaluate(
+          context,
+          "(()=>{const input=document.getElementById('migration-search');return input.selectionStart===0&&input.selectionEnd===input.value.length&&input.value.length>0;})()",
+        ),
+        true,
+        "The search query was not selected before it was cleared.",
+      );
       for (const type of ["keyDown", "keyUp"])
         await send(
           "Input.dispatchKeyEvent",
