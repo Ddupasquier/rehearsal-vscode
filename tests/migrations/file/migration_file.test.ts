@@ -403,18 +403,14 @@ describe("Rehearse This Migration decision", () => {
       },
     });
 
-    it("offers to rehearse all applied migrations again", () => {
+    it("offers to rehearse the applied migrations again", () => {
       expect(
         decideRehearseFile({
           snapshot: applied,
           relativePath: path,
           sha256: sha("b"),
         }),
-      ).toEqual({
-        kind: "applied",
-        filename: "20261202000000_add_index.sql",
-        count: 2,
-      });
+      ).toEqual({ kind: "applied", filename: "20261202000000_add_index.sql" });
     });
 
     it("asks for a fresh inspection when the applied file was edited", () => {

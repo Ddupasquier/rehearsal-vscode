@@ -360,7 +360,7 @@ describe("Rehearse This Migration", () => {
       undefined,
       {
         confirmationNote:
-          "20261202000000_add_index.sql is already applied to the sandbox, so no migration is waiting. To rehearse it again, Rehearsal resets the sandbox and runs all 2 migrations after the baseline.",
+          "20261202000000_add_index.sql is already applied to the sandbox.",
       },
     );
     controller.dispose();

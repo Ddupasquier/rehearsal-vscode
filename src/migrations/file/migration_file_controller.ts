@@ -200,15 +200,13 @@ export class MigrationFileController implements vscode.Disposable {
         );
         return;
       case "applied":
+        // The Reset and rehearse confirmation explains the reset and the count.
         await this.actions.runWorkspace(
           workspaceKey,
           "runRehearsal",
           undefined,
           {
-            confirmationNote:
-              decision.count > 1
-                ? `${decision.filename} is already applied to the sandbox, so no migration is waiting. To rehearse it again, Rehearsal resets the sandbox and runs all ${decision.count} migrations after the baseline.`
-                : `${decision.filename} is already applied to the sandbox, so no migration is waiting. To rehearse it again, Rehearsal resets the sandbox and runs it from the baseline.`,
+            confirmationNote: `${decision.filename} is already applied to the sandbox.`,
           },
         );
         return;

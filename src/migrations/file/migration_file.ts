@@ -1,6 +1,5 @@
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
 import { failurePoint } from "../failures/failed_migration.js";
-import { appliedToSandboxCount } from "../review/last_run.js";
 
 /**
  * Match an open migration file to the project's candidates and to Rehearsal's
@@ -218,11 +217,7 @@ export type RehearseFileDecision =
       readonly position: number;
       readonly count: number;
     }
-  | {
-      readonly kind: "applied";
-      readonly filename: string;
-      readonly count: number;
-    }
+  | { readonly kind: "applied"; readonly filename: string }
   | { readonly kind: "stale"; readonly filename: string }
   | { readonly kind: "not_candidate" }
   | { readonly kind: "not_ready" };
@@ -276,11 +271,7 @@ const decideAppliedFile = (
   if (!entry) return { kind: "not_candidate" };
   if (entry.sha256 !== fileSha256)
     return { kind: "stale", filename: entry.filename };
-  return {
-    kind: "applied",
-    filename: entry.filename,
-    count: appliedToSandboxCount(snapshot.migrationReview),
-  };
+  return { kind: "applied", filename: entry.filename };
 };
 
 export type MigrationFileState =
