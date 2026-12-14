@@ -102,12 +102,13 @@ describe("held inspection evidence", () => {
     ).toBeUndefined();
   });
 
+  // Loading covers the re-check right after Core reports the operation ended.
   it.each([
     ["operation_active", true],
     ["operation_attention", true],
+    ["loading", true],
     ["ready", false],
     ["error", false],
-    ["loading", false],
   ] as const)("applies held values while %s: %s", (availability, applies) => {
     const held = heldInspectionFrom(inspected)!;
     expect(

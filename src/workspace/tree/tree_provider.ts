@@ -269,7 +269,16 @@ export class RehearsalTreeProvider
     } catch {
       activity = undefined;
     }
-    if (activity?.state === "idle") return;
+    // Idle reports that a followed operation ended. Until the re-check that
+    // follows replaces it, show that record instead of the last busy one.
+    // An idle record never replaces an inspected snapshot.
+    const ended = activity?.state === "idle";
+    if (
+      ended &&
+      previous.availability !== "operation_active" &&
+      previous.availability !== "operation_attention"
+    )
+      return;
     const held = activity ? heldInspectionFrom(previous) : undefined;
     const snapshot: ProjectSnapshot = {
       workspaceName: previous.workspaceName,
@@ -285,9 +294,11 @@ export class RehearsalTreeProvider
       availability:
         activity?.state === "busy"
           ? "operation_active"
-          : activity
-            ? "operation_attention"
-            : "error",
+          : ended
+            ? "loading"
+            : activity
+              ? "operation_attention"
+              : "error",
       ...(held ? { heldInspection: held } : {}),
       ...(activity
         ? { activity }
@@ -303,7 +314,8 @@ export class RehearsalTreeProvider
           }),
     };
     this.snapshots.set(workspaceKey, snapshot);
-    if (activity) {
+    // An ended record leaves the re-check that follows it running.
+    if (activity && !ended) {
       // A newer public activity observation invalidates any inspection begun
       // before it. Its eventual ready/error result must not replace safe state.
       this.controllers.get(workspaceKey)?.abort();

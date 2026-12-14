@@ -207,6 +207,7 @@ After a run, each waiting migration says whether it is new since the last run, c
 since it, or a replay of a file the last run applied: a run restores the baseline and
 applies every migration after it. When nothing is waiting because the sandbox already
 has every migration, **Reset and rehearse all N** runs them again from the baseline.
+Overview's next step offers it too.
 
 The Migrations list opens with **Waiting first**: migrations waiting to run, then the
 rest, each group in migration order. Your sort, filters and search are remembered for
@@ -258,13 +259,14 @@ Live monitoring reads Core's activity every two seconds for five minutes. A comm
 without shell integration is then read every 15 seconds for up to an hour. Reaching
 a limit does not stop or reset the application or mark the check failed.
 
-While a command holds the project lock, inspection waits for it. Environments and
-the engine panel keep the values last checked before it started, including the
-application's local address, marked **on hold** with the time they were read, and
-their controls return when the project is checked again. Operation progress shows
-when Core last reported progress, in local time. When Rehearsal must
-first ask Core whether a terminal's last command finished, the next action shows that
-check while it runs.
+While a command holds the project lock, inspection waits for it. Environments,
+Overview's Database tile and the engine panel keep the values last checked before it
+started, including the application's local address, marked **on hold** with the time
+they were read, and their controls return when the project is checked again. Operation
+progress shows when Core last reported progress, in local time. When Core reports the
+command ended, Activity stops showing it as running while that check runs. When
+Rehearsal must first ask Core whether a terminal's last command finished, the next
+action shows that check while it runs.
 
 ### Rehearse a migration from its file
 
@@ -281,8 +283,9 @@ the project again before the confirmation. Plain SQL
 folders, Prisma 7 migrations and Drizzle migrations are supported. Use Overview for
 Prisma 8 compiled graphs.
 
-With Core 2.7.0 or later, the status bar shows the last saved result from
-`rehearsal result`:
+With Core 2.7.0 or later, the status bar shows the open migration's result from the
+last rehearsal that included it, read through `rehearsal result`. A later reset or
+verify does not replace it while VS Code stays open:
 
 - **passed** or **failed**: the saved file is the version that was last rehearsed.
   The tooltip names the migration or step that failed, and the statement or line
@@ -290,8 +293,8 @@ With Core 2.7.0 or later, the status bar shows the last saved result from
   migration in the failed run shows that run's failure without blaming one.
 - **changed since last run**: the saved file differs from the version that was
   rehearsed.
-- **not rehearsed**: the file is a candidate but has not been rehearsed yet, or the
-  last rehearsal was cancelled.
+- **not rehearsed**: the file is a candidate but has not been rehearsed yet, or since
+  the last reset, or the last rehearsal was cancelled.
 
 With no migration open, the status bar shows the project's last run, verify or reset.
 It updates after runs started here or in a terminal. Select it to open the dashboard.
@@ -344,7 +347,9 @@ If the file changes during review, close it, refresh, and review the current
 source. Saved and unsaved edits remain yours; no automatic overwrite occurs.
 
 Environments shows Core-owned resources and available CPU, memory, disk, and
-retention evidence. **Local Resources** separates environments, volumes, shared
+retention evidence. **Sandbox maintenance** (Preview cleanup, Reset sandbox and
+Discard runtime) follows this project's database targets, above the machine-wide
+inventory. **Local Resources** separates environments, volumes, shared
 images, and other projects' read-only containers. Search and sort apply to the
 whole inventory. Each list has independent paging (5, 10, or 25 cards). Bulk
 selection selects eligible images on the current page; off-page selections remain

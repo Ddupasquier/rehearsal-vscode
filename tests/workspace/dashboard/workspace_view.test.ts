@@ -2157,6 +2157,55 @@ describe("Rehearsal workspace document", () => {
     );
     expect(environments).not.toContain("local-resource-manager");
     expect(environments).not.toContain("Reset or remove disposable resources");
+    const overview =
+      html.match(
+        /<section id="overview"[\s\S]*?(?=<section id="setup")/u,
+      )?.[0] ?? "";
+    expect(overview).toContain("<span>Database</span>");
+    expect(overview).toContain("<strong>stopped · on hold</strong>");
+    expect(overview).toMatch(
+      /Database inspection resumes after the operation; last checked \S/u,
+    );
+    expect(overview).not.toContain("Not inspected");
+  });
+  it("shows the ended operation and held values while the project is checked again", () => {
+    const ready = readySnapshot();
+    const html = renderWorkspaceDocument(
+      {
+        workspaceName: "Active project",
+        workspaceRoot: "/synthetic",
+        availability: "loading",
+        activity: { schemaVersion: 1, state: "idle", operation: null },
+        heldInspection: {
+          inspectedAt: "2026-12-12T10:04:05.000Z",
+          runtime: ready.runtime!,
+        },
+      },
+      assets,
+      "activity",
+    );
+    const environments =
+      html.match(
+        /<section id="runtime"[\s\S]*?(?=<section id="data-auth")/u,
+      )?.[0] ?? "";
+    const activity = html.match(/<section id="activity"[\s\S]*/u)?.[0] ?? "";
+    expect(environments).toContain("<h2>stopped · on hold</h2>");
+    expect(activity).not.toContain("Current operation");
+    expect(activity).not.toContain(">Running<");
+  });
+  it("puts Sandbox maintenance above the machine-wide resource inventory", () => {
+    const html = renderWorkspaceDocument(readySnapshot(), assets, "runtime");
+    const environments =
+      html.match(
+        /<section id="runtime"[\s\S]*?(?=<section id="data-auth")/u,
+      )?.[0] ?? "";
+    const maintenance = environments.indexOf(
+      "Reset or remove disposable resources",
+    );
+    expect(maintenance).toBeGreaterThan(
+      environments.indexOf("Database targets"),
+    );
+    expect(maintenance).toBeLessThan(environments.indexOf("Local resources"));
   });
   it.each([
     [
@@ -2543,6 +2592,14 @@ describe("Rehearsal workspace document", () => {
     expect(html).toContain(">Reset and rehearse all 2</a>");
     expect(html).toContain(
       "The sandbox already has all 2 migrations after the baseline. Reset and rehearse restores the baseline and applies them again.",
+    );
+    const overview =
+      html.match(
+        /<section id="overview"[\s\S]*?(?=<section id="setup")/u,
+      )?.[0] ?? "";
+    expect(overview).toContain(">Reset and rehearse all 2</a>");
+    expect(overview).toContain(
+      "Reset and rehearse applies all 2 migrations again from the baseline.",
     );
     expect(html).not.toContain(">Create sandbox<");
     expect(html).not.toContain(">Apply without reset<");

@@ -339,6 +339,17 @@ export const migrationFileState = ({
     : null;
 };
 
+/**
+ * The result a migration file's status reads. Core saves only the latest
+ * command, so a later reset or verify replaces the last rehearsal; the open
+ * file keeps showing that rehearsal's result instead.
+ */
+export const resultForMigrationFile = (
+  latest: SavedRunResult | null,
+  lastRehearsal: SavedRunResult | null,
+): SavedRunResult | null =>
+  latest?.migrations.length ? latest : (lastRehearsal ?? latest);
+
 export interface StatusPresentation {
   readonly text: string;
   readonly tooltip: string;
@@ -396,7 +407,9 @@ export const presentMigrationFileState = (
       const cancelled = state.result?.outcome === "cancelled";
       const detail = cancelled
         ? `The last rehearsal including ${name} was cancelled.`
-        : `${name} has not been rehearsed yet.`;
+        : state.result?.command === "reset"
+          ? `${name} has not been rehearsed since the last reset.`
+          : `${name} has not been rehearsed yet.`;
       return {
         text: "$(circle-outline) Rehearsal: not rehearsed",
         tooltip: `${detail}\n${OPEN_HINT}`,
