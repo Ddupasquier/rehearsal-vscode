@@ -180,11 +180,17 @@ exports.run = async () => {
       to: row.nativeIdentity.to,
       status: row.status,
     }));
+    // The Migrations list opens sorted Waiting first: candidates before the rest, each
+    // group in migration order. The plan and this test's result keep migration order.
+    const displayedRows = [
+      ...nativeRows.filter((row) => row.status === "candidate"),
+      ...nativeRows.filter((row) => row.status !== "candidate"),
+    ];
     await writeJson(config.phasePath, {
       state: "ready",
       migrationKind: "prisma8",
       workspaceName: latest.workspaceName,
-      nativeRows,
+      nativeRows: displayedRows,
       searchHash: candidate.nativeIdentity.migrationHash,
     });
     await wait(async () => {

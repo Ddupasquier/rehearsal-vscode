@@ -22,6 +22,8 @@ status.
   [compatibility limits](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
 - Rehearse changes, verify a database, or open a hands-on application session.
 - Rehearse a migration from its file and see its last result in the status bar.
+- See which plain SQL migration a failed run stopped on, its place in the run and the
+  statement or line the database reported.
 - Browse baselines, compare environment evidence, and export redacted reports.
 - Inspect local resources and preview cleanup before confirming changes.
 - Use SQLite file workflows without a container VM.
