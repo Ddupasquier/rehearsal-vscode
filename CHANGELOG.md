@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1 — Dashboard after a baseline draft
 
 - After a baseline draft, the dashboard no longer fails its project check with
   "Operation kind is unsupported" until 20 more operations have run. Core records a
