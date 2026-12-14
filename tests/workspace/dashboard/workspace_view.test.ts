@@ -834,7 +834,12 @@ describe("truthful command, proof and next-step presentation", () => {
     expect(changedHtml).toContain(
       "not verification of changed configuration or migrations",
     );
-    expect(changedHtml).toContain("Review your pending migration");
+    expect(changedHtml).toContain("Review your pending migration<");
+    const twoPending = renderWorkspaceDocument(
+      { ...changed, candidates: { ...changed.candidates!, count: 2 } },
+      assets,
+    );
+    expect(twoPending).toContain("Review your pending migrations<");
   });
   it("does not advertise recorded proof as current success during an unsafe activity state", () => {
     const current = recordedPass();
@@ -2122,6 +2127,7 @@ describe("Rehearsal workspace document", () => {
           runtime: ready.runtime!,
           resources: ready.resources!,
           baseline: ready.baseline!,
+          applicationUrl: "http://localhost:5175",
         },
       },
       assets,
@@ -2136,6 +2142,13 @@ describe("Rehearsal workspace document", () => {
     );
     expect(environments).toContain("View operation progress");
     expect(environments).toContain("<h2>stopped · on hold</h2>");
+    expect(environments).toContain(
+      "<dt>URL</dt><dd>http://localhost:5175 · on hold</dd>",
+    );
+    expect(environments).toContain(
+      'id="application-url" type="url" value="http://localhost:5175"',
+    );
+    expect(environments).not.toContain("Enter the terminal's local address");
     expect(environments).toContain(">1 target</span>");
     expect(environments).toContain('data-summary-target="primary"');
     expect(environments).toContain("20261010T000000Z-aaaaaaaaaaaa");

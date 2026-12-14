@@ -259,9 +259,10 @@ without shell integration is then read every 15 seconds for up to an hour. Reach
 a limit does not stop or reset the application or mark the check failed.
 
 While a command holds the project lock, inspection waits for it. Environments and
-the engine panel keep the values last checked before it started, marked **on hold**
-with the time they were read, and their controls return when the project is checked
-again. Operation progress shows when Core last reported progress. When Rehearsal must
+the engine panel keep the values last checked before it started, including the
+application's local address, marked **on hold** with the time they were read, and
+their controls return when the project is checked again. Operation progress shows
+when Core last reported progress, in local time. When Rehearsal must
 first ask Core whether a terminal's last command finished, the next action shows that
 check while it runs.
 
@@ -272,8 +273,11 @@ bar, or right-click a `.sql` file in the Explorer. Rehearsal checks that the sav
 file is one of the project's pending candidates. It then shows the same **Run
 Rehearsal** confirmation as Overview, with a note naming the file and its position.
 Rehearsal always runs the complete ordered candidate set with its exact digest,
-never one file alone. Save edits first. If the file changed after the last
-inspection, Rehearsal inspects the project again before the confirmation. Plain SQL
+never one file alone. If the file is already applied to the sandbox because the last
+run passed, nothing is waiting; Rehearsal offers the same **Reset and rehearse all N**
+confirmation as the Migrations page, which restores the baseline and runs them again.
+Save edits first. If the file changed after the last inspection, Rehearsal inspects
+the project again before the confirmation. Plain SQL
 folders, Prisma 7 migrations and Drizzle migrations are supported. Use Overview for
 Prisma 8 compiled graphs.
 

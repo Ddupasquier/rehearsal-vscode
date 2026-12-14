@@ -69,6 +69,26 @@ describe("held inspection evidence", () => {
     ).toEqual(held);
   });
 
+  it("keeps the last application address", () => {
+    const held = heldInspectionFrom({
+      ...inspected,
+      applicationUrl: "http://localhost:5175",
+    })!;
+    expect(held.applicationUrl).toBe("http://localhost:5175");
+    expect(
+      heldInspectionFrom({ ...busy("run"), heldInspection: held })
+        ?.applicationUrl,
+    ).toBe("http://localhost:5175");
+    expect(
+      heldInspectionFrom({
+        workspaceName: "fixture",
+        workspaceRoot: "/workspace",
+        availability: "ready",
+        applicationUrl: "http://localhost:3000",
+      }),
+    ).toEqual({ applicationUrl: "http://localhost:3000" });
+  });
+
   it("holds nothing without engine or environment evidence", () => {
     expect(heldInspectionFrom(undefined)).toBeUndefined();
     expect(heldInspectionFrom(busy("run"))).toBeUndefined();

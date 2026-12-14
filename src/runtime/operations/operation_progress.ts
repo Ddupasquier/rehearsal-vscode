@@ -451,12 +451,24 @@ const duration = (milliseconds: number): string => {
     ? `${seconds}s`
     : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 };
+/** Local time for people; the exact UTC timestamp stays in `datetime`. */
+const localTime = (iso: string, format: Intl.DateTimeFormatOptions): string =>
+  `<time datetime="${iso}">${html(new Date(iso).toLocaleString([], format))}</time>`;
+const LAST_EVENT_FORMAT: Intl.DateTimeFormatOptions = {
+  dateStyle: "medium",
+  timeStyle: "medium",
+};
+const EVENT_FORMAT: Intl.DateTimeFormatOptions = {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+};
 const progressMarkup = (
   progress: OperationProgressSnapshot,
   live: boolean,
-): string => `<dl class="detail-list"><div><dt>Elapsed at inspection</dt><dd>${duration(progress.elapsedMilliseconds)}</dd></div><div><dt>${live ? "Current phase" : "Last recorded phase"}</dt><dd>${progress.currentStage ? html(phaseLabels[progress.currentStage.phase]) : progress.state === "completed" ? "All recorded phases finished" : "No phase evidence available"}</dd></div>${progress.currentStage ? `<div><dt>Target</dt><dd>${html(progress.currentStage.target ?? "Project-wide")}</dd></div><div><dt>Phase elapsed</dt><dd>${duration(progress.currentStage.durationMilliseconds)}</dd></div>` : ""}<div><dt>Last progress event from Core</dt><dd><time datetime="${progress.updatedAt}">${progress.updatedAt}</time></dd></div></dl>
+): string => `<dl class="detail-list"><div><dt>Elapsed at inspection</dt><dd>${duration(progress.elapsedMilliseconds)}</dd></div><div><dt>${live ? "Current phase" : "Last recorded phase"}</dt><dd>${progress.currentStage ? html(phaseLabels[progress.currentStage.phase]) : progress.state === "completed" ? "All recorded phases finished" : "No phase evidence available"}</dd></div>${progress.currentStage ? `<div><dt>Target</dt><dd>${html(progress.currentStage.target ?? "Project-wide")}</dd></div><div><dt>Phase elapsed</dt><dd>${duration(progress.currentStage.durationMilliseconds)}</dd></div>` : ""}<div><dt>Last progress event from Core</dt><dd>${localTime(progress.updatedAt, LAST_EVENT_FORMAT)}</dd></div></dl>
   <details class="technical-details"><summary>${progress.completedStages.length} recorded successful stages${progress.truncated.stages ? " · earlier stages omitted" : ""}</summary><ol>${progress.completedStages.map((item) => `<li>${html(phaseLabels[item.phase])} · ${html(item.target ?? "Project-wide")} · ${duration(item.durationMilliseconds)}</li>`).join("") || "<li>No successful stage completion was recorded.</li>"}</ol></details>
-  <details class="technical-details"><summary>Safe structured events${progress.truncated.events ? " · earlier events omitted" : ""}</summary><ol>${progress.events.map((item) => `<li><time datetime="${item.at}">${item.at}</time> · ${eventLabels[item.code]}${item.phase ? `: ${html(phaseLabels[item.phase])}` : ""}${item.target ? ` · ${html(item.target)}` : ""}</li>`).join("") || "<li>No event evidence is available.</li>"}</ol><p>Only fixed event codes and public phase/target metadata are included. Raw commands, errors, logs, paths and environment values are never rendered.</p></details>`;
+  <details class="technical-details"><summary>Safe structured events${progress.truncated.events ? " · earlier events omitted" : ""}</summary><ol>${progress.events.map((item) => `<li>${localTime(item.at, EVENT_FORMAT)} · ${eventLabels[item.code]}${item.phase ? `: ${html(phaseLabels[item.phase])}` : ""}${item.target ? ` · ${html(item.target)}` : ""}</li>`).join("") || "<li>No event evidence is available.</li>"}</ol><p>Only fixed event codes and public phase/target metadata are included. Raw commands, errors, logs, paths and environment values are never rendered.</p></details>`;
 
 const failedMigrationMarkup = (failed: LastFailedMigration): string => {
   const point = failurePoint(failed);

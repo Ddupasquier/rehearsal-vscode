@@ -199,6 +199,19 @@ export class MigrationFileController implements vscode.Disposable {
           },
         );
         return;
+      case "applied":
+        await this.actions.runWorkspace(
+          workspaceKey,
+          "runRehearsal",
+          undefined,
+          {
+            confirmationNote:
+              decision.count > 1
+                ? `${decision.filename} is already applied to the sandbox, so no migration is waiting. To rehearse it again, Rehearsal resets the sandbox and runs all ${decision.count} migrations after the baseline.`
+                : `${decision.filename} is already applied to the sandbox, so no migration is waiting. To rehearse it again, Rehearsal resets the sandbox and runs it from the baseline.`,
+          },
+        );
+        return;
       case "stale":
         void vscode.window.showInformationMessage(
           `${name} changed while Rehearsal was checking it. Save it, then try again.`,

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Rehearse This Migration after a passing run** offers **Reset and rehearse all N**
+  instead of saying the file is not pending. The sandbox already has every migration,
+  so rehearsing one again restores the baseline and runs them all, as the Migrations
+  page does.
+- The dashboard now follows VS Code's own **Reduce Motion** setting
+  (`workbench.reduceMotion`), not only the operating system's: the page transition,
+  the spinner and the navigation chevron stop moving.
+- While a command holds the project lock, the Application card keeps its last local
+  address marked on hold instead of asking for the terminal's address.
+- Activity shows Core's last progress event and the event list in local time instead
+  of UTC timestamps.
+- Overview reads "Review your pending migrations" when more than one is waiting.
+
 ## 1.4.1 — Dashboard after a baseline draft
 
 - After a baseline draft, the dashboard no longer fails its project check with

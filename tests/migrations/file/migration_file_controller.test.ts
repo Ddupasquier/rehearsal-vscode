@@ -305,6 +305,67 @@ describe("Rehearse This Migration", () => {
     controller.dispose();
   });
 
+  it("offers to reset and rehearse all again after the file passed in the sandbox", async () => {
+    const sha256 = digest(migrationBytes);
+    const appliedEntry = (filename: string, fileSha256: string) => ({
+      id: filename,
+      target: "primary",
+      name: filename,
+      filename,
+      sha256: fileSha256,
+      order: 1,
+      status: "applied_to_current_runtime",
+      required: false,
+      dependsOn: [],
+      warnings: [],
+      selectionReason: "",
+    });
+    const passed = {
+      ...snapshotWith(sha256),
+      candidates: {
+        count: 0,
+        digest: "d".repeat(64),
+        files: [],
+        targets: [
+          { name: "primary", configPath: "rehearsal.config.mjs", count: 0 },
+        ],
+      },
+      migrationReview: {
+        schemaVersion: 1,
+        candidateSha256: "d".repeat(64),
+        candidateCount: 0,
+        selection: "complete-ordered-suffix",
+        targets: [
+          {
+            name: "primary",
+            provider: "postgresql",
+            baselineGenerationId: "g",
+            candidateSha256: "d".repeat(64),
+            entries: [
+              appliedEntry("20261201000000_add_orders.sql", "a".repeat(64)),
+              appliedEntry("20261202000000_add_index.sql", sha256),
+            ],
+          },
+        ],
+      },
+    };
+    const { command, actions, controller } = setup({
+      snapshot: passed as never,
+    });
+    await command(new vscode.Uri(migrationPath));
+    expect(vscode.module.window.showInformationMessage).not.toHaveBeenCalled();
+    expect(actions.runWorkspace).toHaveBeenCalledWith(
+      workspaceKey,
+      "runRehearsal",
+      undefined,
+      {
+        confirmationNote:
+          "20261202000000_add_index.sql is already applied to the sandbox, so no migration is waiting. To rehearse it again, Rehearsal resets the sandbox and runs all 2 migrations after the baseline.",
+      },
+    );
+    controller.dispose();
+  });
+
   it("explains a file that is not a pending candidate and offers the dashboard", async () => {
     const { command, actions, controller } = setup();
     const other = "/workspace/shop/supabase/migrations/20261101000000_old.sql";

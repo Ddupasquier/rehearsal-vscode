@@ -1,5 +1,6 @@
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
 import { failurePoint } from "../failures/failed_migration.js";
+import { appliedToSandboxCount } from "../review/last_run.js";
 
 /**
  * Match an open migration file to the project's candidates and to Rehearsal's
@@ -217,6 +218,11 @@ export type RehearseFileDecision =
       readonly position: number;
       readonly count: number;
     }
+  | {
+      readonly kind: "applied";
+      readonly filename: string;
+      readonly count: number;
+    }
   | { readonly kind: "stale"; readonly filename: string }
   | { readonly kind: "not_candidate" }
   | { readonly kind: "not_ready" };
@@ -238,7 +244,7 @@ export const decideRehearseFile = ({
     pathMatchesMigration(relativePath, filename),
   );
   const candidate = files[index];
-  if (!candidate) return { kind: "not_candidate" };
+  if (!candidate) return decideAppliedFile(snapshot, relativePath, fileSha256);
   if (candidate.sha256 !== null && candidate.sha256 !== fileSha256)
     return { kind: "stale", filename: candidate.filename };
   return {
@@ -246,6 +252,34 @@ export const decideRehearseFile = ({
     filename: candidate.filename,
     position: index + 1,
     count: snapshot.candidates.count,
+  };
+};
+
+/**
+ * After a run, nothing waits: the sandbox already has every migration after the
+ * baseline. Rehearsing one of them again means resetting and running them all,
+ * which the dashboard offers as "Reset and rehearse all N".
+ */
+const decideAppliedFile = (
+  snapshot: ProjectSnapshot,
+  relativePath: string,
+  fileSha256: string,
+): RehearseFileDecision => {
+  if (snapshot.candidates?.count !== 0) return { kind: "not_candidate" };
+  const entry = snapshot.migrationReview?.targets
+    .flatMap(({ entries }) => entries)
+    .find(
+      ({ filename, status }) =>
+        status === "applied_to_current_runtime" &&
+        pathMatchesMigration(relativePath, filename),
+    );
+  if (!entry) return { kind: "not_candidate" };
+  if (entry.sha256 !== fileSha256)
+    return { kind: "stale", filename: entry.filename };
+  return {
+    kind: "applied",
+    filename: entry.filename,
+    count: appliedToSandboxCount(snapshot.migrationReview),
   };
 };
 
