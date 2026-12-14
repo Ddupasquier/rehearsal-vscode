@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- After a baseline draft, the dashboard no longer fails its project check with
+  "Operation kind is unsupported" until 20 more operations have run. Core records a
+  draft in the project's recent operation history, and the extension now accepts it.
+
 ## 1.4.0 — Live migration counts and failed-migration names
 
 - The Migrations list opens with **Waiting first**: the migrations waiting to run come
