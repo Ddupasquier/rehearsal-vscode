@@ -44,6 +44,30 @@ const { shouldRetainNativeEditor } =
 const execute = promisify(execFile),
   sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const nativeObservationBudgetMs = 180000;
+/**
+ * Each frame probe answers within this bound or counts as no match for that poll, so one
+ * unresponsive frame (a hidden or frozen webview) cannot hold a wait past its budget.
+ */
+export const nativeFrameProbeTimeoutMs = 5000;
+/**
+ * The first candidate, in discovery order, whose probe resolves to true. Candidates are
+ * probed together; a rejected probe is no match.
+ */
+export async function firstMatchingCandidate<T>(
+  candidates: readonly T[],
+  probe: (candidate: T) => Promise<unknown>,
+): Promise<T | undefined> {
+  const matches = await Promise.all(
+    candidates.map((candidate) =>
+      probe(candidate).then(
+        (value) => value === true,
+        () => false,
+      ),
+    ),
+  );
+  const index = matches.indexOf(true);
+  return index < 0 ? undefined : candidates[index];
+}
 /** Locate a control behind native DETAILS only; inactive hidden pages stay excluded. */
 export const nativeControlProbe = (
   selector: string,
@@ -389,14 +413,35 @@ async function drive(
     >(),
     contexts = new Map<string, { id: number; session: string }>(),
     sessions = new Set<string>();
-  const send = (method: string, params: object = {}, sessionId?: string) =>
+  const send = (
+    method: string,
+    params: object = {},
+    sessionId?: string,
+    timeoutMs?: number,
+  ) =>
     new Promise<any>((resolveResult, reject) => {
       if (signal.aborted || ws.readyState !== WebSocket.OPEN) {
         reject(Error("Owned CDP closed."));
         return;
       }
       const id = ++next;
-      pending.set(id, { resolve: resolveResult, reject });
+      // A bounded request settles as a refusal once its time is up; a late answer is dropped.
+      const timer =
+        timeoutMs === undefined
+          ? undefined
+          : setTimeout(() => {
+              if (pending.delete(id)) reject(Error("Owned CDP timed out."));
+            }, timeoutMs);
+      pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolveResult(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
       ws.send(
         JSON.stringify({
           id,
@@ -436,12 +481,14 @@ async function drive(
   const evaluate = async (
     context: { id: number; session: string },
     expression: string,
+    timeoutMs?: number,
   ) =>
     (
       await send(
         "Runtime.evaluate",
         { expression, contextId: context.id, returnByValue: true },
         context.session,
+        timeoutMs,
       )
     ).result?.value;
   const discover = async () => {
@@ -455,22 +502,28 @@ async function drive(
         flatten: true,
       });
       sessions.add(target.targetId);
-      await send("Runtime.enable", {}, sessionId);
+      // A frame that never answers keeps its session; its contexts arrive if it wakes.
+      await send(
+        "Runtime.enable",
+        {},
+        sessionId,
+        nativeFrameProbeTimeoutMs,
+      ).catch(() => {});
     }
   };
+  /** The first frame whose document answers true, without waiting on frozen frames. */
+  const firstContext = async (expression: string) => {
+    await discover();
+    return firstMatchingCandidate([...contexts.values()], (context) =>
+      evaluate(context, expression, nativeFrameProbeTimeoutMs),
+    );
+  };
   const find = async (selector: string, allowClosedDetails = false) =>
-    waitOwned(async () => {
-      await discover();
-      for (const context of contexts.values())
-        if (
-          await evaluate(
-            context,
-            nativeControlProbe(selector, workspaceName, allowClosedDetails),
-          ).catch(() => false)
-        )
-          return context;
-      return undefined;
-    });
+    waitOwned(() =>
+      firstContext(
+        nativeControlProbe(selector, workspaceName, allowClosedDetails),
+      ),
+    );
   const key = async (context: { session: string }) => {
     for (const type of ["keyDown", "keyUp"])
       await send(
@@ -568,18 +621,13 @@ async function drive(
     observePhase("ui-update-consent");
     // First-use consent is a real isolated-user choice, never a fabricated Memento value.
     // Startup includes the genuine initial project scan; share the existing outer budget.
-    const consent = await waitOwned(async () => {
-      await discover();
-      for (const context of contexts.values())
-        if (
-          await evaluate(
-            context,
-            "[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].some(node=>node.textContent.includes('Allow optional Rehearsal update checks?'))",
-          ).catch(() => false)
-        )
-          return context;
-      return undefined;
-    }, nativeObservationBudgetMs);
+    const consent = await waitOwned(
+      () =>
+        firstContext(
+          "[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].some(node=>node.textContent.includes('Allow optional Rehearsal update checks?'))",
+        ),
+      nativeObservationBudgetMs,
+    );
     assert.equal(
       await evaluate(
         consent,
@@ -882,25 +930,24 @@ async function drive(
     observePhase("ui-source-control");
     const sourceSelector = `[data-open-migration-insight="${phase.findingId}"]`;
     await find(sourceSelector, true);
-    if (phase.consumerReview === true)
-      await writeFile(
-        join(root, "ui-source-ready.json"),
-        JSON.stringify({
-          state: "source-control-ready",
-          findingId: phase.findingId,
-        }),
-        { mode: 0o600, flag: "wx" },
-      );
+    // Every review times source opening from this handshake, not from its own start.
+    await writeFile(
+      join(root, "ui-source-ready.json"),
+      JSON.stringify({
+        state: "source-control-ready",
+        findingId: phase.findingId,
+      }),
+      { mode: 0o600, flag: "wx" },
+    );
     await activate(sourceSelector);
-    if (phase.consumerReview === true)
-      await writeFile(
-        join(root, "ui-source-dispatched.json"),
-        JSON.stringify({
-          state: "source-activation-dispatched",
-          findingId: phase.findingId,
-        }),
-        { mode: 0o600, flag: "wx" },
-      );
+    await writeFile(
+      join(root, "ui-source-dispatched.json"),
+      JSON.stringify({
+        state: "source-activation-dispatched",
+        findingId: phase.findingId,
+      }),
+      { mode: 0o600, flag: "wx" },
+    );
     await waitOwned(async () => {
       try {
         return (
@@ -942,7 +989,10 @@ async function drive(
       );
     }
   } catch (error) {
-    await screenshot("prisma-failure").catch(() => {});
+    // The failure capture is bounded too, so the original error always surfaces.
+    await Promise.race([screenshot("prisma-failure"), delay(15000)]).catch(
+      () => {},
+    );
     throw error;
   } finally {
     for (const context of contexts.values())
@@ -950,6 +1000,7 @@ async function drive(
         "Runtime.releaseObjectGroup",
         { objectGroup: "prisma-listeners" },
         context.session,
+        nativeFrameProbeTimeoutMs,
       ).catch(() => {});
     signal.removeEventListener("abort", abort);
     ws.close();

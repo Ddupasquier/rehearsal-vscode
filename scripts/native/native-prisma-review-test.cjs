@@ -12,14 +12,31 @@ const {
   writeJson,
 } = require("./native-editor-reads.cjs");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
-async function wait(check) {
-  const end = Date.now() + 60000;
-  while (Date.now() < end) {
+async function wait(check, budgetMs = 60000) {
+  const end = Date.now() + budgetMs;
+  for (;;) {
     if (await check()) return;
+    if (Date.now() >= end) break;
     await delay(100);
   }
   throw Error("Native migration observation incomplete.");
 }
+/**
+ * Times opening the reviewed source from the UI driver's handshake, as the real-consumer
+ * review does: up to ninety seconds for the driver to find the finding's control, then
+ * sixty seconds from there for its activation and the opened document together. Slow
+ * UI driving before the click no longer uses up the opening budget.
+ */
+const observeReviewSource = async (ready, dispatched, document, phase) => {
+  phase("source-control-ready");
+  await wait(ready, 90000);
+  const deadline = Date.now() + 60000;
+  phase("source-activation-dispatch");
+  await wait(dispatched, Math.max(0, deadline - Date.now()));
+  phase("source-document-observation");
+  await wait(document, Math.max(0, deadline - Date.now()));
+};
+exports.observeReviewSource = observeReviewSource;
 const diagnosticCodes = new Set([
   "platform_unsupported",
   "package_missing",
@@ -587,8 +604,28 @@ exports.run = async () => {
       await writeJson(config.phasePath, { state: "finding-ready" });
       phase = "static-finding";
     }
-    await wait(
+    const driverSignal = (name, state) => async () => {
+      try {
+        const value = JSON.parse(
+          (
+            await readRegular(path.join(config.root, name), 4096)
+          ).bytes.toString("utf8"),
+        );
+        return value.state === state && value.findingId === findingId;
+      } catch (error) {
+        // Absent, or still being written by the driver.
+        if (error.code === "ENOENT" || error instanceof SyntaxError)
+          return false;
+        throw error;
+      }
+    };
+    await observeReviewSource(
+      driverSignal("ui-source-ready.json", "source-control-ready"),
+      driverSignal("ui-source-dispatched.json", "source-activation-dispatched"),
       () => vscode.window.activeTextEditor?.document.uri.fsPath === exact.path,
+      (value) => {
+        phase = value;
+      },
     );
     const editor = vscode.window.activeTextEditor;
     assert.equal(editor.document.isDirty, false);

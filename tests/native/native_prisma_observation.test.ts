@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { knexPlan } from "../migrations/native/knex_fixture.js";
-import { parseNativeEditorAcceptanceArguments } from "../../scripts/native/verify-native-prisma-editor.js";
+import {
+  firstMatchingCandidate,
+  parseNativeEditorAcceptanceArguments,
+} from "../../scripts/native/verify-native-prisma-editor.js";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -149,4 +152,113 @@ it("native launcher admits only explicit Knex review mode and preserves real-con
       "real-consumer",
     ),
   ).toThrow();
+});
+
+describe("review source opening is timed from the UI driver's handshake", () => {
+  const fixture = () => {
+    let clock = 0;
+    const api: {
+      observeReviewSource?: (
+        ready: () => Promise<boolean>,
+        dispatched: () => Promise<boolean>,
+        document: () => boolean,
+        phase: (value: string) => void,
+      ) => Promise<void>;
+    } = {};
+    runInNewContext(source, {
+      exports: api,
+      Date: { now: () => clock },
+      require: (name: string) =>
+        name === "node:timers/promises"
+          ? {
+              setTimeout: async (ms: number) => {
+                clock += ms;
+              },
+            }
+          : name === "vscode" || name.startsWith("./")
+            ? {}
+            : nativeRequire(name),
+    });
+    return { observe: api.observeReviewSource!, now: () => clock };
+  };
+  it("accepts an opening after slow UI driving, which the fixed window refused", async () => {
+    const f = fixture(),
+      phases: string[] = [];
+    await expect(
+      f.observe(
+        async () => f.now() >= 45000,
+        async () => f.now() >= 46000,
+        () => f.now() >= 70000,
+        (value) => phases.push(value),
+      ),
+    ).resolves.toBeUndefined();
+    expect(phases).toEqual([
+      "source-control-ready",
+      "source-activation-dispatch",
+      "source-document-observation",
+    ]);
+    expect(f.now()).toBe(70000);
+  });
+  it("fails in the phase that stalled, within its bounded budget", async () => {
+    const missing = fixture(),
+      missingPhases: string[] = [];
+    await expect(
+      missing.observe(
+        async () => false,
+        async () => true,
+        () => true,
+        (value) => missingPhases.push(value),
+      ),
+    ).rejects.toThrow("Native migration observation incomplete.");
+    expect(missingPhases).toEqual(["source-control-ready"]);
+    expect(missing.now()).toBe(90000);
+    const late = fixture(),
+      latePhases: string[] = [];
+    await expect(
+      late.observe(
+        async () => late.now() >= 10000,
+        async () => late.now() >= 30000,
+        () => late.now() >= 75000,
+        (value) => latePhases.push(value),
+      ),
+    ).rejects.toThrow("Native migration observation incomplete.");
+    // Activation and the opened document share sixty seconds from the handshake.
+    expect(latePhases).toEqual([
+      "source-control-ready",
+      "source-activation-dispatch",
+      "source-document-observation",
+    ]);
+    expect(late.now()).toBe(70000);
+  });
+});
+
+describe("bounded frame probes", () => {
+  it("returns the first match in discovery order and treats refusals as no match", async () => {
+    const order: string[] = [];
+    const settle = (name: string, value: unknown, ms: number) =>
+      new Promise((resolve) =>
+        setTimeout(() => {
+          order.push(name);
+          resolve(value);
+        }, ms),
+      );
+    expect(
+      await firstMatchingCandidate(["a", "b", "c", "d"], (name) =>
+        name === "a"
+          ? Promise.reject(Error("timed out"))
+          : name === "b"
+            ? settle("b", true, 20)
+            : name === "c"
+              ? settle("c", true, 1)
+              : settle("d", "true", 1),
+      ),
+    ).toBe("b");
+    expect(order).toEqual(["c", "d", "b"]);
+    expect(
+      await firstMatchingCandidate(["x"], () => Promise.resolve(false)),
+    ).toBeUndefined();
+    expect(await firstMatchingCandidate([], () => Promise.resolve(true))).toBe(
+      undefined,
+    );
+  });
 });
