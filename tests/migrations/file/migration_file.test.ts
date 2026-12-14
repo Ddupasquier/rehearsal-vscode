@@ -9,6 +9,7 @@ import {
   pathMatchesMigration,
   presentMigrationFileState,
   presentProjectResult,
+  resultForMigrationFile,
   type SavedRunResult,
 } from "../../../src/migrations/file/migration_file.js";
 import type { ProjectSnapshot } from "../../../src/workspace/inspection/project_snapshot.js";
@@ -565,6 +566,36 @@ describe("migration file state", () => {
     })!;
     expect(state.kind).toBe("not_rehearsed");
     expect(presentMigrationFileState(state).tooltip).toContain("was cancelled");
+  });
+
+  it("reads the last rehearsal for a file after a reset or verify replaces it", () => {
+    const run = saved();
+    const reset: SavedRunResult = {
+      ...saved(),
+      command: "reset",
+      migrations: [],
+    };
+    const verify: SavedRunResult = { ...reset, command: "verify" };
+    expect(resultForMigrationFile(run, null)).toBe(run);
+    expect(resultForMigrationFile(reset, run)).toBe(run);
+    expect(resultForMigrationFile(verify, run)).toBe(run);
+    expect(resultForMigrationFile(reset, null)).toBe(reset);
+    expect(resultForMigrationFile(null, null)).toBeNull();
+    const later = saved({ finishedAt: "2026-12-09T12:00:00.000Z" });
+    expect(resultForMigrationFile(later, run)).toBe(later);
+  });
+
+  it("says a waiting file has not been rehearsed since the last reset", () => {
+    const state = migrationFileState({
+      relativePath: path,
+      sha256: sha("b"),
+      candidates: sqlCandidates,
+      result: { ...saved(), command: "reset", migrations: [] },
+    })!;
+    expect(state.kind).toBe("not_rehearsed");
+    expect(presentMigrationFileState(state).tooltip).toContain(
+      "has not been rehearsed since the last reset.",
+    );
   });
 
   it("gives every status a readable label that names the file", () => {

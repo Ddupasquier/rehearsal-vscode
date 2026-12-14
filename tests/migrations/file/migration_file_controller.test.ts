@@ -431,6 +431,44 @@ describe("last result status bar item", () => {
     controller.dispose();
   });
 
+  it("keeps the open migration's last rehearsal after a reset replaces the saved result", async () => {
+    const snapshot = snapshotWith(digest(migrationBytes));
+    // Right after the reset, the snapshot has not yet listed the file as waiting.
+    const { readResult, controller } = setup({
+      snapshot: {
+        ...snapshot,
+        candidates: { ...snapshot.candidates, count: 0, files: [] },
+      },
+    });
+    readResult
+      .mockResolvedValueOnce(passedResult(digest(migrationBytes)))
+      .mockResolvedValueOnce({
+        command: "reset",
+        outcome: "passed",
+        line: "✓ Reset the sandbox to its verified baseline · 9s",
+        finishedAt: "2026-12-08T12:05:00.000Z",
+        operationId: null,
+        migrations: [],
+        failedMigration: null,
+      });
+    vscode.state.activeUri = new vscode.Uri(migrationPath);
+    vscode.state.listeners.snapshot?.({ workspaceKey });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(vscode.state.statusItem.text).toBe("$(pass) Rehearsal: passed");
+    vscode.state.listeners.snapshot?.({ workspaceKey });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(readResult).toHaveBeenCalledTimes(2);
+    expect(vscode.state.statusItem.text).toBe("$(pass) Rehearsal: passed");
+    // Without a migration open, the bar names the project's last command.
+    vscode.state.activeUri = undefined;
+    vscode.state.listeners.active?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vscode.state.statusItem.text).toBe(
+      "$(pass) Rehearsal: last reset passed",
+    );
+    controller.dispose();
+  });
+
   it("does not ask Core releases before 2.7.0 for a saved result", async () => {
     const { readResult, controller } = setup({
       snapshot: snapshotWith(digest(migrationBytes), "2.6.0"),

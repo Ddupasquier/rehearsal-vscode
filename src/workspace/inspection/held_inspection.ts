@@ -49,12 +49,17 @@ export const heldInspectionFrom = (
   };
 };
 
-/** Held values apply only while Core reports an operation holding the lock. */
+/**
+ * Held values apply while Core reports an operation holding the lock, and
+ * through the re-check right after it ends until fresh values replace them.
+ * Only activity snapshots carry them, so other inspections never show them.
+ */
 export const heldDuringOperation = (
   snapshot: ProjectSnapshot,
 ): HeldInspection | undefined =>
   snapshot.availability === "operation_active" ||
-  snapshot.availability === "operation_attention"
+  snapshot.availability === "operation_attention" ||
+  snapshot.availability === "loading"
     ? snapshot.heldInspection
     : undefined;
 

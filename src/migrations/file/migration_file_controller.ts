@@ -14,6 +14,7 @@ import {
   parseSavedRunResult,
   presentMigrationFileState,
   presentProjectResult,
+  resultForMigrationFile,
   type SavedRunResult,
   type StatusPresentation,
 } from "./migration_file.js";
@@ -78,6 +79,8 @@ const errorMessage = (error: unknown): string =>
 export class MigrationFileController implements vscode.Disposable {
   private readonly statusItem: vscode.StatusBarItem;
   private readonly results = new Map<string, SavedRunResult | null>();
+  /** The latest result that listed migrations, kept past a later reset or verify. */
+  private readonly rehearsals = new Map<string, SavedRunResult>();
   private readonly loads = new Map<string, AbortController>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly watchers = new Map<string, vscode.Disposable[]>();
@@ -283,7 +286,7 @@ export class MigrationFileController implements vscode.Disposable {
     for (const key of [...this.watchers.keys()]) {
       if (keys.has(key)) continue;
       this.removeWatchers(key);
-      this.results.delete(key);
+      this.forgetResults(key);
       this.loggedFailures.delete(key);
     }
     for (const folder of folders) {
@@ -340,7 +343,7 @@ export class MigrationFileController implements vscode.Disposable {
       !snapshot?.configPath ||
       !coreVersionAtLeast(snapshot.version, SAVED_RESULT_MINIMUM_CORE_VERSION)
     ) {
-      if (this.results.delete(workspaceKey)) void this.render();
+      if (this.forgetResults(workspaceKey)) void this.render();
       return;
     }
     const controller = new AbortController();
@@ -357,10 +360,11 @@ export class MigrationFileController implements vscode.Disposable {
       });
       if (controller.signal.aborted) return;
       this.results.set(workspaceKey, result);
+      if (result?.migrations.length) this.rehearsals.set(workspaceKey, result);
       this.loggedFailures.delete(workspaceKey);
     } catch (error) {
       if (controller.signal.aborted) return;
-      this.results.delete(workspaceKey);
+      this.forgetResults(workspaceKey);
       const message = errorMessage(error);
       if (this.loggedFailures.get(workspaceKey) !== message) {
         this.loggedFailures.set(workspaceKey, message);
@@ -373,6 +377,12 @@ export class MigrationFileController implements vscode.Disposable {
         this.loads.delete(workspaceKey);
     }
     void this.render();
+  }
+
+  /** Drop a project's saved results; true when one was shown. */
+  private forgetResults(workspaceKey: string): boolean {
+    this.rehearsals.delete(workspaceKey);
+    return this.results.delete(workspaceKey);
   }
 
   private async setActiveMigrationFile(value: boolean): Promise<void> {
@@ -404,7 +414,7 @@ export class MigrationFileController implements vscode.Disposable {
     this.statusItem.hide();
   }
 
-  /** Show the active migration's state, else the project's last result. */
+  /** Show the active migration's last result, else the project's last command. */
   private async render(): Promise<void> {
     if (this.disposed) return;
     const generation = ++this.renderGeneration;
@@ -429,9 +439,15 @@ export class MigrationFileController implements vscode.Disposable {
     const workspaceKey = folder.uri.toString();
     const snapshot = this.projects.snapshotFor(workspaceKey);
     const result = this.results.get(workspaceKey) ?? null;
+    const fileResult = resultForMigrationFile(
+      result,
+      this.rehearsals.get(workspaceKey) ?? null,
+    );
     if (uri?.scheme === "file") {
       const relativePath = this.relativePath(folder, uri);
-      if (isKnownMigrationPath(relativePath, snapshot?.candidates, result)) {
+      if (
+        isKnownMigrationPath(relativePath, snapshot?.candidates, fileResult)
+      ) {
         await this.setActiveMigrationFile(true);
         const sha256 = await this.hashFile(uri);
         if (generation !== this.renderGeneration) return;
@@ -440,7 +456,7 @@ export class MigrationFileController implements vscode.Disposable {
               relativePath,
               sha256,
               candidates: snapshot?.candidates,
-              result,
+              result: fileResult,
             })
           : null;
         if (state) {

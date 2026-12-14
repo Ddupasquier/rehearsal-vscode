@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Reset sandbox** is easier to find: Sandbox maintenance now follows the project's
+  database targets on Environments instead of sitting below every other project's
+  containers, volumes and images.
+- While a command holds the project lock, Overview's Database tile shows the last
+  checked runtime state marked on hold, as Environments does, instead of "Not
+  inspected".
+- When Core reports a command ended, Activity stops showing it as running at once,
+  instead of after the project check that follows.
+- With a migration open, the status bar keeps showing that migration's last
+  rehearsal result after a reset or verify. With none open, it shows the project's
+  last command.
+- After a passing run, Overview offers **Reset and rehearse all N** when nothing is
+  waiting because the sandbox already has every migration.
+- The guide warns that links other database extensions add above migration files
+  run against their own connection, not Rehearsal's sandbox.
+
 ## 1.4.2 — Rehearsing again, Reduce Motion and on-hold values
 
 - **Rehearse This Migration after a passing run** offers **Reset and rehearse all N**

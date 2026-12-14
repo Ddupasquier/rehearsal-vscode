@@ -397,6 +397,55 @@ describe("RehearsalTreeProvider project watchers", () => {
     provider.dispose();
   });
 
+  it("shows Core's ended record with held values until the re-check replaces it", () => {
+    const provider = new RehearsalTreeProvider({
+      appendLine: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    } as never);
+    const key = vscode.folder.uri.toString();
+    const ready: ProjectSnapshot = {
+      workspaceName: "synthetic",
+      workspaceRoot: vscode.folder.uri.fsPath,
+      availability: "ready",
+      inspectedAt: "2026-12-13T20:00:00.000Z",
+      runtime: { state: "stopped", targets: [] } as never,
+    };
+    const snapshots = (
+      provider as unknown as { snapshots: Map<string, ProjectSnapshot> }
+    ).snapshots;
+    snapshots.set(key, ready);
+    const idle = { schemaVersion: 1, state: "idle", operation: null };
+    // An idle record never replaces an inspected snapshot.
+    provider.publishOperationActivity(key, idle);
+    expect(provider.snapshotFor(key)).toBe(ready);
+    provider.publishOperationActivity(key, {
+      schemaVersion: 1,
+      state: "busy",
+      operation: {
+        kind: "run",
+        startedAt: "2026-12-13T20:01:00Z",
+        rehearsalVersion: "2.11.0",
+      },
+    });
+    // The re-check that follows an ended operation keeps running.
+    const recheck = new AbortController();
+    (
+      provider as unknown as { controllers: Map<string, AbortController> }
+    ).controllers.set(key, recheck);
+    provider.publishOperationActivity(key, idle);
+    expect(recheck.signal.aborted).toBe(false);
+    expect(provider.snapshotFor(key)).toMatchObject({
+      availability: "loading",
+      activity: { state: "idle" },
+      heldInspection: {
+        inspectedAt: "2026-12-13T20:00:00.000Z",
+        runtime: { state: "stopped" },
+      },
+    });
+    provider.dispose();
+  });
   it("does not publish observed activity into an untrusted or unrelated workspace", () => {
     const provider = new RehearsalTreeProvider(
       {

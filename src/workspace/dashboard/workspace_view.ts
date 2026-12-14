@@ -367,6 +367,23 @@ const nextStepMarkup = (
         : "Create the disposable sandbox from your verified baseline before opening it for hands-on testing.",
     )}</p>${actionGroup(availableActionButton(snapshot, assets, "runRehearsal", "Create sandbox", "primary"), navigationButton("runtime", "Review runtime"))}`;
   }
+  // Nothing waits because the sandbox already has every migration after the
+  // baseline: offer the same rerun the Migrations page does.
+  const applied =
+    snapshot.candidates?.count === 0
+      ? appliedToSandboxCount(snapshot.migrationReview)
+      : 0;
+  const rehearseAgain = applied
+    ? availableActionButton(
+        snapshot,
+        assets,
+        "runRehearsal",
+        `Reset and rehearse all ${applied}`,
+      )
+    : "";
+  const rehearseAgainNote = rehearseAgain
+    ? ` Reset and rehearse applies ${applied === 1 ? "the migration" : `all ${formatCount(applied)} migrations`} again from the baseline.`
+    : "";
   const open = availableActionButton(
     snapshot,
     assets,
@@ -380,9 +397,9 @@ const nextStepMarkup = (
       execution.applicationMode === "database_only"
         ? "Your sandbox is configured for database-only testing. Verify the database or inspect the reviewed migrations; no browser application is required."
         : "Your database sandbox is prepared. Verify the database; application launch is optional and needs its own reviewed start command and readiness URL."
-    }</p>${actionGroup(availableActionButton(snapshot, assets, "verify", "Verify database", "primary"), navigationButton("migrations", "Review migrations"), ...(execution.applicationMode === "incomplete" ? [navigationButton("configuration", "Review application launch")] : []))}`;
+    }${rehearseAgainNote}</p>${actionGroup(availableActionButton(snapshot, assets, "verify", "Verify database", "primary"), rehearseAgain, navigationButton("migrations", "Review migrations"), ...(execution.applicationMode === "incomplete" ? [navigationButton("configuration", "Review application launch")] : []))}`;
   }
-  return `<p>Your project is ready. Open the sandbox for hands-on testing or review the detected project profile.</p>${actionGroup(open, navigationButton("setup", "Project profile"))}`;
+  return `<p>Your project is ready. Open the sandbox for hands-on testing or review the detected project profile.${rehearseAgainNote}</p>${actionGroup(open, rehearseAgain, navigationButton("setup", "Project profile"))}`;
 };
 
 const discoveryValue = (value: DiscoveryValue): string =>
@@ -918,10 +935,20 @@ export const renderWorkspaceDocument = (
             "Migration inspection resumes after the operation",
             "active",
           ),
+          // Like Environments, the tile keeps the last runtime state, labeled.
           metric(
-            sandboxSession ? "Sandbox session" : "Runtime",
-            sandboxSession?.label ?? "Not inspected",
-            "Database status is not inspected during the active operation",
+            sandboxSession
+              ? "Sandbox session"
+              : sqlite
+                ? "SQLite file"
+                : "Database",
+            sandboxSession?.label ??
+              (held?.runtime
+                ? `${held.runtime.state} · on hold`
+                : "Not inspected"),
+            !sandboxSession && held?.runtime
+              ? `Database inspection resumes after the operation; ${heldCheckedLabel(held)}`
+              : "Database status is not inspected during the active operation",
             "active",
             false,
             sandboxSession !== null,
@@ -1238,6 +1265,7 @@ export const renderWorkspaceDocument = (
               ${!activeOperation && snapshot.applicationUrl ? actionGroup(permittedAction("openApplication", "Open application", "primary"), permittedAction("identityConnect", "Connect account")) : ""}
             </article>
           </div>
+          ${snapshot.availability === "ready" && verifiedRuntimeState(snapshot) === "available" ? `<article class="danger-zone"><div><small>Sandbox maintenance</small><h2>Reset or remove disposable resources</h2><p>These actions remain scoped to the whole project and require confirmation. A display filter never narrows deletion.</p></div>${actionGroup(permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("reset", "Reset sandbox", "danger"), permittedAction("discardRuntime", "Discard runtime", "danger"))}</article>` : ""}
           <article class="surface environment-resources">
             <div class="surface-heading"><span><small>Local resources</small><h2>Capacity and ownership</h2></span><span class="state-chip">preview first</span></div>
               ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, false, assets.engineShutdownState, editorOperation)}
@@ -1249,7 +1277,6 @@ export const renderWorkspaceDocument = (
             <div class="surface-heading"><span><small>Environment versions</small><h2>Retained verified baselines</h2></span><span class="state-chip">${formatCount(environmentView.baseline?.generations?.length)} ${environmentView.baseline?.generations?.length === 1 ? "version" : "versions"}</span></div>
             ${operationHold && !environmentView.baseline?.generations?.length ? '<div class="empty-state">Baseline versions are checked again when the operation finishes.</div>' : baselineVersionsMarkup(environmentView)}
           </article>
-          ${snapshot.availability === "ready" && verifiedRuntimeState(snapshot) === "available" ? `<article class="danger-zone"><div><small>Sandbox maintenance</small><h2>Reset or remove disposable resources</h2><p>These actions remain scoped to the whole project and require confirmation. A display filter never narrows deletion.</p></div>${actionGroup(permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("reset", "Reset sandbox", "danger"), permittedAction("discardRuntime", "Discard runtime", "danger"))}</article>` : ""}
         </section>
 
         <section id="data-auth" class="workspace-page${activePage === "data-auth" ? " workspace-page--active" : ""}"${activePage === "data-auth" ? "" : " hidden"}>

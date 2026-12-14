@@ -170,6 +170,8 @@ const acquirePackageUpdateLease = async (
 
 export class RehearsalWorkspaceActions implements vscode.Disposable {
   private disposed = false;
+  /** One-shot activity reads after a command finished; aborted on dispose. */
+  private readonly endedActivityReads = new Set<AbortController>();
   private readonly subscriptions: vscode.Disposable[] = [];
   private readonly terminalWorkspaces = new Map<vscode.Terminal, string>();
   private readonly terminalActivities = new Map<vscode.Terminal, string>();
@@ -545,6 +547,8 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
   dispose(): void {
     this.disposed = true;
     this.engineShutdownController?.abort();
+    for (const read of this.endedActivityReads) read.abort();
+    this.endedActivityReads.clear();
     this.engineShutdownStates.clear();
     for (const subscription of this.subscriptions) subscription.dispose();
     this.terminalWorkspaces.clear();
@@ -1967,6 +1971,13 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
           this.fallbackTerminals.has(terminal) &&
           this.fallbackOperations.has(terminal);
         if (result.state === "idle") {
+          // Core reports the operation ended: Activity shows that at once,
+          // not the last busy record, while the re-check below runs.
+          if (result.activity)
+            this.projects.publishOperationActivity(
+              workspaceKey,
+              result.activity,
+            );
           if (fallback) {
             // Without shell integration, Core's activity is the completion signal.
             await this.completeFallbackAction(
@@ -2087,9 +2098,50 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
       const alreadyRefreshed = this.refreshedActivityIds.delete(id);
       await this.finishActivity(terminal, workspaceKey, exitCode);
       this.clearRefusalFor(terminal, workspaceKey);
-      if (!alreadyRefreshed) await this.refresh(workspaceKey, false);
+      if (!alreadyRefreshed) {
+        // Only a command that reported its exit finished; a closed terminal
+        // leaves the outcome to the re-check.
+        if (exitCode !== null) void this.publishEndedActivity(workspaceKey);
+        await this.refresh(workspaceKey, false);
+      }
     } finally {
       this.settlingTerminals.delete(terminal);
+    }
+  }
+
+  /**
+   * After a command's terminal reports it finished, reads Core's activity once
+   * so Activity stops showing the operation as running while the re-check
+   * runs. Only an idle record is published; anything else waits for the check.
+   */
+  private async publishEndedActivity(workspaceKey: string): Promise<void> {
+    const folder = vscode.workspace.workspaceFolders?.find(
+      ({ uri }) => uri.toString() === workspaceKey,
+    );
+    if (!folder || this.disposed || !vscode.workspace.isTrusted) return;
+    const read = new AbortController();
+    this.endedActivityReads.add(read);
+    try {
+      const raw = (
+        await runRehearsalJson<unknown>({
+          workspaceRoot: folder.uri.fsPath,
+          command: ["activity"],
+          expectedCommand: "activity",
+          signal: read.signal,
+          timeoutMs: 10_000,
+        })
+      ).result.data;
+      if (
+        this.disposed ||
+        !vscode.workspace.isTrusted ||
+        parseActivityData(raw).state !== "idle"
+      )
+        return;
+      this.projects.publishOperationActivity(workspaceKey, raw);
+    } catch {
+      // The re-check reports the project's state either way.
+    } finally {
+      this.endedActivityReads.delete(read);
     }
   }
 

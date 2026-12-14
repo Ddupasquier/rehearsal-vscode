@@ -1701,6 +1701,11 @@ describe("reviewed resource actions", () => {
     await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
     await vi.advanceTimersByTimeAsync(2000);
     expect(mocks.publish).toHaveBeenCalledWith("file:///workspace", busy);
+    // Core's ended record is shown before the re-check.
+    expect(mocks.publish).toHaveBeenLastCalledWith(
+      "file:///workspace",
+      expect.objectContaining({ state: "idle" }),
+    );
     expect(mocks.refresh).toHaveBeenCalledOnce();
     const terminal = mocks.terminal.mock.results[0]!.value;
     mocks.endListener?.({
@@ -1713,6 +1718,43 @@ describe("reviewed resource actions", () => {
     await vi.advanceTimersByTimeAsync(300_000);
     expect(mocks.refresh).toHaveBeenCalledOnce();
     expect(mocks.read).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("shows Core's ended record when the terminal reports the command finished first", async () => {
+    vi.useFakeTimers();
+    let reads = 0;
+    const busy = {
+      schemaVersion: 1,
+      state: "busy",
+      operation: {
+        kind: "start",
+        startedAt: "2026-10-13T12:00:00Z",
+        rehearsalVersion: "0.1.0-rc.4",
+      },
+    };
+    const idle = { schemaVersion: 1, state: "idle", operation: null };
+    mocks.read.mockImplementation(async () => ({
+      result: { data: ++reads === 1 ? busy : idle },
+      exitCode: 0,
+    }));
+    const runner = actions();
+    await runner.runWorkspace("file:///workspace", "startRuntime", "primary");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.publish).toHaveBeenCalledWith("file:///workspace", busy);
+    const terminal = mocks.terminal.mock.results[0]!.value;
+    mocks.endListener?.({
+      terminal,
+      execution: mocks.execute.mock.results[0]!.value,
+      exitCode: 0,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.publish).toHaveBeenLastCalledWith("file:///workspace", idle);
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+    mocks.closeListener?.(terminal);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(mocks.refresh).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
 
