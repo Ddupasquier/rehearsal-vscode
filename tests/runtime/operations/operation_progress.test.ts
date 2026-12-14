@@ -200,6 +200,50 @@ describe("safe native operation progress", () => {
   );
 
   it.each([
+    "stop-stale",
+    "baseline create",
+    "baseline draft",
+    "baseline prepare",
+    "baseline refresh",
+    "cleanup",
+    "discard",
+    "guide",
+    "help",
+    "identity claim",
+    "identity connect",
+    "init",
+    "migrate",
+    "measure impact",
+    "open",
+    "privacy key",
+    "refresh",
+    "reset",
+    "run",
+    "setup",
+    "source apply",
+    "source retire",
+    "start",
+    "stop",
+  ])(
+    "accepts %s, an operation kind Core 2.11.0 records, while running and in recent history",
+    (kind) => {
+      // A guided baseline draft stays in Core's last-20 history; refusing it failed the whole project check.
+      expect(() =>
+        parseActivityData({
+          schemaVersion: 1,
+          state: "busy",
+          operation: { kind, startedAt, rehearsalVersion: "2.11.0" },
+        }),
+      ).not.toThrow();
+      expect(
+        parseRecentOperationProgress([
+          { kind, rehearsalVersion: "2.11.0", progress: ended() },
+        ])?.[0]?.kind,
+      ).toBe(kind);
+    },
+  );
+
+  it.each([
     "measure",
     "inspect impact",
     "Measure Impact",

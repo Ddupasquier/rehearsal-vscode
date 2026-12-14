@@ -75,6 +75,7 @@ export interface RecentOperationFailure {
 export const OPERATION_KINDS = [
   "stop-stale",
   "baseline create",
+  "baseline draft",
   "baseline prepare",
   "baseline refresh",
   "cleanup",
