@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.2 — Rehearsing again, Reduce Motion and on-hold values
 
 - **Rehearse This Migration after a passing run** offers **Reset and rehearse all N**
   instead of saying the file is not pending. The sandbox already has every migration,
