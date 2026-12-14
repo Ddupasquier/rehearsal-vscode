@@ -15,6 +15,8 @@
   last command.
 - After a passing run, Overview offers **Reset and rehearse all N** when nothing is
   waiting because the sandbox already has every migration.
+- The guide warns that links other database extensions add above migration files
+  run against their own connection, not Rehearsal's sandbox.
 
 ## 1.4.2 — Rehearsing again, Reduce Motion and on-hold values
 

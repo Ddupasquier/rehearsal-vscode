@@ -283,6 +283,11 @@ the project again before the confirmation. Plain SQL
 folders, Prisma 7 migrations and Drizzle migrations are supported. Use Overview for
 Prisma 8 compiled graphs.
 
+Other database extensions may add their own links above migration files, such as
+**Run on active connection**. Those run the file against that extension's
+connection, which may be a real database, not Rehearsal's sandbox. Use **Rehearse
+This Migration** or the dashboard to rehearse.
+
 With Core 2.7.0 or later, the status bar shows the open migration's result from the
 last rehearsal that included it, read through `rehearsal result`. A later reset or
 verify does not replace it while VS Code stays open:
