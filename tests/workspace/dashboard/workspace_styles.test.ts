@@ -4,6 +4,58 @@ import { describe, expect, it } from "vitest";
 
 const stylesheet = readFileSync(resolve("media/workspace.css"), "utf8");
 
+describe("Rehearsal workspace reduced motion", () => {
+  const block = (start: string) => {
+    const from = stylesheet.indexOf(start);
+    let depth = 0;
+    for (
+      let index = stylesheet.indexOf("{", from);
+      index < stylesheet.length;
+      index += 1
+    ) {
+      if (stylesheet[index] === "{") depth += 1;
+      if (stylesheet[index] === "}" && --depth === 0)
+        return stylesheet.slice(from, index + 1);
+    }
+    return "";
+  };
+  const reducedMotionQuery = block("@media (prefers-reduced-motion: reduce)");
+  const moving = [
+    ...stylesheet.matchAll(
+      /^\s*([^{}@/][^{}]*?)\s*\{[^}]*\b(animation|transition):(?!\s*none)/gmu,
+    ),
+  ].map(([, selector, property]) => ({
+    selector: selector!.trim(),
+    property: property!,
+  }));
+
+  it("finds every animated or transitioned rule", () => {
+    expect(moving.map(({ selector }) => selector)).toEqual([
+      ".loading-spinner",
+      ".workspace-page",
+      ".compact-nav-trigger__chevron",
+    ]);
+  });
+
+  it("stops each one for the operating system setting and for VS Code's Reduce Motion", () => {
+    for (const { selector, property } of moving) {
+      expect(reducedMotionQuery).toMatch(
+        new RegExp(`\\${selector}\\s*\\{[^}]*${property}: none;`, "u"),
+      );
+      expect(stylesheet).toMatch(
+        new RegExp(
+          `\\.vscode-reduce-motion \\${selector}\\s*\\{[^}]*${property}: none;`,
+          "u",
+        ),
+      );
+    }
+    expect(reducedMotionQuery).toMatch(/html \{\s*scroll-behavior: auto;/u);
+    expect(stylesheet).toMatch(
+      /html:has\(> body\.vscode-reduce-motion\) \{\s*scroll-behavior: auto;/u,
+    );
+  });
+});
+
 describe("Rehearsal workspace responsive styles", () => {
   it("replaces the desktop sidebar with a real compact navigation menu", () => {
     expect(stylesheet).toMatch(

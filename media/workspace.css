@@ -1932,6 +1932,11 @@ summary {
   }
 }
 
+/*
+ * Reduced motion: the operating system setting reaches the webview as the media
+ * query; VS Code's own Reduce Motion setting (workbench.reduceMotion) marks the
+ * body with .vscode-reduce-motion instead. Keep both lists the same.
+ */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1946,6 +1951,28 @@ summary {
     border-color: var(--rh-blue);
     border-right-color: transparent;
   }
+
+  .compact-nav-trigger__chevron {
+    transition: none;
+  }
+}
+
+html:has(> body.vscode-reduce-motion) {
+  scroll-behavior: auto;
+}
+
+.vscode-reduce-motion .workspace-page {
+  animation: none;
+}
+
+.vscode-reduce-motion .loading-spinner {
+  animation: none;
+  border-color: var(--rh-blue);
+  border-right-color: transparent;
+}
+
+.vscode-reduce-motion .compact-nav-trigger__chevron {
+  transition: none;
 }
 
 /* Environment Workbench controls */

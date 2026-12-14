@@ -771,6 +771,11 @@ describe("safe native operation progress", () => {
     expect(view).toContain('aria-live="polite"');
     expect(view).toContain("Safe structured events");
     expect(view).toContain("<dt>Last progress event from Core</dt>");
+    const updatedAt = progress().updatedAt;
+    expect(view).toContain(
+      `<time datetime="${updatedAt}">${new Date(updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" })}</time>`,
+    );
+    expect(view).not.toContain(`>${updatedAt}<`);
     expect(view).toContain("manual checks need separate observed proof");
     expect(view).not.toContain("/private/sample");
   });

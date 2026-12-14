@@ -199,6 +199,17 @@ export class MigrationFileController implements vscode.Disposable {
           },
         );
         return;
+      case "applied":
+        // The Reset and rehearse confirmation explains the reset and the count.
+        await this.actions.runWorkspace(
+          workspaceKey,
+          "runRehearsal",
+          undefined,
+          {
+            confirmationNote: `${decision.filename} is already applied to the sandbox.`,
+          },
+        );
+        return;
       case "stale":
         void vscode.window.showInformationMessage(
           `${name} changed while Rehearsal was checking it. Save it, then try again.`,

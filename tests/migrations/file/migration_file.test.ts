@@ -350,6 +350,118 @@ describe("Rehearse This Migration decision", () => {
     ).toEqual({ kind: "not_candidate" });
   });
 
+  describe("after a run applied every migration to the sandbox", () => {
+    const entry = (
+      filename: string,
+      sha256: string,
+      status: "represented_by_baseline" | "applied_to_current_runtime",
+    ) => ({
+      id: filename,
+      target: "primary",
+      name: filename,
+      filename,
+      sha256,
+      order: 1,
+      status,
+      required: false,
+      dependsOn: [],
+      warnings: [],
+      selectionReason: "",
+    });
+    const applied = snapshot({
+      candidates: candidates([]),
+      migrationReview: {
+        schemaVersion: 1,
+        candidateSha256: sha("d"),
+        candidateCount: 0,
+        selection: "complete-ordered-suffix",
+        targets: [
+          {
+            name: "primary",
+            provider: "postgresql",
+            baselineGenerationId: "g",
+            candidateSha256: sha("d"),
+            entries: [
+              entry(
+                "20261101000000_old.sql",
+                sha("e"),
+                "represented_by_baseline",
+              ),
+              entry(
+                "20261201000000_add_orders.sql",
+                sha("a"),
+                "applied_to_current_runtime",
+              ),
+              entry(
+                "20261202000000_add_index.sql",
+                sha("b"),
+                "applied_to_current_runtime",
+              ),
+            ],
+          },
+        ],
+      },
+    });
+
+    it("offers to rehearse the applied migrations again", () => {
+      expect(
+        decideRehearseFile({
+          snapshot: applied,
+          relativePath: path,
+          sha256: sha("b"),
+        }),
+      ).toEqual({ kind: "applied", filename: "20261202000000_add_index.sql" });
+    });
+
+    it("asks for a fresh inspection when the applied file was edited", () => {
+      expect(
+        decideRehearseFile({
+          snapshot: applied,
+          relativePath: path,
+          sha256: sha("f"),
+        }),
+      ).toEqual({ kind: "stale", filename: "20261202000000_add_index.sql" });
+    });
+
+    it("still refuses a file the verified baseline holds", () => {
+      expect(
+        decideRehearseFile({
+          snapshot: applied,
+          relativePath: "supabase/migrations/20261101000000_old.sql",
+          sha256: sha("e"),
+        }),
+      ).toEqual({ kind: "not_candidate" });
+    });
+
+    it("does not offer a reset while other migrations are waiting", () => {
+      expect(
+        decideRehearseFile({
+          snapshot: { ...applied, candidates: sqlCandidates },
+          relativePath: "supabase/migrations/20261101000000_old.sql",
+          sha256: sha("e"),
+        }),
+      ).toEqual({ kind: "not_candidate" });
+      expect(
+        decideRehearseFile({
+          snapshot: {
+            ...applied,
+            candidates: candidates([
+              {
+                version: "20261203000000",
+                name: "add_sku",
+                filename: "20261203000000_add_sku.sql",
+                sha256: sha("c"),
+                target: "primary",
+              },
+            ]),
+          },
+          relativePath: path,
+          sha256: sha("b"),
+        }),
+      ).toEqual({ kind: "not_candidate" });
+    });
+  });
+
   it("waits for a ready project with a candidate list", () => {
     for (const unready of [
       snapshot({ availability: "not_ready" }),

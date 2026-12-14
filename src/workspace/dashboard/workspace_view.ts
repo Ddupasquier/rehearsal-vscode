@@ -860,6 +860,7 @@ export const renderWorkspaceDocument = (
         ...(held.runtime ? { runtime: held.runtime } : {}),
         ...(held.resources ? { resources: held.resources } : {}),
         ...(held.baseline ? { baseline: held.baseline } : {}),
+        ...(held.applicationUrl ? { applicationUrl: held.applicationUrl } : {}),
       }
     : snapshot;
   const guidanceSnapshot = isLoading
@@ -875,7 +876,7 @@ export const renderWorkspaceDocument = (
   );
   const activeOperation = snapshot.availability === "operation_active";
   const localApplicationUrl = activeOperation
-    ? preferences.applicationUrl
+    ? preferences.applicationUrl || held?.applicationUrl || ""
     : preferences.applicationUrl ||
       snapshot.applicationUrl ||
       "http://localhost:5175";
@@ -1169,7 +1170,7 @@ export const renderWorkspaceDocument = (
           <div class="overview-grid">
             <article class="next-step-card">
               <div class="next-step-card__label"><span aria-hidden="true">→</span> Next best step</div>
-              <h2${sandboxSession ? " data-sandbox-session-label" : ""}>${sandboxSession ? escapeHtml(status.label) : (candidateCount ?? 0) > 0 ? escapeHtml(pendingFailure?.state === "failed" ? `Fix ${pendingFailure.migration.filename}, then rehearse again` : "Review your pending migration") : escapeHtml(status.label)}</h2>
+              <h2${sandboxSession ? " data-sandbox-session-label" : ""}>${sandboxSession ? escapeHtml(status.label) : (candidateCount ?? 0) > 0 ? escapeHtml(pendingFailure?.state === "failed" ? `Fix ${pendingFailure.migration.filename}, then rehearse again` : candidateCount === 1 ? "Review your pending migration" : "Review your pending migrations") : escapeHtml(status.label)}</h2>
               <div>${nextStepMarkup(guidanceSnapshot, assets, preferences)}</div>
             </article>
             <article class="journey-card">
@@ -1229,7 +1230,7 @@ export const renderWorkspaceDocument = (
             <article class="surface">
               <div class="surface-heading"><span><small>Application</small><h2>Local connection</h2></span></div>
               <dl class="facts-list">
-                <div><dt>URL</dt><dd>${escapeHtml(activeOperation ? preferences.applicationUrl || "Enter the terminal's local address below" : (snapshot.applicationUrl ?? "Not configured"))}</dd></div>
+                <div><dt>URL</dt><dd>${escapeHtml(activeOperation ? preferences.applicationUrl || (held?.applicationUrl ? `${held.applicationUrl} · on hold` : "Enter the terminal's local address below") : (snapshot.applicationUrl ?? "Not configured"))}</dd></div>
                 <div><dt>Activity</dt><dd>${escapeHtml(snapshot.activity?.state ?? "Unavailable")}</dd></div>
                 <div><dt>Package</dt><dd>${escapeHtml(snapshot.packageLocation ?? "Not installed")}</dd></div>
               </dl>

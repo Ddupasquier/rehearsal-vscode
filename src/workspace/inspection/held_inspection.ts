@@ -1,6 +1,6 @@
 /**
- * Engine and environment evidence from the last full inspection, kept while an
- * operation holds the project lock.
+ * Engine, environment and application-address evidence from the last full
+ * inspection, kept while an operation holds the project lock.
  *
  * Inspection pauses during an operation, so an activity snapshot carries no
  * project details of its own. Instead of blank or "unknown" panels, the dashboard
@@ -16,6 +16,7 @@ export interface HeldInspection {
   readonly runtime?: ProjectSnapshot["runtime"];
   readonly resources?: ProjectSnapshot["resources"];
   readonly baseline?: ProjectSnapshot["baseline"];
+  readonly applicationUrl?: ProjectSnapshot["applicationUrl"];
 }
 
 /** The latest evidence from `previous`, or what it already held. */
@@ -29,13 +30,22 @@ export const heldInspectionFrom = (
   const runtime = previous.runtime ?? earlier?.runtime;
   const resources = previous.resources ?? earlier?.resources;
   const baseline = previous.baseline ?? earlier?.baseline;
-  if (!engineLifecycle && !runtime && !resources && !baseline) return undefined;
+  const applicationUrl = previous.applicationUrl ?? earlier?.applicationUrl;
+  if (
+    !engineLifecycle &&
+    !runtime &&
+    !resources &&
+    !baseline &&
+    !applicationUrl
+  )
+    return undefined;
   return {
     ...(inspectedAt ? { inspectedAt } : {}),
     ...(engineLifecycle ? { engineLifecycle } : {}),
     ...(runtime ? { runtime } : {}),
     ...(resources ? { resources } : {}),
     ...(baseline ? { baseline } : {}),
+    ...(applicationUrl ? { applicationUrl } : {}),
   };
 };
 
