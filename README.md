@@ -4,96 +4,122 @@
 
 <h1 align="center">Rehearsal DB for VS Code</h1>
 
-<p align="center"><strong>Test database changes before applying them.</strong></p>
+<p align="center"><strong>Try your database migrations on realistic sample data before you deploy them.</strong></p>
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db"><img alt="VS Code Marketplace version" src="https://img.shields.io/visual-studio-marketplace/v/rehearsal-db.rehearsal-db?style=flat-square&label=Marketplace&labelColor=1c2a34&color=287b5c" /></a>
 </p>
 
-Rehearsal DB helps you review migrations, try them against disposable local data, and
-inspect the result without leaving VS Code. It uses your project's Rehearsal CLI
-(Core); the dashboard shows readiness, the next useful action, and local resource
-status.
+A migration is a file that changes your database's structure, such as adding a column
+or making a field required. A migration can work on your nearly empty development
+database and still fail in production, where real rows get in the way.
+
+Rehearsal DB helps you catch that first, from a dashboard in VS Code. It builds a
+throwaway copy of your database on your own computer, fills it with safe sample data,
+runs the migrations you approve and checks the result. A rehearsal never touches your
+real database.
 
 ## What you can do
 
-- Review SQL, Prisma Migrate **7.10.1**, the pinned **Prisma 8.0.0-rc.25** compiled
-  graph profile, Drizzle and **Knex** migrations. Each has its own
-  [compatibility limits](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
-- Rehearse changes, verify a database, or open a hands-on application session.
-- Rehearse a migration from its file and see its last result in the status bar.
-- See which plain SQL migration a failed run stopped on, its place in the run and the
-  statement or line the database reported.
-- Browse baselines, compare environment evidence, and export redacted reports.
-- Inspect local resources and preview cleanup before confirming changes.
-- Use SQLite file workflows without a container VM.
+- **See where you stand.** The dashboard shows which migrations are waiting to be tried
+  and suggests the next step.
+- **Rehearse with one button.** Every run starts fresh from the same sample data, so one
+  run never spoils the next.
+- **Find the problem quickly.** When a plain SQL migration fails, you see which file, its
+  place in the run and the statement or line the database reported.
+- **Rehearse from the file you're editing**, and see its last result in the status bar.
+- **Try your app by hand** against the rehearsed database.
+- **Keep your computer tidy.** See what Rehearsal is running, and preview any cleanup
+  before you confirm it.
+- **Share what happened** in a report you export and review yourself.
 
-With Rehearsal DB **1.1** or later and Core **2.6** or later, [offline review](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#project-setup-and-runtime-review)
-keeps validated PostgreSQL/Supabase metadata visible while setup remains **NOT READY**.
-Older Core versions retain their existing setup guidance.
+## What it works with
 
-Inspection is read-only. Database operations and cleanup retain their review and
-confirmation steps. Static SQL warnings help review; they do not prove safety and
-are unavailable for Prisma 8 compiled graphs.
+| What       | Support                                                                  |
+| ---------- | ------------------------------------------------------------------------ |
+| Databases  | PostgreSQL, Supabase and SQLite files                                    |
+| Migrations | Plain SQL with any of them; on PostgreSQL, also Prisma, Drizzle and Knex |
+| Computers  | macOS and Linux; Windows through WSL 2, as a preview                     |
+
+Each tool has its own limits. The
+[compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+has the exact versions.
+
+## Before you start
+
+You'll need:
+
+- **VS Code 1.101 or later** on macOS or Linux. On Windows, follow
+  [Windows setup](https://ddupasquier.github.io/rehearsal-db/getting-started/#windows-use-a-wsl-2-linux-workspace)
+  to work inside WSL 2.
+- **Node.js 22, 24 or 26** for your project. Run `node --version` in VS Code's terminal
+  to check.
+- **For PostgreSQL or Supabase:** Docker, or another Docker-compatible engine, running
+  on your computer. `docker info` should finish without an error. Rehearsal doesn't
+  download images during a rehearsal, so download the database image once first:
+
+  ```sh
+  docker pull postgres:17-alpine
+  ```
+
+  Supabase projects also need the supported
+  [Supabase CLI](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md),
+  which downloads its own images the first time it starts.
+
+- **For SQLite:** nothing else.
 
 ## Get started
 
-1. Install [**Rehearsal DB**](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db)
-   from publisher **rehearsal-db** (ID `rehearsal-db.rehearsal-db`).
-2. Open your application folder. If it does not already use Rehearsal, run:
+1. **Install Rehearsal DB** from the
+   [Marketplace](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db).
+   The publisher is **rehearsal-db**.
+2. **Open your app's folder** in VS Code: the one with `package.json` and your
+   migrations. If VS Code asks whether you trust the folder's authors and it's your own
+   project, trust it. Rehearsal doesn't run anything in an untrusted folder.
+3. **Open the dashboard.** It usually opens on its own. If it doesn't, open the Command
+   Palette (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS,
+   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on Linux) and choose
+   **Rehearsal: Open Dashboard**.
+4. **Follow Next best step** at the top of the dashboard. If your project doesn't use
+   Rehearsal yet, it offers **Install Rehearsal**, which adds the free
+   `@rehearsal-db/core` package to your project. Then **Open guided setup** walks you
+   through creating a settings file and your sample data in VS Code's terminal.
+5. **Run your first rehearsal.** Once migrations are waiting, Next best step offers
+   **Review migrations** and **Run rehearsal**. Look over the list, then choose
+   **Run rehearsal** and confirm. The run happens in the terminal, and the dashboard
+   shows whether it passed.
 
-   ```sh
-   npm install --save-dev @rehearsal-db/core
-   ```
+Looking around the dashboard only reads your project. Apart from automatic updates you
+turn on yourself, anything that installs a package or changes a database asks you
+first.
 
-3. Open the Command Palette → **Rehearsal: Open Dashboard**.
-4. Follow **Next best step** to configure your project and baseline.
+New to migrations? The
+[hands-on tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/) lets you
+break and fix one in a throwaway example project.
 
-Use the [getting-started guide](https://ddupasquier.github.io/rehearsal-db/getting-started/)
-for baseline setup and the [workbench guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md)
-for daily use. The [installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/)
-covers GitHub VSIX downloads, upgrades, and migration from older previews.
+## Free and private
 
-## Requirements
+Starter is the free edition of Rehearsal DB. Everything included in Starter is yours
+**indefinitely at no charge** for personal or commercial development. You don't need an
+account, a card or a trial. The Rehearsal engine it uses, Core, is open source under the
+MIT license.
 
-Desktop **VS Code 1.101+** on **macOS or Linux**, with project **Node.js 22, 24 or 26**.
-Windows uses the **WSL 2 compatibility preview** with the project and tools inside
-Linux; native Windows execution is unsupported. Individual database and ORM workflows
-have narrower [tested environments](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
+The extension has no telemetry. It checks for new releases only if you agree, and
+automatic updates for the extension and for Core are separate choices, both off until
+you turn them on. An update never runs a migration or forces VS Code to reload.
 
-SQLite workflows need nothing more. PostgreSQL and Supabase workflows need **Docker**
-or another Docker-compatible engine running locally; `docker info` should succeed.
-Rehearsal never downloads an image during a rehearsal, so pull the PostgreSQL image
-once beforehand:
+## Learn more
 
-```sh
-docker pull postgres:17-alpine
-```
-
-Supabase projects also need the supported
-[Supabase CLI](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md),
-which downloads its own service images the first time it starts.
-
-Prisma 8 support is specifically the release-candidate **8.0.0-rc.25** profile,
-alongside retained Prisma Migrate 7.10.1 support. It needs Core **2.4.0** or later and
-Rehearsal DB **0.1.31** or later. See the [Prisma 8 workflow](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#prisma-8-compiled-graphs)
-for its graph restrictions.
-
-Knex **3.3.0** / pg **8.23.1** PostgreSQL migrations need Core **2.10.0** or later and
-Rehearsal DB **1.3.0** or later. The editor opens them as text and never runs them;
-Core runs them in an isolated worker. See the [Knex workflow](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#knex-migrations).
-The [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
-lists current releases and qualification scope.
-
-## Free Starter and privacy
-
-Starter is the free edition of Rehearsal DB. All included Starter features are yours
-**indefinitely at no charge** for personal or commercial development. No account,
-card, or trial is required. Core is MIT-licensed.
-
-The extension includes no telemetry. Optional release checks need consent; automatic
-extension and CLI updates have separate opt-ins, both off by default. Updates never
-force an editor reload or run a migration.
+- [Extension guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md):
+  every dashboard page, button and message, and what to do when something fails.
+- [Getting started](https://ddupasquier.github.io/rehearsal-db/getting-started/): set
+  up Rehearsal in your own project, step by step.
+- [Glossary](https://ddupasquier.github.io/rehearsal-db/glossary/): baseline, sandbox
+  and the other words Rehearsal uses, in plain language.
+- [Troubleshooting](https://ddupasquier.github.io/rehearsal-db/troubleshooting/):
+  fixes for common setup problems.
+- [Other ways to install](https://ddupasquier.github.io/rehearsal-db/vscode/): direct
+  downloads from GitHub, upgrades and moving from an older preview.
 
 [Privacy](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/PRIVACY.md) ·
 [License](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/LICENSE) ·
