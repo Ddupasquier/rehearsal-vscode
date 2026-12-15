@@ -1,20 +1,10 @@
 # Extension release runbook
 
-**Audience: release maintainers.** This guide owns qualification and delivery.
-[Product editions](commercial-readiness.md) owns Starter rights and future Pro
-decisions. This runbook grants no release or legal authority. Historical artifacts
-retain their bundled terms and checksums.
-
-## Choose the release route
-
-- **Starter technical distribution:** preserve its free grant, support, and privacy
-  information. No paid cohort or payment setup is required. Marketplace publication
-  separately requires owner approval, publisher identity, account security, and recovery.
-- **Paid distribution:** not implemented. Separate commercial/legal approval and
-  qualification are required before accepting payment; Starter checks do not authorize it.
-
-Neither route changes the MIT CLI. GitHub distribution does not imply Marketplace
-or paid-launch approval. Pro remains unimplemented.
+This guide covers Starter releases. Preserve the [Starter terms](commercial-readiness.md),
+privacy information and support policy. Historical releases retain their original
+terms and checksums. GitHub distribution and Marketplace publication require separate
+approval. Verify publisher identity, account security and recovery before publishing
+to the Marketplace.
 
 For public Markdown-only maintenance outside artifact qualification, use
 `npm run docs:check`. Existing CI jobs run that proof once on Node 24 without
@@ -35,7 +25,7 @@ existing coverage. Required check names and publication approvals remain unchang
    Keep private machine/tracker/recovery records and business-planning notes out of
    public docs and the VSIX; retain necessary safety, privacy and license information.
    Run `npm run check` and `npm run commercial:verify`. The latter checks bundled
-   documents and metadata, not checkout, legal approval or entitlement behavior.
+   documents and metadata. It does not authorize publication.
 3. Run `npm run test:lab -- /absolute/path/to/core.tgz` and complete applicable
    real-consumer checks without changing that consumer's tracked files. Retain separate
    native/accessibility, security and manual gates; do not replace them with a green build.
@@ -60,7 +50,7 @@ existing coverage. Required check names and publication approvals remain unchang
 9. Have the owner review the diff, exact evidence, release copy, license/privacy/support
    documents and the chosen route's additional requirements.
 10. Only after separate delivery approval, commit and distribute or publish the exact
-    tested file. Marketplace and paid-launch authorization remain distinct.
+    tested file.
     Verify actual availability and artifact identity in the selected public channel,
     then coordinate updates to the catalog's published version, verification date,
     release links and the [public installation guide](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/vscode.md).

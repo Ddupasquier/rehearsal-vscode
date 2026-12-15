@@ -10,36 +10,32 @@
   <a href="https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db"><img alt="VS Code Marketplace version" src="https://img.shields.io/visual-studio-marketplace/v/rehearsal-db.rehearsal-db?style=flat-square&label=Marketplace&labelColor=1c2a34&color=287b5c" /></a>
 </p>
 
-A migration is a file that changes your database's structure, such as adding a column
-or making a field required. A migration can work on your nearly empty development
-database and still fail in production, where real rows get in the way.
+Making an email address required can work on an empty table and fail on an older
+account with a missing email.
 
-Rehearsal DB helps you catch that first, from a dashboard in VS Code. It builds a
-throwaway copy of your database on your own computer, fills it with safe sample data,
-runs the migrations you approve and checks the result. A rehearsal never touches your
-real database.
+Rehearsal DB lets you try that change from a dashboard in VS Code. The free **Starter**
+extension uses **Core**, the Rehearsal command-line tool in your project. Core builds
+a temporary local database from sample data you review, applies the migrations you
+approve and runs your tests.
 
 ## What you can do
 
-- **See where you stand.** The dashboard shows which migrations are waiting to be tried
-  and suggests the next step.
-- **Rehearse with one button.** Every run starts fresh from the same sample data, so one
-  run never spoils the next.
-- **Find the problem quickly.** When a plain SQL migration fails, you see which file, its
-  place in the run and the statement or line the database reported.
-- **Rehearse from the file you're editing**, and see its last result in the status bar.
-- **Try your app by hand** against the rehearsed database.
-- **Keep your computer tidy.** See what Rehearsal is running, and preview any cleanup
-  before you confirm it.
-- **Share what happened** in a report you export and review yourself.
+- **Review and run** all pending migrations in order. You can start from the dashboard
+  or a supported migration file. The status bar shows the file's last result.
+- **Find the problem.** When a plain SQL migration fails, see the file, its place in
+  the run and the statement or line the database reported.
+- **Try your app** against the rehearsed database. Start another rehearsal from the
+  same sample data whenever you want to repeat the test.
+- **Manage local resources.** See what's running and preview cleanup before confirming.
+- **Share results** by exporting a report you can review before sending.
 
 ## What it works with
 
-| What       | Support                                                                  |
-| ---------- | ------------------------------------------------------------------------ |
-| Databases  | PostgreSQL, Supabase and SQLite files                                    |
-| Migrations | Plain SQL with any of them; on PostgreSQL, also Prisma, Drizzle and Knex |
-| Computers  | macOS and Linux; Windows through WSL 2, as a preview                     |
+| What       | Support                                                                    |
+| ---------- | -------------------------------------------------------------------------- |
+| Databases  | PostgreSQL, Supabase and SQLite files                                      |
+| Migrations | Plain SQL on all three. PostgreSQL also supports Prisma, Drizzle and Knex. |
+| Computers  | macOS, Linux and Windows through WSL 2 (preview)                           |
 
 Each tool has its own limits. The
 [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
@@ -47,51 +43,43 @@ has the exact versions.
 
 ## Before you start
 
-You'll need:
+Use desktop **VS Code 1.101 or later** on macOS or Linux. On Windows, follow
+[Windows setup](https://ddupasquier.github.io/rehearsal-db/getting-started/#windows-use-a-wsl-2-linux-workspace)
+to work inside WSL 2. Check your Node.js version in VS Code's terminal with
+`node --version`.
 
-- **VS Code 1.101 or later** on macOS or Linux. On Windows, follow
-  [Windows setup](https://ddupasquier.github.io/rehearsal-db/getting-started/#windows-use-a-wsl-2-linux-workspace)
-  to work inside WSL 2.
-- **Node.js 22, 24 or 26** for your project. Run `node --version` in VS Code's terminal
-  to check.
-- **For PostgreSQL or Supabase:** Docker, or another Docker-compatible engine, running
-  on your computer. `docker info` should finish without an error. Rehearsal doesn't
-  download images during a rehearsal, so download the database image once first:
-
-  ```sh
-  docker pull postgres:17-alpine
-  ```
-
-  Supabase projects also need the supported
-  [Supabase CLI](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md),
-  which downloads its own images the first time it starts.
-
-- **For SQLite:** nothing else.
+- **PostgreSQL and Supabase** use Node.js 22, 24 or 26 and a running Docker-compatible
+  engine. Check that `docker info` succeeds.
+  - **PostgreSQL** needs the local image. Run `docker pull postgres:17-alpine` once.
+  - **Supabase** needs a [supported Supabase CLI](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
+    It downloads its own images on first start.
+- **SQLite** needs no Docker. Check the [SQLite requirements](https://ddupasquier.github.io/rehearsal-db/sqlite/#requirements)
+  for compatible Node.js 24 or 26 builds, VS Code versions and the system tools
+  `lsof` and `ps`. Node.js 22 can't run SQLite rehearsals.
 
 ## Get started
 
 1. **Install Rehearsal DB** from the
    [Marketplace](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db).
    The publisher is **rehearsal-db**.
-2. **Open your app's folder** in VS Code: the one with `package.json` and your
-   migrations. If VS Code asks whether you trust the folder's authors and it's your own
-   project, trust it. Rehearsal doesn't run anything in an untrusted folder.
-3. **Open the dashboard.** It usually opens on its own. If it doesn't, open the Command
-   Palette (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS,
-   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on Linux) and choose
-   **Rehearsal: Open Dashboard**.
-4. **Follow Next best step** at the top of the dashboard. If your project doesn't use
-   Rehearsal yet, it offers **Install Rehearsal**, which adds the free
-   `@rehearsal-db/core` package to your project. Then **Open guided setup** walks you
-   through creating a settings file and your sample data in VS Code's terminal.
-5. **Run your first rehearsal.** Once migrations are waiting, Next best step offers
-   **Review migrations** and **Run rehearsal**. Look over the list, then choose
-   **Run rehearsal** and confirm. The run happens in the terminal, and the dashboard
-   shows whether it passed.
+2. **Open the folder** containing your app's `package.json` and migrations. Only
+   enable Workspace Trust if you trust its authors. Rehearsal runs nothing in an
+   untrusted folder.
+3. **Open the dashboard.** If it doesn't open automatically, use the Command Palette
+   (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on macOS,
+   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on Linux or Windows) and choose
+   **Rehearsal: Open Dashboard**. Opening the dashboard only reads your project.
+4. **Follow Next best step.** If Core is missing, choose **Install Rehearsal** and
+   review the command before adding `@rehearsal-db/core` to your project. Choose
+   **Open guided setup** to create your settings and save the sample data in VS Code's
+   terminal. At **Stage 4 of 4**, return to the dashboard and choose **Refresh**.
+5. **Review and run.** Choose **Review migrations**, check the full list, then choose
+   **Run rehearsal** and confirm. The dashboard shows the result. If your sample data
+   already includes every migration, there's nothing waiting to run.
 
-Looking around the dashboard only reads your project. Apart from automatic updates you
-turn on yourself, anything that installs a package or changes a database asks you
-first.
+Core rejects hosted database targets during ordinary rehearsals and filters inherited
+credentials. Check that your app and tests use local settings too, especially if they
+load their own `.env` files.
 
 New to migrations? The
 [hands-on tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/) lets you
@@ -99,14 +87,16 @@ break and fix one in a throwaway example project.
 
 ## Free and private
 
-Starter is the free edition of Rehearsal DB. Everything included in Starter is yours
-**indefinitely at no charge** for personal or commercial development. You don't need an
-account, a card or a trial. The Rehearsal engine it uses, Core, is open source under the
-MIT license.
+Everything included in Starter is yours **indefinitely at no charge** for
+personal or commercial development. No account, card or trial is required. Core is
+open source under the MIT license.
 
-The extension has no telemetry. It checks for new releases only if you agree, and
-automatic updates for the extension and for Core are separate choices, both off until
-you turn them on. An update never runs a migration or forces VS Code to reload.
+The extension has no telemetry. It checks for releases only with your permission.
+Automatic updates for the extension and Core are separate choices, both off by default.
+An update never runs migrations or forces VS Code to reload.
+
+Core's interactive commands check npm for updates separately. Set
+`REHEARSAL_UPDATE_CHECK=off` to [disable that check](https://ddupasquier.github.io/rehearsal-db/updating/).
 
 ## Learn more
 
@@ -123,5 +113,4 @@ you turn them on. An update never runs a migration or forces VS Code to reload.
 
 [Privacy](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/PRIVACY.md) ·
 [License](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/LICENSE) ·
-[Support](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/SUPPORT.md) ·
-[Contributing](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#contributing-and-local-development)
+[Support](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/SUPPORT.md)

@@ -20,11 +20,12 @@ Rehearsal uses.
 - [SQLite, Prisma 8 and Knex](#your-database-and-migration-tool)
 - [Versions and updates](#versions-and-updates)
 - [Privacy, license and support](#privacy-license-and-support)
-- [Contribute](#contributing-and-local-development)
+- [Give feedback](#give-feedback)
 
 ## Your first rehearsal
 
-A few words you'll see on the dashboard:
+Start with the [extension requirements](../README.md#before-you-start) for your
+database. The dashboard uses a few names for the pieces of a rehearsal.
 
 - **Core** is the Rehearsal command-line tool: the `@rehearsal-db/core` package in your
   project. The extension asks Core to do the work and shows you the results.
@@ -57,10 +58,16 @@ A few words you'll see on the dashboard:
      missing.
 
    When the guide says **Stage 4 of 4**, come back to the dashboard and choose
-   **Refresh** at the top.
+   **Refresh** at the top. If your baseline includes every migration, there may be
+   nothing to run yet. **Create sandbox** lets you try your baseline when you don't
+   already have a sandbox.
 
-3. **Review and run.** When migrations are waiting, Next best step offers **Review
-   migrations** and **Run rehearsal**. Look over the list on **Migrations**, then choose
+3. **Review and run.** Check that your app and test commands use local settings,
+   especially if they load their own `.env` files. Core rejects hosted database targets
+   during ordinary rehearsals and filters inherited credentials.
+
+   When migrations are waiting, choose **Review migrations** in **Next best step**.
+   Look over the list on **Migrations**, then choose
    **Run rehearsal**. The confirmation says how many migrations will run. Choose
    **Run Rehearsal** to start. Rehearsal resets only this project's sandbox to the
    baseline, applies the waiting migrations in order and checks the result.
@@ -362,8 +369,12 @@ save, refresh and export again.
 
 ### SQLite file workflows
 
-Set up SQLite with the [SQLite guide](https://ddupasquier.github.io/rehearsal-db/sqlite/).
-SQLite doesn't need Docker. The dashboard shows whether the sandbox file is
+SQLite needs no Docker. It requires a supported Node.js 24 or 26 build and the
+system tools `lsof` and `ps`. Node.js 22 lacks a required SQLite feature. Check the
+[SQLite requirements](https://ddupasquier.github.io/rehearsal-db/sqlite/#requirements)
+for supported builds before setup.
+
+The dashboard shows whether the sandbox file is
 **enabled** or **paused**. Pausing keeps your sandbox edits and doesn't close another
 app's connections to the file. **Discard** is a separate, reviewed step that removes the
 file Rehearsal created.
@@ -475,9 +486,13 @@ choices.
 
 #### Update checks
 
-Rehearsal checks for new releases only if you agree. When you open a project, it asks
-once in a notification. **Not Now** asks again after a week; **Don't Ask Again** stops
-asking. Checking alone never installs anything.
+The extension asks for permission to check for new releases when you open a project.
+**Not Now** asks again after a week. **Don't Ask Again** stops the prompt. Checking
+alone never installs anything.
+
+Core's interactive commands have a separate npm update check. To disable it, set
+`REHEARSAL_UPDATE_CHECK=off` or change **Check for updates** in the terminal guide.
+See [Releases and updates](https://ddupasquier.github.io/rehearsal-db/updating/).
 
 Automatic updates for the extension and for Core are separate choices, and both start
 off. Turn them on from the update prompt, from **Rehearsal: Configure Update Checks**,
@@ -532,9 +547,7 @@ original terms and checksums.
 
 Everything included under the [Starter license](../LICENSE) is yours indefinitely at no
 charge for personal or commercial development. No account, card, purchase, trial or
-activation is needed. Core stays MIT-licensed. A future optional Pro edition can't take
-away rights you already have. Pro doesn't exist yet; existing accepted-order rights and
-support stay in effect.
+activation is needed. Core stays MIT-licensed.
 
 [Privacy](../PRIVACY.md) and [Support](../SUPPORT.md) are also available from the
 Command Palette. Starter support is best effort.
@@ -553,23 +566,12 @@ What the extension does and doesn't do:
 activity history only. It doesn't change project files, databases or your update
 choices.
 
-## Contributing and local development
+<a id="contributing-and-local-development"></a>
 
-Contributor reference: [architecture](architecture.md), [CLI contracts and
-verification](cli-contract-report.md), and [release runbook](commercial-release-runbook.md).
-These own implementation boundaries, harness prerequisites, and release controls.
+## Give feedback
 
-Use the suite's maintained launcher and declared runtime. Run `npm run check` for
-code changes or `npm run docs:check` for public Markdown-only changes. Runtime,
-dependency, configuration, tooling, and mixed changes retain full checks. Test Lab
-checks require an explicit owned fixture or Core tarball; ordinary users need none.
-
-`npm run preview` serves synthetic workbench states at `http://127.0.0.1:4178`.
-It never runs Rehearsal commands or touches a project. `?theme=light`,
-`?theme=dark-modern`, `?theme=contrast`, and `?theme=contrast-light` select themes.
-A browser preview or DOM test does not establish native editor, provider, keyboard,
-or assistive-technology acceptance.
-
-For native work, use existing isolated launchers with reviewed artifacts and
-explicit fixture ownership. Preserve resource guards and unknown/dirty work;
-never use a personal project or rebuild a published VSIX for a documentation edit.
+[Share how your first rehearsal went](https://github.com/Ddupasquier/rehearsal-db/issues/256)
+or [report a problem](https://github.com/Ddupasquier/rehearsal-db/issues).
+Use made-up examples and review reports before sharing. Keep credentials, private
+URLs, migration files and database rows out of public issues. Report security concerns
+[privately](../SECURITY.md).
