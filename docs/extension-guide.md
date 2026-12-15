@@ -66,15 +66,15 @@ A few words you'll see on the dashboard:
    baseline, applies the waiting migrations in order and checks the result.
 
 4. **Read the result.** The run happens in VS Code's terminal. When it ends, the
-   dashboard and the status bar show whether it passed. If it failed, Next best step
-   names the file and **View the failure** opens the explanation. See
+   dashboard and the status bar show whether it passed. If it failed, **Activity & reports**
+   explains why, and Next best step names the file when Core knows it. See
    [When a rehearsal fails](#when-a-rehearsal-fails).
 
 5. **Try your app.** If your settings say how to start your app, **Open sandbox** starts
    it against the rehearsed database. Open the local address the terminal prints.
    Projects without an app offer **Verify database** instead.
 
-Want to practise first? The
+Want to practice first? The
 [hands-on tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/) breaks and
 fixes a migration in a throwaway example project.
 
