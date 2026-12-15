@@ -1,413 +1,557 @@
-# Rehearsal extension guide
+# Using Rehearsal DB in VS Code
 
-This guide explains the VS Code workbench. Start with the [README](../README.md)
-for an overview or the [installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/)
-for Marketplace, GitHub VSIX, prerequisites, and Windows/WSL setup.
+This guide walks through the Rehearsal DB dashboard: what each page shows, what each
+button does and what to do when something goes wrong. If you haven't installed the
+extension yet, start with the [README](../README.md). The
+[glossary](https://ddupasquier.github.io/rehearsal-db/glossary/) explains the words
+Rehearsal uses.
 
 ## On this page
 
-- [Open your project](#install-and-open-your-project)
-- [Compatibility and updates](#core-compatibility-and-upgrades)
-- [Prisma 8 compiled graphs](#prisma-8-compiled-graphs)
-- [SQLite files](#sqlite-file-workflows)
-- [Move from an older preview](#move-from-a-preview-through-0118)
-- [Use the workbench](#what-the-workbench-shows)
-- [Rehearse a migration from its file](#rehearse-a-migration-from-its-file)
-- [Set up and manage resources](#project-setup-and-runtime-review)
-- [Shut down the VM](#vm-shutdown)
+- [Your first rehearsal](#your-first-rehearsal)
+- [Find your way around](#find-your-way-around)
+- [Rehearse your migrations](#rehearse-your-migrations)
+- [When a rehearsal fails](#when-a-rehearsal-fails)
+- [Try your app on the sandbox](#try-your-app-on-the-sandbox)
+- [Running and stuck commands](#running-and-stuck-commands)
+- [Project setup and local resources](#project-setup-and-runtime-review)
+- [Stop services or shut down the VM](#stop-services-or-shut-down-the-vm)
+- [Compare and export reports](#compare-and-export-reports)
+- [SQLite, Prisma 8 and Knex](#your-database-and-migration-tool)
+- [Versions and updates](#versions-and-updates)
+- [Privacy, license and support](#privacy-license-and-support)
 - [Contribute](#contributing-and-local-development)
-- [License and support](#licensing-and-planned-editions)
 
-## Install and open your project
+## Your first rehearsal
 
-### Before you start
+A few words you'll see on the dashboard:
 
-Use desktop VS Code with a trusted local application folder and a project-local
-`@rehearsal-db/core` installation. Container-backed workflows need a supported
-local engine; SQLite does not. You do not need this source repository or Test Lab.
+- **Core** is the Rehearsal command-line tool: the `@rehearsal-db/core` package in your
+  project. The extension asks Core to do the work and shows you the results.
+- **Baseline** is the saved starting point every rehearsal begins from: safe sample
+  rows, plus a record of which migrations those rows already include.
+- **Sandbox** is the throwaway local database a rehearsal runs in. Some screens call it
+  the **runtime**.
+- **Waiting** (or **pending**) migrations are the ones your baseline doesn't include
+  yet. They're what a rehearsal runs. Core calls them **candidates**.
 
-The [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
-owns exact runtime, database, ORM, and tested-host requirements.
+1. **Open your project and the dashboard.** Open the folder with your app's
+   `package.json` and migrations. For a trusted single-folder project, the dashboard
+   opens once per VS Code session on its own. Otherwise, choose
+   **Rehearsal: Open Dashboard** from the Command Palette, or use the **Rehearsal** view
+   in the Activity Bar. In a multi-root workspace, choose the project when asked.
 
-### Windows: use WSL 2
+   Opening the dashboard only reads your project. It never starts a database or runs a
+   migration.
 
-Use **Remote - WSL**, with the extension, project files, Linux Node, and engine
-inside the same WSL 2 distribution. Keep the project on its Linux filesystem,
-not `/mnt/c`. Follow [Windows setup](https://ddupasquier.github.io/rehearsal-db/getting-started/#windows-use-a-wsl-2-linux-workspace).
-WSL is a compatibility preview; native Windows execution is unsupported.
+2. **Follow Next best step.** The card at the top of **Overview** names the one thing to
+   do next, and its main button does it. While setup isn't finished, you'll see:
+   - **Install Rehearsal**, which adds `@rehearsal-db/core` to your project with your
+     package manager. You confirm first.
+   - **Open guided setup**, which opens Rehearsal's guide in VS Code's terminal. It
+     walks you through creating a settings file, deciding how your sample data stays
+     safe and creating the baseline.
+     [Getting started](https://ddupasquier.github.io/rehearsal-db/getting-started/)
+     explains each step.
+   - **Review project setup**, which shows what Rehearsal found and what's still
+     missing.
 
-### Install from Marketplace
+   When the guide says **Stage 4 of 4**, come back to the dashboard and choose
+   **Refresh** at the top.
 
-Install [Rehearsal DB](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db)
-(ID `rehearsal-db.rehearsal-db`) and open your application's folder. Install Core
-there if needed:
+3. **Review and run.** When migrations are waiting, Next best step offers **Review
+   migrations** and **Run rehearsal**. Look over the list on **Migrations**, then choose
+   **Run rehearsal**. The confirmation says how many migrations will run. Choose
+   **Run Rehearsal** to start. Rehearsal resets only this project's sandbox to the
+   baseline, applies the waiting migrations in order and checks the result.
 
-```sh
-npm install --save-dev @rehearsal-db/core
-```
+4. **Read the result.** The run happens in VS Code's terminal. When it ends, the
+   dashboard and the status bar show whether it passed. If it failed, **Activity & reports**
+   explains why, and Next best step names the file when Core knows it. See
+   [When a rehearsal fails](#when-a-rehearsal-fails).
 
-Choose **Rehearsal: Open Dashboard** from the Command Palette, then follow
-**Next best step**. The dashboard also opens from the Rehearsal sidebar. A trusted
-single-folder project opens it once per editor session; turn off
-`rehearsal.openDashboardAutomatically` if you prefer manual opening. Multi-root
-workspaces require you to choose the project.
+5. **Try your app.** If your settings say how to start your app, **Open sandbox** starts
+   it against the rehearsed database. Open the local address the terminal prints.
+   Projects without an app offer **Verify database** instead.
 
-### Core compatibility and upgrades
+Want to practice first? The
+[hands-on tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/) breaks and
+fixes a migration in a throwaway example project.
 
-The extension checks the installed Core's versioned capabilities before offering
-features. A compatible older Core may lack newer features without being broken.
-See the [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
-for published versions and the
-[compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
-for exact supported combinations. Prisma Migrate **7.10.1** and the pinned
-**Prisma 8.0.0-rc.25** profile remain separate workflows.
+## Find your way around
 
-The PostgreSQL Knex path requires **Knex 3.3.0 and pg 8.23.1**, format 5 baselines and
-Core 2.10.0 or later. The editor opens `.cjs` migration
-files as text and never runs them; Core runs them in its isolated worker.
+| Page               | Use it to                                                                     |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Overview           | See the next step, whether the project is ready and the latest result.        |
+| Project setup      | See what Rehearsal found, what it suggests and the choices only you can make. |
+| Migrations         | Search, filter and review every migration, and see which ones are waiting.    |
+| Environments       | See the local databases and containers Rehearsal manages, and clean them up.  |
+| Data & auth        | See totals for your sample data, privacy rules, Storage and sign-in data.     |
+| Configuration      | Change supported settings after reviewing the exact difference.               |
+| Activity & reports | Follow running commands, read failures, compare results and export reports.   |
 
-An incompatible Core shows **Update Rehearsal** with the exact package-manager
-command and affected files. Approve the review to run it in the project terminal.
-External package updates are detected without reloading VS Code. Before a manual
-1.x → 2.x Core upgrade, read the [upgrade notes](https://github.com/Ddupasquier/rehearsal-db/blob/main/CHANGELOG.md):
-omitted lifecycle settings now stop targets after a run or application exit while
-preserving data volumes. Explicit `keep-until-stop` remains available. Automatic
-CLI updates do not cross major versions.
+The dashboard keeps three things separate: the command running now, whether the sandbox
+database is running, and the last rehearsal's result. A running database doesn't mean
+the last rehearsal passed. A past result is a record of that run; it doesn't check
+today's settings or migration files.
 
-### Prisma 8 compiled graphs
+The dashboard checks your project again on its own about three seconds after you stop
+saving, adding or removing files in a migration folder inside the workspace. The top
+bar shows when it last checked. **Refresh** reads your settings, migration files,
+baseline, sandbox status and readiness again, and changes nothing.
 
-Rehearsal DB **0.1.31** or later with Core **2.4.0** or later supports the exact Prisma ORM and PostgreSQL
-**8.0.0-rc.25** toolchain alongside Prisma Migrate **7.10.1**. This is a
-release-candidate profile, not a general stable Prisma 8 compatibility claim.
-Rehearsal does not upgrade your Prisma dependencies automatically.
+## Rehearse your migrations
 
-The initial scope is one connected, linear PostgreSQL application-space graph
-from empty state with default policies. Branches, extension spaces,
-invariant-bearing migrations, and policy changes are unsupported. See
-[configuration](https://ddupasquier.github.io/rehearsal-db/configuration/) and
-[compatibility](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
-for exact inputs and tested hosts. The native release qualification is Ubuntu
-24.04 x64, PostgreSQL 17, Node 24, and VS Code 1.143.0; macOS and WSL Prisma 8
-native execution remain unqualified.
+### Which migrations run
 
-The dashboard preserves Core's graph order and hash identities. Graph rows are
-searchable by hash and excluded from date filters because they have no timestamp.
-They use format 7 baselines; Prisma Migrate 7.10.1 retains SQL history and format 3.
-Compiled graphs do not offer SQL Insights, impact measurement, or direct SQL source
-navigation. Core executes the rehearsal; the editor never evaluates Prisma
-configuration or migration author TypeScript.
+A rehearsal restores the baseline, then applies every migration after it, in order. It
+never runs one file on its own.
+
+After a run, each waiting migration says whether it's **new** since the last run,
+**changed** since it, or a **replay** of a file the last run applied. When nothing is
+waiting because the sandbox already has every migration, **Reset and rehearse all N**
+runs them again from the baseline. Overview's next step offers it too.
+
+### The Migrations list
+
+- The list opens with **Waiting first**: migrations waiting to run, then the rest, each
+  group in migration order.
+- Your sort, filters and search are remembered for the project. Sorting changes only
+  what you see; Core still runs migrations in order.
+- Checkmarks are your own review notes. They never choose, reorder or skip migrations in
+  a run. Up to 1,000 checked migrations are remembered after a refresh.
+- Display profiles choose which databases to show and, if you like, a browser address.
+  They don't create a sandbox or change what runs.
+
+### Rehearse a migration from its file
+
+1. Open a waiting migration and save your edits.
+2. Select **Rehearse This Migration** in the editor title bar, or right-click a `.sql`
+   file in the Explorer and choose it there.
+3. Rehearsal checks that the saved file is one of the project's waiting migrations. If
+   the file changed since the last check, it checks the project again first.
+4. Confirm. You get the same **Run Rehearsal** confirmation as on Overview, with a note
+   naming the file and its position.
+
+Rehearsal still runs the whole waiting set, in order, with its exact fingerprint. If the
+file is already in the sandbox because the last run passed, nothing is waiting, so
+Rehearsal offers **Reset and rehearse all N** instead, which restores the baseline and
+runs them all again.
+
+This works for plain SQL folders, Prisma 7 migrations and Drizzle migrations. For
+Prisma 8 compiled graphs, use Overview.
+
+Other database extensions may add their own links above migration files, such as
+**Run on active connection**. Those run the file against that extension's connection,
+which may be a real database, not Rehearsal's sandbox. To rehearse, use **Rehearse This
+Migration** or the dashboard.
+
+### The status bar
+
+With Core 2.7.0 or later, the status bar shows the open migration's result from the
+last rehearsal that included it. A later reset or verify doesn't replace it while
+VS Code stays open.
+
+- **passed** or **failed**: the saved file is the version that was last rehearsed. The
+  tooltip names the migration or step that failed, and the statement or line when Core
+  reports one. When Core can't name a file, as with Prisma 7 and Drizzle, every
+  migration in the failed run shows that run's failure without blaming one of them.
+- **changed since last run**: the saved file differs from the version that was
+  rehearsed.
+- **not rehearsed**: the file is waiting but hasn't been rehearsed yet, or not since the
+  last reset, or the last rehearsal was cancelled.
+
+With no migration open, the status bar shows the project's last run, verify or reset.
+It updates after runs started from the dashboard or from a terminal. Select it to open
+the dashboard. It doesn't appear in Restricted Mode.
+
+### Warnings about risky SQL
+
+When your Core supports it, waiting SQL migrations can show warnings about changes that
+delete data, statements that change many rows at once, and constraints.
+**No warning doesn't mean a migration is safe, or even valid SQL.** Anything the check
+can't read stays unknown. How a change affects your data, locks, permissions and
+production still needs your own review and testing. Prisma 8 compiled graphs don't get
+these warnings.
+
+The check reads your SQL files without running them, contacting a database or starting
+anything. Warnings never include SQL text or row values. **Open exact migration at
+finding** jumps to the spot, but only when the saved file is unchanged and has no unsaved
+edits. A changed, unsaved, missing or redirected file needs a fresh check first.
+
+Each migration shows up to ten warnings, with a note when more were left out. For the
+full list, run `npx @rehearsal-db/core inspect insights --json`. If the check isn't
+available, you can still review and rehearse as usual.
+
+## When a rehearsal fails
+
+When Core names the migration a run failed on, Overview's next step names that file and
+tells you to fix it and rehearse again, until you change the file. The Migrations list
+marks it, and the run's entry in **Activity & reports** shows:
+
+- the file
+- its place in the run, such as `migration 14 of 14 for primary`
+- the statement or line the database reported
+
+SQL text itself is never shown. Core 2.10.0 and earlier name only plain SQL PostgreSQL
+and SQLite files, without the place, statement or line. Prisma Migrate and Drizzle apply
+migrations with their own tools and don't tell Core which file failed, so their failed
+runs name no file.
+
+After a refresh, **Activity & reports** also shows Core's explanation, with sensitive
+details removed, and next steps when Core has them. Anything unknown stays marked unknown.
+**Open exact migration input** opens the local file Core recorded, only if it hasn't
+changed. If it has changed or has unsaved edits, review it again first. The file a run
+was applying when it failed isn't proof of exactly where the error is, so the extension
+never guesses an error location, rewrites your SQL or retries on its own.
+
+The [hands-on tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/) shows a
+failure and its fix from start to finish.
+
+## Try your app on the sandbox
+
+**Open sandbox** starts the sandbox database and your app so you can try things by
+hand. It appears once your settings include how to start your app and the address that
+shows it's ready.
+
+While the app runs, Overview shows whether the session is opening, running or closing,
+when Core reports it. Otherwise it says **Sandbox session open**. The dashboard pauses
+its project checks until the session closes; your app keeps running.
+
+To open the app, paste the local address from the terminal that started it and choose
+**Open application**. A saved address is only a preference; it doesn't prove the app is
+listening. When you're done, close the app from that same terminal.
+
+## Running and stuck commands
+
+- **Activity & reports** can cancel a command, but only one this extension started, and
+  only after you confirm.
+- Rehearsal never interrupts another command to reuse its terminal. An action that
+  can't start says it was **not started** and why, both in place of its confirmation
+  and on the dashboard.
+- If the project's terminal holds a command and Rehearsal can't confirm it finished, the
+  dashboard offers **Close terminal and retry**. Close it only after that command has
+  finished.
+
+### Without shell integration
+
+VS Code's shell integration lets Rehearsal see when a terminal command finishes. Without
+it, the dashboard says so, names the likely cause (a terminal profile that starts the
+shell with `-c`, or the integration setting turned off) and links VS Code's setup
+instructions. Rehearsal then follows each command through Core's activity record: when
+it ends, Activity shows Core's outcome, and the next action opens a new terminal. A
+command Core never showed as running stays **Unverified**; close its terminal before
+you retry.
+
+### How long the dashboard watches
+
+Live progress reads Core's activity every two seconds for five minutes. A command
+without shell integration is then read every 15 seconds for up to an hour. Reaching a
+limit doesn't stop or reset your app, and it doesn't mark the check as failed.
+
+### While a command is using the project
+
+While a command holds the project lock, the dashboard waits before checking the project
+again. Environments, Overview's **Database** tile and the engine panel keep the values
+they had before the command started, including your app's local address, marked
+**on hold** with the time they were read. Their buttons come back at the next check.
+Progress shows when Core last reported it, in local time. When Core reports that the
+command ended, Activity stops showing it as running while that check runs. When
+Rehearsal first has to ask Core whether a terminal's last command finished, the next
+step shows that check while it runs.
+
+<a id="project-setup-and-runtime-review"></a>
+
+## Project setup and local resources
+
+### Project setup
+
+**Detected** values are facts Rehearsal found. **Suggested** values need your review.
+**Your decision** marks choices Rehearsal won't guess for you.
+
+On **Configuration**, you can change settings that hold plain values. Review the exact
+difference and choose **Apply changes**; **Cancel** changes nothing. Settings written as
+code expressions need **Open configuration** and a manual edit. If the file changes
+while you're reviewing, close the review, refresh and review the current file. Your
+saved and unsaved edits stay yours; nothing is overwritten.
+
+### Review before the engine is ready
+
+With Rehearsal DB **1.1** or later and Core **2.6** or later, PostgreSQL and Supabase
+projects can show their checked settings, baseline and migrations before the local
+engine setup is finished. **Offline review available** still means **NOT READY**: it
+isn't a finished rehearsal or a running database, and the run buttons stay unavailable.
+Older Core versions keep their existing Doctor and setup guidance. SQLite has its own
+readiness checks.
+
+### Local resources
+
+**Environments** shows the resources Core manages for you, plus the CPU, memory, disk
+and retention information available.
+
+- **Sandbox maintenance** (Preview cleanup, Reset sandbox and Discard runtime) acts on
+  this project's databases. It sits above the machine-wide list.
+- **Local Resources** lists environments, volumes, shared images and other projects'
+  containers separately. Other projects' containers are read-only here. Search and sort
+  cover the whole list. Each list pages on its own, 5, 10 or 25 cards at a time.
+- Bulk selection picks the eligible images on the current page. Selections on other
+  pages stay counted, and you can clear them before you review.
+
+Cleanup always shows you an exact preview and asks you to confirm. Image cleanup never
+selects database volumes; deleting volumes happens only through a reviewed environment
+discard. Core enforces your protection settings. Scheduled review settings don't
+install a background cleanup service.
+
+What happens to your sandbox data:
+
+| Action                | Sandbox data    |
+| --------------------- | --------------- |
+| Stop project services | Kept            |
+| Approved run or reset | May be replaced |
+| Reviewed discard      | Removed         |
+
+**Inspect environment** may show recorded restore versions, which baseline and
+migrations a sandbox holds, and configured ports. Those are records, not a fresh check,
+and they don't prove anything is listening; use **Verify** for current evidence.
+Numbers Rehearsal couldn't read show as unavailable, not zero. A different version
+alone doesn't make a resource incompatible, and age doesn't mean you stopped using it.
+
+### Project package link needs repair
+
+If the dashboard reports **Project package link needs repair**, your project's Core
+package points outside the project or its Git repository. Install a copy inside the
+project, or a reviewed package file, then refresh. When installing from a local source
+folder with npm, `--install-links` copies the package instead of linking to it. Your
+baseline and data stay the same; you don't need to reset a database or editor state.
+
+<a id="vm-shutdown--0125-release-candidate"></a>
+
+## Stop services or shut down the VM
+
+On a Mac, Docker usually runs inside a virtual machine (VM) that every project shares.
+
+- **Stop project services** stops this project's services and keeps its sandbox data.
+- **Shut Down VM…**, below the dashboard header or as **Rehearsal: Shut Down VM**, stops
+  the whole shared VM, including other projects' work. Review the affected workloads
+  and confirm. Data volumes, baselines and recovery files are kept.
+
+Shutdown isn't available while a command holds the project lock or a command started
+from the editor hasn't finished. It needs a compatible Core and the tested setup: macOS
+on Apple Silicon with Colima 0.10.3, the VZ virtual machine type and the default
+profile. Other setups show guidance instead.
+
+An engine that can't be reached isn't proof the VM stopped. After a timeout or a cancel,
+the result stays uncertain until a fresh check confirms it.
+
+The review opens beside the dashboard. **Back to Rehearsal** returns you to the page and
+drafts you had open. It stays disabled while the shutdown is being applied.
+
+## Compare and export reports
+
+In **Activity & reports**, you can compare totals from your current or older baselines.
+Facts that weren't recorded stay unavailable. Matching totals don't prove that the
+schema, rows or app behave the same.
+
+You can export a report as JSON or Markdown to a file you choose. Nothing is uploaded;
+review the file before you share it. Reports keep every total but list at most 1,000
+readiness checks, 32 databases and 1,000 baseline generations, with a note when more
+were left out. If the folder's trust or the project changes while you choose where to
+save, refresh and export again.
+
+## Your database and migration tool
 
 ### SQLite file workflows
 
-Configure SQLite using the [SQLite guide](https://ddupasquier.github.io/rehearsal-db/sqlite/).
-The dashboard distinguishes **file enabled** from **paused**. Pausing preserves
-sandbox edits and does not close another application's SQLite connections.
-Discard is the separate reviewed operation that removes the owned file.
+Set up SQLite with the [SQLite guide](https://ddupasquier.github.io/rehearsal-db/sqlite/).
+SQLite doesn't need Docker. The dashboard shows whether the sandbox file is
+**enabled** or **paused**. Pausing keeps your sandbox edits and doesn't close another
+app's connections to the file. **Discard** is a separate, reviewed step that removes the
+file Rehearsal created.
 
-Inspection uses VS Code's runtime, which can differ from terminal Node. If its
-SQLite binding is unavailable, the dashboard stays **NOT READY** with guidance;
-Rehearsal does not install or switch Node. PostgreSQL analysis, Supabase Auth/Storage,
-container cleanup, and VM controls do not apply to SQLite. Exact binding and host
-qualification lives in the [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md).
+The dashboard reads SQLite through VS Code's built-in Node.js, which can differ from the
+one in your terminal. If that version can't open SQLite, the dashboard stays
+**NOT READY** and explains why; Rehearsal doesn't install or switch Node.js for you.
+PostgreSQL-only analysis, Supabase sign-in and Storage, container cleanup and VM controls
+don't apply to SQLite. The
+[compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+lists the tested setups.
 
-### Direct GitHub installation
+### Prisma 8 compiled graphs
 
-For a verified VSIX download, checksum instructions, upgrade, or rollback, use the
-[installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/). Download
-only from [official releases](https://github.com/Ddupasquier/rehearsal-vscode/releases)
-and stop if the checksum differs. Save your work before any requested reload.
+Rehearsal DB **0.1.31** or later, with Core **2.4.0** or later, supports the exact
+Prisma ORM and PostgreSQL **8.0.0-rc.25** toolchain, alongside Prisma Migrate
+**7.10.1**. This is a release-candidate profile, not support for every Prisma 8
+release. Rehearsal doesn't upgrade your Prisma packages for you.
 
-### Node setup and runtime selection
+For now it supports one connected, linear PostgreSQL application-space graph, starting
+from an empty database with the default policies. Branches, extension spaces,
+migrations with invariants and policy changes aren't supported. The
+[configuration reference](https://ddupasquier.github.io/rehearsal-db/configuration/)
+and the
+[compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+list the exact inputs and tested computers. It's tested on Ubuntu 24.04 x64 with
+PostgreSQL 17, Node.js 24 and VS Code 1.143.0. Running Prisma 8 on macOS or WSL isn't
+tested yet.
 
-Read-only inspection uses VS Code's bundled Node. Reviewed foreground actions use
-Node selected in your project terminal. Check `node --version` and `npm --version`
-there before installing Core or running a command. Follow the project's existing
-runtime selector and the [setup guide](https://ddupasquier.github.io/rehearsal-db/getting-started/).
-Rehearsal does not install Node, change version-manager aliases, or replace your
-selected runtime automatically.
+The dashboard keeps Core's graph order and its hash for each step. You can search graph
+steps by hash. They have no date, so date filters skip them. They use format 7
+baselines; Prisma Migrate 7.10.1 keeps SQL history and format 3. Compiled graphs don't
+get risky-SQL warnings, impact measurement or a jump to SQL source. Core runs the
+rehearsal; the editor never evaluates your Prisma configuration or migration
+TypeScript.
 
-### Move from a preview through 0.1.18
+### Knex migrations
 
-Older previews use the different ID `rehearsal-db.rehearsal`. The current extension
-refuses activation while VS Code still reports that legacy ID.
+With Core **2.10.0** or later and Rehearsal DB **1.3.0** or later, the extension reviews
+Knex **3.3.0** / pg **8.23.1** PostgreSQL migrations and format 5 baselines.
+**Open exact migration input** opens the unchanged `.cjs` file as text; the editor
+doesn't load Knex or run JavaScript. Core runs the migrations in its own isolated
+worker and handles recovery.
 
-1. Finish Rehearsal commands in every project window and save your work. Close a
-   sandbox application normally from its owning terminal and wait for completion.
-2. Uninstall `rehearsal-db.rehearsal` through Extensions, then reload the window.
-   Do not reset/discard a database or clear editor state for this migration.
-3. Install the official `rehearsal-db.rehearsal-db` package, reload if requested,
-   reopen the dashboard, and review update preferences.
+Knex doesn't record checksums of the files it applied, so the editor checks today's
+files and can't prove which version ran before. Risky-SQL warnings and impact analysis
+don't read JavaScript. Knex migrations have no dates, so date filters don't apply to
+them. The
+[configuration guide](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/configuration.md)
+lists supported versions and limits.
 
-Project configuration, keys, baselines, and database/Storage data are unchanged.
-Shared `rehearsal.*` user settings keep their values, including automatic-update
-flags. Private view preferences, activity receipts, and metadata-check consent are
-not copied; choose them again. For rollback, finish work, uninstall the current
-identity, reload, and install a retained verified legacy VSIX. Never run both IDs
-together. Historical downloads keep their original terms and checksums.
+## Versions and updates
 
-### Keep the canonical installation current
+The extension (Rehearsal DB) and Core have separate version numbers. The extension
+checks what your installed Core can do before it offers a feature, so a compatible
+older Core may be missing newer features without being broken.
 
-Use Marketplace **Update**, a verified GitHub VSIX, or **Rehearsal: Check for
-Updates**. The dashboard's **Extension** badge shows the loaded extension version
-separately from **Core**. Unchecked/offline availability remains unknown; an
-installed update may need a later reload before it becomes the loaded version. After
-VS Code accepts an update Rehearsal installed, the badge names both, for example
-**Extension 1.1.0 · 1.1.1 installed · reload to use**, until you reload the window.
-From Starter 0.1.33, when a newer CLI or extension release is confirmed, the notice shows both
-versions and links to that release's notes and update instructions. Opening a link
-does not install anything or save automatic-update preferences.
+| Feature                            | Core            | Rehearsal DB    |
+| ---------------------------------- | --------------- | --------------- |
+| Prisma 8.0.0-rc.25 compiled graphs | 2.4.0 or later  | 0.1.31 or later |
+| Review before the engine is ready  | 2.6 or later    | 1.1 or later    |
+| Knex 3.3.0 / pg 8.23.1             | 2.10.0 or later | 1.3.0 or later  |
 
-Optional metadata checks need consent. Checks alone do not authorize installation.
-When you open a project, Rehearsal asks once in a notification. **Not Now** asks again
-after a week; **Don't Ask Again** stops asking.
-The update prompt offers independent extension and CLI automatic-update choices,
-both initially off. Save preferences or edit machine-scoped user settings:
+The [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
+lists published versions, and the
+[compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+lists exact supported combinations.
+
+### When Core is too old
+
+An incompatible Core shows **Update Rehearsal** with the exact package-manager command
+and the files it changes. Approve it to run the command in the project's terminal.
+Package updates you make yourself are picked up without reloading VS Code.
+
+Before you upgrade Core from 1.x to 2.x by hand, read the
+[upgrade notes](https://github.com/Ddupasquier/rehearsal-db/blob/main/CHANGELOG.md). In
+2.x, if your settings don't say otherwise, Rehearsal stops the sandbox after a run or
+when your app exits, and keeps its data. You can still choose `keep-until-stop`.
+Automatic updates never move Core to a new major version.
+
+### Node.js
+
+The dashboard's read-only checks use VS Code's built-in Node.js. Actions you approve
+run in your project's terminal with whatever Node.js it selects. Check
+`node --version` and `npm --version` there before you install Core or run a command,
+and use the project's own version manager. Rehearsal doesn't install Node.js, change
+version-manager settings or swap your runtime for you. See
+[Getting started](https://ddupasquier.github.io/rehearsal-db/getting-started/).
+
+<a id="keep-the-canonical-installation-current"></a>
+
+### Keep Rehearsal up to date
+
+Update with the Marketplace **Update** button, a verified download from GitHub, or
+**Rehearsal: Check for Updates**. For direct downloads, checksums, upgrades and
+rollback, follow the
+[installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/). Download only
+from [official releases](https://github.com/Ddupasquier/rehearsal-vscode/releases), and
+stop if the checksum doesn't match. Save your work before any reload.
+
+The dashboard's **Extension** badge shows the extension version that's running,
+separately from **Core**. If Rehearsal hasn't checked, or you're offline, whether an
+update exists stays unknown. An installed update may need a reload before it runs; until
+then the badge names both versions, for example
+**Extension 1.1.0 · 1.1.1 installed · reload to use**. From Starter 0.1.33, a notice
+about a newer extension or Core release shows both versions and links to that release's
+notes and update steps. Opening a link doesn't install anything or save your update
+choices.
+
+#### Update checks
+
+Rehearsal checks for new releases only if you agree. When you open a project, it asks
+once in a notification. **Not Now** asks again after a week; **Don't Ask Again** stops
+asking. Checking alone never installs anything.
+
+Automatic updates for the extension and for Core are separate choices, and both start
+off. Turn them on from the update prompt, from **Rehearsal: Configure Update Checks**,
+or in your user settings:
 
 ```json
 "rehearsal.automaticUpdates": { "extension": true, "cli": false }
 ```
 
-Project settings cannot opt you in. Turning either flag off revokes its future
-automatic work. Metadata-only checks occur at project opening, at most daily;
-enabled automatic options also check daily while the editor stays open.
-**Rehearsal: Configure Update Checks** manages these preferences.
+Project settings can't turn these on for you. Turning either one off stops its future
+automatic updates. Checks happen when you open a project, at most once a day. With an
+automatic update turned on, Rehearsal also checks daily while VS Code stays open.
 
-Extension updates verify the official VSIX, checksum, identity, and compatibility.
-Compatible registry-backed npm CLI updates preserve the dependency group and pin
-an exact version with install scripts disabled. Active/unknown work, dirty
-dependency files, concurrent updates, or unverifiable artifacts defer installation.
-Other package managers, candidate/local packages, and breaking upgrades need manual
-review. Updates never run migrations, change database lifecycle, or force reload.
-See [Privacy](../PRIVACY.md) for network disclosures and [Support](../SUPPORT.md)
-for interrupted or blocked updates.
+#### What automatic updates do
 
-## What the workbench shows
+- Extension updates verify the official package, its checksum, its identity and
+  compatibility before installing.
+- Core updates through npm keep the package in the same dependency group, pin an exact
+  version and turn off install scripts.
+- Rehearsal waits when work is running or unknown, dependency files have pending
+  changes, another update is running or a download can't be verified.
+- Other package managers, prerelease or local packages and major upgrades need you to update
+  by hand.
+- Updates never run migrations, change how the sandbox starts or stops, or force a
+  reload.
 
-| Page               | Use it to                                                                  |
-| ------------------ | -------------------------------------------------------------------------- |
-| Overview           | Follow the next step, inspect readiness, and start a reviewed workflow.    |
-| Project setup      | Review detected facts, suggestions, and decisions you must make.           |
-| Migrations         | Search, filter, and review the complete migration plan.                    |
-| Environments       | Inspect local ownership, resources, lifecycle, and protection.             |
-| Data & auth        | Review aggregate baseline, privacy, Storage, and authentication evidence.  |
-| Configuration      | Propose supported settings and inspect an exact diff before saving.        |
-| Activity & reports | Follow operations, inspect failures, compare evidence, and export reports. |
+[Privacy](../PRIVACY.md) explains the network requests, and [Support](../SUPPORT.md)
+covers updates that were interrupted or blocked.
 
-Current command activity, database state, and the last rehearsal result are
-separate. A running database is not proof of a successful run. Recorded proof is
-historical and does not verify today's configuration or migrations. Database-only
-projects offer **Verify database** without requiring an application.
+### Move from a preview through 0.1.18
 
-Saving, adding or removing a file in a migration folder refreshes the dashboard on
-its own once edits pause for three seconds, for folders inside the workspace. The top
-bar shows when the project was last checked. **Refresh** re-reads the configuration,
-migration files, baseline, sandbox status and readiness, and changes nothing.
+Previews up to 0.1.18 used a different extension ID, `rehearsal-db.rehearsal`. The
+current extension won't start while VS Code still has that old ID installed.
 
-After a run, each waiting migration says whether it is new since the last run, changed
-since it, or a replay of a file the last run applied: a run restores the baseline and
-applies every migration after it. When nothing is waiting because the sandbox already
-has every migration, **Reset and rehearse all N** runs them again from the baseline.
-Overview's next step offers it too.
+1. Finish Rehearsal commands in every project window and save your work. Close any
+   sandbox app from the terminal that started it, and wait for it to finish.
+2. Uninstall `rehearsal-db.rehearsal` from the Extensions view, then reload the window.
+   Don't reset or discard a database, or clear editor state, for this move.
+3. Install the official `rehearsal-db.rehearsal-db`, reload if asked, reopen the
+   dashboard and review your update choices.
 
-The Migrations list opens with **Waiting first**: migrations waiting to run, then the
-rest, each group in migration order. Your sort, filters and search are remembered for
-the project. Sorting changes only the display; Core still runs migrations in order.
-Migration checkmarks record your review; they never select, reorder, or exclude
-migrations from execution. Up to 1,000 checked IDs survive refresh. Display
-profiles select targets and an optional browser address; they do not create a
-runtime or change execution scope.
+Your project settings, keys, baselines and database and Storage data don't change.
+Shared `rehearsal.*` user settings keep their values, including automatic updates. View
+preferences, activity history and update-check consent aren't copied, so choose them
+again.
 
-### Failures and application sessions
+To roll back, finish your work, uninstall the current extension, reload and install a
+verified legacy VSIX you kept. Never run both IDs together. Older downloads keep their
+original terms and checksums.
 
-After refresh, **Activity & reports** shows Core's redacted migration explanations
-and next steps when available. Unknown evidence stays unknown. **Open exact migration
-input** opens only the unchanged local file recorded by Core. Changed or dirty
-files require fresh review. An attempted input does not prove an exact SQL error
-location; the extension never guesses one, rewrites SQL, or retries automatically.
-Try the [failure-and-fix tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/).
+## Privacy, license and support
 
-When Core's saved result names the migration a run failed on, that run's receipt shows
-the file, its place in the run, such as `migration 14 of 14 for primary`, and the
-statement or line the database reported. The Migrations list marks the candidate, and
-Overview's next step tells you to fix that file, then rehearse again, until you change
-it. SQL stays withheld. Core 2.10.0 and earlier name only plain SQL PostgreSQL and
-SQLite files, without the position, statement or line. Prisma Migrate and Drizzle
-apply migrations with their own tools and give Core no file, so their failed runs
-name none.
+Everything included under the [Starter license](../LICENSE) is yours indefinitely at no
+charge for personal or commercial development. No account, card, purchase, trial or
+activation is needed. Core stays MIT-licensed. A future optional Pro edition can't take
+away rights you already have. Pro doesn't exist yet; existing accepted-order rights and
+support stay in effect.
 
-During a hands-on session, Overview distinguishes opening, running, and closing
-when Core provides phase evidence. Missing evidence says **Sandbox session open**.
-Project inspection waits until the session closes; the application itself is not
-paused. Enter the loopback URL shown by the owning terminal to **Open application**.
-A saved address is a preference, not proof the app is listening.
+[Privacy](../PRIVACY.md) and [Support](../SUPPORT.md) are also available from the
+Command Palette. Starter support is best effort.
 
-Activity can cancel only a command this extension started, after confirmation.
-Rehearsal never interrupts another command to reuse its terminal. An action that
-cannot start says it was **not started** and why, in place of its confirmation and
-on the dashboard. When the project's terminal holds a command whose completion is
-unconfirmed, the dashboard offers **Close terminal and retry**; close it only after
-that command has finished.
+What the extension does and doesn't do:
 
-Without VS Code shell integration in the project's terminal, the dashboard says so,
-names the likely cause (a terminal profile that starts the shell with `-c`, or the
-integration setting turned off) and links VS Code's setup instructions. Rehearsal
-then follows each command through Core's activity record: when it ends, Activity
-shows Core's outcome and the next action opens a new terminal. A command Core never
-showed running stays **Unverified**; close its terminal before retrying.
+- It uses Core's public command output, and stores no credentials or database rows.
+- It runs nothing in a folder VS Code doesn't trust.
+- Core owns running databases, keeping projects apart, locks and confirming destructive
+  steps.
+- The [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
+  lists supported setups. Remote and browser hosts not listed there have no tested
+  support.
 
-Live monitoring reads Core's activity every two seconds for five minutes. A command
-without shell integration is then read every 15 seconds for up to an hour. Reaching
-a limit does not stop or reset the application or mark the check failed.
-
-While a command holds the project lock, inspection waits for it. Environments,
-Overview's Database tile and the engine panel keep the values last checked before it
-started, including the application's local address, marked **on hold** with the time
-they were read, and their controls return when the project is checked again. Operation
-progress shows when Core last reported progress, in local time. When Core reports the
-command ended, Activity stops showing it as running while that check runs. When
-Rehearsal must first ask Core whether a terminal's last command finished, the next
-action shows that check while it runs.
-
-### Rehearse a migration from its file
-
-Open a pending migration and select **Rehearse This Migration** in the editor title
-bar, or right-click a `.sql` file in the Explorer. Rehearsal checks that the saved
-file is one of the project's pending candidates. It then shows the same **Run
-Rehearsal** confirmation as Overview, with a note naming the file and its position.
-Rehearsal always runs the complete ordered candidate set with its exact digest,
-never one file alone. If the file is already applied to the sandbox because the last
-run passed, nothing is waiting; Rehearsal offers the same **Reset and rehearse all N**
-confirmation as the Migrations page, which restores the baseline and runs them again.
-Save edits first. If the file changed after the last inspection, Rehearsal inspects
-the project again before the confirmation. Plain SQL
-folders, Prisma 7 migrations and Drizzle migrations are supported. Use Overview for
-Prisma 8 compiled graphs.
-
-Other database extensions may add their own links above migration files, such as
-**Run on active connection**. Those run the file against that extension's
-connection, which may be a real database, not Rehearsal's sandbox. Use **Rehearse
-This Migration** or the dashboard to rehearse.
-
-With Core 2.7.0 or later, the status bar shows the open migration's result from the
-last rehearsal that included it, read through `rehearsal result`. A later reset or
-verify does not replace it while VS Code stays open:
-
-- **passed** or **failed**: the saved file is the version that was last rehearsed.
-  The tooltip names the migration or step that failed, and the statement or line
-  when Core reports one. When Core names no file, as for Prisma 7 and Drizzle, every
-  migration in the failed run shows that run's failure without blaming one.
-- **changed since last run**: the saved file differs from the version that was
-  rehearsed.
-- **not rehearsed**: the file is a candidate but has not been rehearsed yet, or since
-  the last reset, or the last rehearsal was cancelled.
-
-With no migration open, the status bar shows the project's last run, verify or reset.
-It updates after runs started here or in a terminal. Select it to open the dashboard.
-It does not appear in Restricted Mode.
-
-### Knex migrations
-
-With Core 2.10.0 or later, the extension reviews Knex 3.3.0 / pg 8.23.1 PostgreSQL
-migrations and format 5 baselines. **Open exact migration input** opens the exact
-unchanged `.cjs` file as text; the editor does not load Knex or run JavaScript.
-
-Knex does not record checksums of applied files. The editor checks today's reviewed
-files; it cannot prove which bytes ran before. SQL Insights and impact analysis do not
-analyze JavaScript. Knex migrations have no timestamps, so date filters do not apply
-to them. Core runs migrations in its isolated worker and owns recovery; see its
-[configuration guide](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/configuration.md)
-for supported versions and limits.
-
-### Static Migration Insights
-
-When Core advertises the feature, pending SQL migrations show optional static
-warnings for destructive changes, broad writes, and constraints. **No detected
-warning does not prove safety or valid SQL.** Unsupported or bounded input stays
-unknown; data impact, locks, permissions, and production behavior need separate
-review and testing. Compiled Prisma 8 graphs do not use this analysis.
-
-Analysis reads local SQL without execution, database contact, or engine startup.
-Findings contain no SQL bodies or row values. **Open exact migration at finding**
-verifies unchanged bytes and a clean buffer before navigating to a lexical position.
-Changed, dirty, missing, or redirected files require fresh inspection.
-
-Each migration shows up to ten findings with an omission notice. The complete
-bounded report is available through `rehearsal inspect insights --json`.
-Unavailable optional analysis does not block ordinary review or rehearsal.
-
-### Project setup and runtime review
-
-With Rehearsal DB **1.1** or later and Core **2.6** or later, PostgreSQL and Supabase projects
-can retain validated configuration, baseline and migration metadata before runtime
-setup is complete. **Offline review available** still means **NOT READY**: it is
-not a completed rehearsal or a running database, and runtime actions remain unavailable.
-Older Core versions keep their existing Doctor and setup guidance. SQLite retains
-its separate readiness checks.
-
-**Detected** values are observed facts, **Suggested** values need review, and
-**Your decision** marks choices Rehearsal will not guess. Configuration editing
-supports known literal values. Review the exact diff and choose **Apply changes**;
-Cancel changes nothing. Expression-based fields require **Open configuration**.
-If the file changes during review, close it, refresh, and review the current
-source. Saved and unsaved edits remain yours; no automatic overwrite occurs.
-
-Environments shows Core-owned resources and available CPU, memory, disk, and
-retention evidence. **Sandbox maintenance** (Preview cleanup, Reset sandbox and
-Discard runtime) follows this project's database targets, above the machine-wide
-inventory. **Local Resources** separates environments, volumes, shared
-images, and other projects' read-only containers. Search and sort apply to the
-whole inventory. Each list has independent paging (5, 10, or 25 cards). Bulk
-selection selects eligible images on the current page; off-page selections remain
-counted and can be cleared before review.
-
-Cleanup requires an exact preview and confirmation. Image cleanup never selects
-database volumes; volume deletion belongs to reviewed environment discard.
-**Stop project services** preserves sandbox data. Approved run/reset may replace
-it; reviewed discard removes it. Protection policies remain enforced by Core.
-Scheduled review settings do not install a background cleanup service.
-
-**Inspect environment** may show recorded restore versions, baseline/candidate
-identities, and configured ports. These are not fresh verification or proof of a
-listener. Use **Verify** for current evidence. Missing metrics remain unavailable,
-not zero. Presence, recorded compatibility, and age-based review are separate:
-version differences alone do not establish incompatibility, and age is not user
-inactivity.
-
-If the dashboard reports **Project package link needs repair**, install a
-project-local copy or reviewed package, then refresh. For a source-directory npm
-install, `--install-links` requests a copy rather than an external symlink. Keep
-the same baseline and data; no database reset or editor-state reset is needed.
-
-### Comparisons and reports
-
-Compare available aggregate evidence against current or retained baselines in
-**Activity & reports**. Missing facts stay unavailable. Counts alone do not prove
-schema, row, or application equivalence.
-
-Export JSON or Markdown to a local file you choose. Review it before sharing;
-nothing is uploaded automatically. Reports preserve aggregate counts but cap
-details at 1,000 readiness checks, 32 targets, and 1,000 baseline generations,
-with omission notices. If project trust or the inspected state changes while
-choosing a destination, refresh and export again.
-
-<a id="vm-shutdown--0125-release-candidate"></a>
-
-### VM shutdown
-
-**Shut down VM…** is available below the dashboard header and through
-**Rehearsal: Shut Down VM**. It stops the shared VM, including other projects'
-workloads. Use **Stop project services** for this project alone. Review affected
-workloads and confirm; data volumes, baselines, and recovery files are preserved.
-It is unavailable while a command holds the project lock or a command started from
-the editor has not finished.
-
-Shutdown requires compatible Core and the qualified macOS Apple Silicon / Colima
-0.10.3 / VZ / default-profile setup. Unsupported setups show guidance. An
-unreachable engine does not prove a stopped VM; timeout or cancellation after
-dispatch remains uncertain until fresh evidence confirms the result.
-
-The review opens beside the dashboard. **Back to Rehearsal** restores the original
-page and drafts and stays disabled while apply is pending.
+**Rehearsal: Reset Saved Editor State** clears your local view preferences and recent
+activity history only. It doesn't change project files, databases or your update
+choices.
 
 ## Contributing and local development
 
@@ -429,26 +573,3 @@ or assistive-technology acceptance.
 For native work, use existing isolated launchers with reviewed artifacts and
 explicit fixture ownership. Preserve resource guards and unknown/dirty work;
 never use a personal project or rebuild a published VSIX for a documentation edit.
-
-## Licensing and planned editions
-
-All features included under the [Starter license](../LICENSE) are available
-indefinitely at no charge for personal or commercial development. No account,
-card, purchase, trial, or activation is required. Core remains MIT-licensed.
-Future optional Pro additions cannot restrict rights already granted. Pro is not
-implemented; existing accepted-order rights and support remain in effect.
-
-Read [Privacy](../PRIVACY.md) and [Support](../SUPPORT.md), also available from the
-Command Palette. Starter support is best effort.
-
-## Product boundary
-
-The [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
-owns supported environments; unlisted remote/browser hosts have no end-to-end
-support claim. The extension uses public CLI JSON, stores no credentials or database
-rows, and runs no process in an untrusted workspace. Core owns database execution,
-isolation, locks, and destructive confirmations.
-
-**Rehearsal: Reset Saved Editor State** clears local view preferences and bounded
-activity receipts only. It does not change project files, database resources, or
-separate update preferences.
