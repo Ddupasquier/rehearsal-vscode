@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.4 — A plain-language README and guide
+
+- The README, which is also the Marketplace page, is rewritten for developers new to
+  Rehearsal: what Starter does, what it works with, what to install first, and a first
+  rehearsal step by step.
+- The [workbench guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md)
+  is rewritten the same way and walks through the first rehearsal in VS Code.
+- The extension itself is unchanged from 1.4.3.
+
 ## 1.4.3 — Easier reset, clearer Activity and a steadier status bar
 
 - **Reset sandbox** is easier to find: Sandbox maintenance now follows the project's
