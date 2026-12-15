@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.3 — Easier reset, clearer Activity and a steadier status bar
 
 - **Reset sandbox** is easier to find: Sandbox maintenance now follows the project's
   database targets on Environments instead of sitting below every other project's
