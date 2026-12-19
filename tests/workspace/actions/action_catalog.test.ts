@@ -127,6 +127,29 @@ describe("workspace action catalog", () => {
     expect(workspaceActionPlan(applied, "migrate")).toBeNull();
   });
 
+  it("offers the same reset for a SQLite sandbox from its history", () => {
+    const applied = snapshot({
+      candidates: { count: 0, digest: "c".repeat(64), files: [], targets: [] },
+      sandboxHistory: {
+        targets: [
+          {
+            entries: [
+              { status: "represented_by_baseline" },
+              { status: "applied_to_current_runtime" },
+            ],
+          },
+        ],
+      } as never,
+    });
+    expect(workspaceActionPlan(applied, "runRehearsal")).toMatchObject({
+      label: "Reset and rehearse all 1",
+      confirmation: {
+        title: "Reset and rehearse all 1 migration?",
+        confirmLabel: "Reset and Rehearse",
+      },
+    });
+  });
+
   it("never promises to open an application without observed readiness configuration", () => {
     expect(workspaceActionPlan(snapshot(), "openSandbox")).toBeNull();
     const configuration = {

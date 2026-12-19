@@ -354,7 +354,9 @@ export const workspaceActionPlan = (
       if (snapshot.candidates.count === 0) {
         // Nothing waits because the sandbox has every migration after the
         // baseline; run restores the baseline and applies them all again.
-        const applied = appliedToSandboxCount(snapshot.migrationReview);
+        const applied = appliedToSandboxCount(
+          snapshot.migrationReview ?? snapshot.sandboxHistory,
+        );
         if (applied > 0)
           return terminalPlan(
             snapshot,

@@ -196,6 +196,12 @@ export interface ProjectSnapshot {
     }[];
   };
   readonly migrationReview?: MigrationReviewPlan;
+  /**
+   * Which migrations a SQLite sandbox already has, from Core's read-only plan.
+   * It only tells an applied file from an unknown one; the Migrations review and
+   * its source controls stay with `migrationReview`, which SQLite does not set.
+   */
+  readonly sandboxHistory?: MigrationReviewPlan;
   readonly migrationInsights?:
     | { readonly state: "available"; readonly report: MigrationInsights }
     | { readonly state: "unavailable" };
@@ -1084,6 +1090,7 @@ export const inspectProject = async ({
       configurationMetadata,
       migrationInsights,
       savedResult,
+      sqliteHistory,
     ] = await Promise.all([
       client.command<ExplainData>({
         ...inspectionOptions,
@@ -1183,6 +1190,20 @@ export const inspectProject = async ({
               return null;
             })
         : Promise.resolve(null),
+      // Optional for SQLite: without it an applied file is simply not recognized.
+      sqliteTarget && version.migrationReviewSchema === 1
+        ? client
+            .command<unknown>({
+              ...inspectionOptions,
+              command: ["inspect", "plan"],
+              expectedCommand: "inspect plan",
+            })
+            .catch((error: unknown) => {
+              if (error instanceof RehearsalCliError)
+                requireRehearsalVersion(version.version, [error.result]);
+              return null;
+            })
+        : Promise.resolve(null),
     ]);
     const staleSqliteSandbox = statusOutcome === STALE_SQLITE_SANDBOX;
     const status = staleSqliteSandbox ? null : statusOutcome;
@@ -1233,6 +1254,7 @@ export const inspectProject = async ({
       ...(configurationMetadata ? [configurationMetadata.result] : []),
       ...(migrationInsights ? [migrationInsights.result] : []),
       ...(savedResult ? [savedResult.result] : []),
+      ...(sqliteHistory ? [sqliteHistory.result] : []),
     ]);
     let lastFailedMigration: LastFailedMigration | undefined;
     let lastRunMigrations: readonly LastRunMigration[] | undefined;
@@ -1352,6 +1374,24 @@ export const inspectProject = async ({
         throw new ContractError(
           "Migration plan and project target identities disagree. Refresh the project.",
         );
+    }
+    let sandboxHistory: MigrationReviewPlan | undefined;
+    if (sqliteHistory?.result.status === "success") {
+      try {
+        const history = parseMigrationReviewPlan(sqliteHistory.result.data, {
+          sqliteTarget: true,
+        });
+        assertMatchingMigrationCandidates(history, candidates.result.data);
+        if (
+          history.targets.length === 1 &&
+          history.targets[0]!.name === "primary" &&
+          history.targets[0]!.baselineGenerationId ===
+            baselineExecution.result.data.generationId
+        )
+          sandboxHistory = history;
+      } catch {
+        // History that disagrees with the candidates is not used; the run path is unaffected.
+      }
     }
     let parsedMigrationInsights: ProjectSnapshot["migrationInsights"];
     if (migrationInsights !== undefined && parsedMigrationReview) {
@@ -1667,6 +1707,7 @@ export const inspectProject = async ({
       ...(parsedMigrationReview
         ? { migrationReview: parsedMigrationReview }
         : {}),
+      ...(sandboxHistory ? { sandboxHistory } : {}),
       ...(parsedMigrationInsights
         ? { migrationInsights: parsedMigrationInsights }
         : {}),

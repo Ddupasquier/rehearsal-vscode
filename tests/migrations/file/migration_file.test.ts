@@ -414,6 +414,41 @@ describe("Rehearse This Migration decision", () => {
       ).toEqual({ kind: "applied", filename: "20261202000000_add_index.sql" });
     });
 
+    it("offers the same for a SQLite sandbox from its history", () => {
+      const { migrationReview, ...withoutReview } = applied;
+      const sqlite = {
+        ...withoutReview,
+        sandboxHistory: {
+          ...migrationReview!,
+          targets: migrationReview!.targets.map((target) => ({
+            ...target,
+            provider: "sqlite" as const,
+          })),
+        },
+      };
+      expect(
+        decideRehearseFile({
+          snapshot: sqlite,
+          relativePath: path,
+          sha256: sha("b"),
+        }),
+      ).toEqual({ kind: "applied", filename: "20261202000000_add_index.sql" });
+      expect(
+        decideRehearseFile({
+          snapshot: sqlite,
+          relativePath: path,
+          sha256: sha("f"),
+        }),
+      ).toEqual({ kind: "stale", filename: "20261202000000_add_index.sql" });
+      expect(
+        decideRehearseFile({
+          snapshot: withoutReview,
+          relativePath: path,
+          sha256: sha("b"),
+        }),
+      ).toEqual({ kind: "not_candidate" });
+    });
+
     it("asks for a fresh inspection when the applied file was edited", () => {
       expect(
         decideRehearseFile({

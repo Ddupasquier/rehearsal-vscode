@@ -371,7 +371,9 @@ const nextStepMarkup = (
   // baseline: offer the same rerun the Migrations page does.
   const applied =
     snapshot.candidates?.count === 0
-      ? appliedToSandboxCount(snapshot.migrationReview)
+      ? appliedToSandboxCount(
+          snapshot.migrationReview ?? snapshot.sandboxHistory,
+        )
       : 0;
   const rehearseAgain = applied
     ? availableActionButton(
@@ -862,7 +864,9 @@ export const renderWorkspaceDocument = (
   ) => availableActionButton(snapshot, assets, action, label, tone);
   const isLoading =
     inspectionState === "loading" || snapshot.availability === "loading";
-  const appliedToSandbox = appliedToSandboxCount(snapshot.migrationReview);
+  const appliedToSandbox = appliedToSandboxCount(
+    snapshot.migrationReview ?? snapshot.sandboxHistory,
+  );
   // While an operation holds the lock, panels show the last values, labeled.
   const operationHold =
     snapshot.availability === "operation_active" ||
