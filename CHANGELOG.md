@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.5 — Rehearse an applied SQLite migration again
+
+- **Rehearse This Migration after a passing run on SQLite** offers **Reset and rehearse
+  all N**, as it already does for PostgreSQL and Supabase. Before, it said the file was
+  not a pending migration.
+- Overview's next step offers the same rerun for SQLite when nothing is waiting because
+  the sandbox already has every migration.
+
 ## 1.4.4 — A plain-language README and guide
 
 - The README, which is also the Marketplace page, is rewritten for developers new to
