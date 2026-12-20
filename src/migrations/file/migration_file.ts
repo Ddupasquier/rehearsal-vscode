@@ -261,7 +261,7 @@ const decideAppliedFile = (
   fileSha256: string,
 ): RehearseFileDecision => {
   if (snapshot.candidates?.count !== 0) return { kind: "not_candidate" };
-  const entry = snapshot.migrationReview?.targets
+  const entry = (snapshot.migrationReview ?? snapshot.sandboxHistory)?.targets
     .flatMap(({ entries }) => entries)
     .find(
       ({ filename, status }) =>

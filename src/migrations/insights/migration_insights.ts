@@ -213,9 +213,12 @@ export const parseMigrationInsights = (
     const pending = expected.entries.filter(
       (entry) => entry.status === "candidate",
     );
+    // Static insights are read for PostgreSQL and Supabase plans only.
+    const provider = expected.provider;
+    if (provider === "sqlite") return fail();
     if (
       target.name !== expected.name ||
-      target.provider !== expected.provider ||
+      target.provider !== provider ||
       target.baselineGenerationId !== expected.baselineGenerationId ||
       target.candidateSha256 !== expected.candidateSha256 ||
       !Array.isArray(target.entries) ||
@@ -321,7 +324,7 @@ export const parseMigrationInsights = (
     );
     return {
       name: text(target.name, 120),
-      provider: expected.provider,
+      provider,
       baselineGenerationId: text(target.baselineGenerationId),
       candidateSha256: digest(target.candidateSha256),
       entries,

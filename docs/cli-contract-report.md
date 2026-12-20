@@ -96,6 +96,12 @@ owned-file lifecycle, not arbitrary application connections. Cleanup applies onl
 to owned-file discard. Unknown bindings remain NOT READY without automatic Node
 selection.
 
+For SQLite, `inspect plan --json` is read only as sandbox history: which migrations
+after the baseline the sandbox already has. That lets **Rehearse This Migration** and
+Overview offer **Reset and rehearse all N** after a passing run. The read is optional,
+is bound to the candidate set and the active baseline like the PostgreSQL plan, and
+does not enable the Migrations review, its source controls or static insights.
+
 Exact host qualification belongs to the [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)
 and release evidence. Parser tests do not qualify other SDKs or native hosts.
 

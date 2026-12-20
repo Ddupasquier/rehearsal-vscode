@@ -3418,10 +3418,160 @@ describe("SQLite target-scoped inspection", () => {
       "engine status",
       "resources",
       "environments",
-      "inspect plan",
       "inspect insights",
     ])
       expect(calls).not.toContain(command);
+  });
+
+  describe("sandbox history", () => {
+    const sqlitePlan = (candidateSha256 = "a".repeat(64)) => ({
+      schemaVersion: 1,
+      candidateSha256,
+      candidateCount: 1,
+      selection: "complete-ordered-suffix",
+      safety: {
+        readsSqlBodiesForSafety: false,
+        executesSql: false,
+        startsEngine: false,
+      },
+      targets: [
+        {
+          name: "primary",
+          provider: "sqlite",
+          baselineGenerationId: "baseline-1",
+          candidateSha256,
+          entries: [
+            {
+              version: "20261009000000",
+              name: "create_library",
+              filename: "20261009000000_create_library.sql",
+              sha256: "b".repeat(64),
+              status: "represented_by_baseline",
+              target: "primary",
+              id: "primary:20261009000000",
+              order: 0,
+              timestamp: "20261009000000",
+              required: false,
+              dependsOn: [],
+              warnings: [],
+              selectionReason: "Already represented by the baseline.",
+            },
+            {
+              version: "20261009000100",
+              name: "add_index",
+              filename: "20261009000100_add_index.sql",
+              sha256: "c".repeat(64),
+              status: "candidate",
+              target: "primary",
+              id: "primary:20261009000100",
+              order: 1,
+              timestamp: "20261009000100",
+              required: true,
+              dependsOn: ["primary:20261009000000"],
+              warnings: ["sql_safety_not_inferred"],
+              selectionReason: "Required candidate.",
+            },
+          ],
+        },
+      ],
+    });
+    const inspectWithPlan = async (
+      plan: () => { result: ResultEnvelope<unknown>; exitCode: number },
+    ) => {
+      const { fake, calls } = sqliteClient();
+      const snapshot = await inspectProject({
+        workspaceName: "SQLite",
+        workspaceRoot: "/workspace",
+        trusted: true,
+        client: {
+          ...fake,
+          command: async <Data>(
+            request: Parameters<SnapshotClient["command"]>[0],
+          ) => {
+            if (request.expectedCommand !== "inspect plan")
+              return fake.command<Data>(request);
+            calls.push("inspect plan");
+            return plan() as { result: ResultEnvelope<Data>; exitCode: number };
+          },
+        },
+      });
+      return { snapshot, calls };
+    };
+
+    it("reads the SQLite plan as history without enabling the migration review", async () => {
+      const { snapshot, calls } = await inspectWithPlan(() =>
+        envelope("inspect plan", sqlitePlan()),
+      );
+      expect(snapshot.availability).toBe("ready");
+      expect(calls).toContain("inspect plan");
+      expect(snapshot.migrationReview).toBeUndefined();
+      expect(snapshot.migrationInsights).toBeUndefined();
+      expect(snapshot.sandboxHistory?.targets[0]?.provider).toBe("sqlite");
+      expect(
+        snapshot.sandboxHistory?.targets[0]?.entries.map(
+          ({ filename, status }) => [filename, status],
+        ),
+      ).toEqual([
+        ["20261009000000_create_library.sql", "represented_by_baseline"],
+        ["20261009000100_add_index.sql", "candidate"],
+      ]);
+    });
+
+    it.each([
+      [
+        "disagrees with the candidates",
+        () => envelope("inspect plan", sqlitePlan("f".repeat(64))),
+      ],
+      [
+        "names another baseline",
+        () => {
+          const plan = sqlitePlan();
+          plan.targets[0]!.baselineGenerationId = "baseline-2";
+          return envelope("inspect plan", plan);
+        },
+      ],
+      [
+        "is a PostgreSQL plan",
+        () => {
+          const plan = sqlitePlan();
+          plan.targets[0]!.provider = "postgresql";
+          return envelope("inspect plan", plan);
+        },
+      ],
+      [
+        "is refused by Core",
+        () => {
+          throw new RehearsalCliError(
+            {
+              schemaVersion: 1,
+              rehearsalVersion: "0.1.0-rc.4",
+              command: "inspect plan",
+              status: "error",
+              startedAt: new Date(0).toISOString(),
+              durationMs: 1,
+              warnings: [],
+              error: {
+                code: "UNSUPPORTED_TARGET",
+                category: "configuration",
+                message: "The migration plan is unavailable for this target.",
+                suggestions: [],
+                diagnosticId: "diagnostic-2",
+              },
+            } as never,
+            7,
+          );
+        },
+      ],
+    ])(
+      "keeps the project ready without history when the plan %s",
+      async (_name, plan) => {
+        const { snapshot } = await inspectWithPlan(plan);
+        expect(snapshot.error).toBeUndefined();
+        expect(snapshot.availability).toBe("ready");
+        expect(snapshot.sandboxHistory).toBeUndefined();
+        expect(snapshot.migrationReview).toBeUndefined();
+      },
+    );
   });
 
   it.each([

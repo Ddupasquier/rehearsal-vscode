@@ -141,7 +141,7 @@ export interface MigrationReviewPlan {
   readonly selection: "complete-ordered-suffix";
   readonly targets: readonly {
     readonly name: string;
-    readonly provider: "supabase" | "postgresql";
+    readonly provider: "supabase" | "postgresql" | "sqlite";
     readonly baselineGenerationId: string;
     readonly candidateSha256: string;
     readonly migrationTool?: NativeMigrationToolBinding;
@@ -174,6 +174,8 @@ const digest = (value: unknown): string => {
 };
 export const parseMigrationReviewPlan = (
   value: unknown,
+  // A SQLite target is accepted only after Core's capability report confirms one.
+  options: { readonly sqliteTarget?: boolean } = {},
 ): MigrationReviewPlan => {
   const data = record(value);
   const safety = record(data.safety);
@@ -196,7 +198,9 @@ export const parseMigrationReviewPlan = (
     const name = text(target.name, 120);
     if (
       names.has(name) ||
-      !["postgresql", "supabase"].includes(String(target.provider)) ||
+      !(
+        options.sqliteTarget === true ? ["sqlite"] : ["postgresql", "supabase"]
+      ).includes(String(target.provider)) ||
       !Array.isArray(target.entries)
     )
       throw new Error("Invalid migration review target.");
@@ -380,7 +384,7 @@ export const parseMigrationReviewPlan = (
       throw new Error("Migration history is not strictly ordered.");
     return {
       name,
-      provider: target.provider as "supabase" | "postgresql",
+      provider: target.provider as "supabase" | "postgresql" | "sqlite",
       baselineGenerationId: text(target.baselineGenerationId),
       candidateSha256: digest(target.candidateSha256),
       ...(migrationTool ? { migrationTool } : {}),
