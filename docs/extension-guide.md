@@ -1,6 +1,6 @@
-# Using Rehearsal DB in VS Code
+# Using Rehearsal in VS Code
 
-This guide walks through the Rehearsal DB dashboard: what each page shows, what each
+This guide walks through the Rehearsal dashboard: what each page shows, what each
 button does and what to do when something goes wrong. If you haven't installed the
 extension yet, start with the [README](../README.md). The
 [glossary](https://ddupasquier.github.io/rehearsal-db/glossary/) explains the words
@@ -284,7 +284,7 @@ saved and unsaved edits stay yours; nothing is overwritten.
 
 ### Review before the engine is ready
 
-With Rehearsal DB **1.1** or later and Core **2.6** or later, PostgreSQL and Supabase
+With extension **1.1** or later and Core **2.6** or later, PostgreSQL and Supabase
 projects can show their checked settings, baseline and migrations before the local
 engine setup is finished. **Offline review available** still means **NOT READY**: it
 isn't a finished rehearsal or a running database, and the run buttons stay unavailable.
@@ -389,7 +389,7 @@ lists the tested setups.
 
 ### Prisma 8 compiled graphs
 
-Rehearsal DB **0.1.31** or later, with Core **2.4.0** or later, supports the exact
+Extension **0.1.31** or later, with Core **2.4.0** or later, supports the exact
 Prisma ORM and PostgreSQL **8.0.0-rc.25** toolchain, alongside Prisma Migrate
 **7.10.1**. This is a release-candidate profile, not support for every Prisma 8
 release. Rehearsal doesn't upgrade your Prisma packages for you.
@@ -413,7 +413,7 @@ TypeScript.
 
 ### Knex migrations
 
-With Core **2.10.0** or later and Rehearsal DB **1.3.0** or later, the extension reviews
+With Core **2.10.0** or later and extension **1.3.0** or later, the extension reviews
 Knex **3.3.0** / pg **8.23.1** PostgreSQL migrations and format 5 baselines.
 **Open exact migration input** opens the unchanged `.cjs` file as text; the editor
 doesn't load Knex or run JavaScript. Core runs the migrations in its own isolated
@@ -428,11 +428,11 @@ lists supported versions and limits.
 
 ## Versions and updates
 
-The extension (Rehearsal DB) and Core have separate version numbers. The extension
+The extension and Core have separate version numbers. The extension
 checks what your installed Core can do before it offers a feature, so a compatible
 older Core may be missing newer features without being broken.
 
-| Feature                            | Core            | Rehearsal DB    |
+| Feature                            | Core            | Extension       |
 | ---------------------------------- | --------------- | --------------- |
 | Prisma 8.0.0-rc.25 compiled graphs | 2.4.0 or later  | 0.1.31 or later |
 | Review before the engine is ready  | 2.6 or later    | 1.1 or later    |

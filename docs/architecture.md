@@ -103,8 +103,9 @@ and offline behavior have their own checks.
 ## Product identity
 
 `package.json` owns the version, engine ranges, publisher `rehearsal-db`, and
-canonical ID `rehearsal-db.rehearsal-db`. Marketplace uses **Rehearsal DB**;
-workbench labels and commands use **Rehearsal**. `private: true` prevents npm
+canonical ID `rehearsal-db.rehearsal-db`. Marketplace uses **Rehearsal: test database
+migrations**, because display names must be unique there and plain **Rehearsal** is
+taken; workbench labels and commands use **Rehearsal**. `private: true` prevents npm
 publication, not VSIX packaging or public GitHub visibility.
 
 The [installation guide](https://ddupasquier.github.io/rehearsal-db/vscode/) owns

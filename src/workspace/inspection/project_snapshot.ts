@@ -585,7 +585,7 @@ const failureSnapshot = (
               ? [
                   "Install Microsoft's WSL extension in VS Code and use a WSL 2 Linux distribution.",
                   "Keep this project in the distribution's Linux home, not a Windows-mounted drive.",
-                  "Use WSL: Open Folder in WSL, then install Rehearsal DB in that WSL extension host.",
+                  "Use WSL: Open Folder in WSL, then install the Rehearsal extension (rehearsal-db.rehearsal-db) in that WSL extension host.",
                   "Enable Docker Desktop integration for that distribution, or use its local Docker Engine.",
                 ]
               : error.code === "timeout"
