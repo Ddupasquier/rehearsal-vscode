@@ -18,6 +18,14 @@ extension uses **Core**, the Rehearsal command-line tool in your project. Core b
 a temporary local database from sample data you review, applies the migrations you
 approve and runs your tests.
 
+<p align="center">
+  <img src="media/rehearsal-dashboard.png" width="787" alt="The Rehearsal dashboard in VS Code for the sample PostgreSQL project from the Core tutorial. It shows Core 2.16.0 and extension 1.4.5, the local container engine running, and the last rehearsal completed. Four tiles read: readiness 15 of 15 checks, a baseline of 1 table, no migrations waiting, and the database stopped." />
+</p>
+
+Want to see this with a sample project first? The
+[hands-on PostgreSQL tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/)
+downloads the project shown above, with fictional data.
+
 ## What you can do
 
 - **Review and run** all pending migrations in order. You can start from the dashboard
