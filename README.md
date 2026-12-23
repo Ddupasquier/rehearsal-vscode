@@ -2,9 +2,9 @@
   <img src="media/rehearsal-readme.png" width="96" height="96" alt="Rehearsal logo" />
 </p>
 
-<h1 align="center">Rehearsal DB for VS Code</h1>
+<h1 align="center">Rehearsal for VS Code</h1>
 
-<p align="center"><strong>Try your database migrations on realistic sample data before you deploy them.</strong></p>
+<p align="center"><strong>Test database migrations before you deploy.</strong></p>
 
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db"><img alt="VS Code Marketplace version" src="https://img.shields.io/visual-studio-marketplace/v/rehearsal-db.rehearsal-db?style=flat-square&label=Marketplace&labelColor=1c2a34&color=287b5c" /></a>
@@ -13,7 +13,7 @@
 Making an email address required can work on an empty table and fail on an older
 account with a missing email.
 
-Rehearsal DB lets you try that change from a dashboard in VS Code. The free **Starter**
+Rehearsal lets you try that change from a dashboard in VS Code. The free **Starter**
 extension uses **Core**, the Rehearsal command-line tool in your project. Core builds
 a temporary local database from sample data you review, applies the migrations you
 approve and runs your tests.
@@ -59,7 +59,7 @@ to work inside WSL 2. Check your Node.js version in VS Code's terminal with
 
 ## Get started
 
-1. **Install Rehearsal DB** from the
+1. **Install Rehearsal: test database migrations** from the
    [Marketplace](https://marketplace.visualstudio.com/items?itemName=rehearsal-db.rehearsal-db).
    The publisher is **rehearsal-db**.
 2. **Open the folder** containing your app's `package.json` and migrations. Only

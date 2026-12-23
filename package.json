@@ -1,7 +1,7 @@
 {
   "name": "rehearsal-db",
-  "displayName": "Rehearsal DB",
-  "description": "Rehearse SQL, Prisma 7, Prisma 8 RC, Drizzle and Knex database changes against isolated local data in VS Code.",
+  "displayName": "Rehearsal: test database migrations",
+  "description": "Test database migrations before you deploy. Rehearse SQL, Prisma 7, Prisma 8 RC, Drizzle and Knex changes against isolated local data from a VS Code dashboard.",
   "version": "1.4.5",
   "private": true,
   "publisher": "rehearsal-db",

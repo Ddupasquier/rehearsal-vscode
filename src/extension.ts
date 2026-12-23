@@ -46,7 +46,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
     () => {
       void vscode.window
         .showWarningMessage(
-          "Rehearsal DB cannot start new work while the legacy Rehearsal extension is present. Finish any active commands, save work, explicitly uninstall rehearsal-db.rehearsal in Extensions, then reload VS Code. Project configuration, baselines and database data are not changed by this migration.",
+          "This Rehearsal extension cannot start new work while the legacy one (rehearsal-db.rehearsal) is present. Finish any active commands, save work, explicitly uninstall rehearsal-db.rehearsal in Extensions, then reload VS Code. Project configuration, baselines and database data are not changed by this migration.",
           "Open Extensions",
         )
         .then((choice) => {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The extension is listed as **Rehearsal: test database migrations** instead of
+  **Rehearsal DB**, with the tagline "Test database migrations before you deploy" in
+  its description and README. Its ID stays `rehearsal-db.rehearsal-db`, so installs,
+  settings and updates are unaffected. Plain "Rehearsal" is already another
+  extension's name on the Marketplace.
+
 ## 1.4.5 — Rehearse an applied SQLite migration again
 
 - **Rehearse This Migration after a passing run on SQLite** offers **Reset and rehearse
