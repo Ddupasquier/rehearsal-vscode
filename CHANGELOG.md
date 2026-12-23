@@ -7,6 +7,8 @@
   its description and README. Its ID stays `rehearsal-db.rehearsal-db`, so installs,
   settings and updates are unaffected. Plain "Rehearsal" is already another
   extension's name on the Marketplace.
+- The README shows the dashboard for the sample project from the Core PostgreSQL
+  tutorial, and links that tutorial.
 
 ## 1.4.5 — Rehearse an applied SQLite migration again
 
