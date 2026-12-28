@@ -605,6 +605,7 @@ export const runVersion = async (
       "Version inspection needs a bounded timeout of at most 300 seconds.",
     );
   const resolved = await resolveWorkspaceRehearsal(workspaceRoot);
+  const timeoutSeconds = Math.ceil(timeoutMs / 1_000);
   const execution = await runProcess({
     binPath: resolved.binPath,
     arguments: ["--version", "--json"],
@@ -613,7 +614,7 @@ export const runVersion = async (
     ...(options.signal ? { signal: options.signal } : {}),
     timeoutMs,
     outputLimitBytes: DEFAULT_OUTPUT_LIMIT,
-    timeoutMessage: `The Rehearsal version check took longer than ${Math.ceil(timeoutMs / 1000)} seconds.`,
+    timeoutMessage: `The Rehearsal version check took longer than ${timeoutSeconds} ${timeoutSeconds === 1 ? "second" : "seconds"}.`,
   });
   if (execution.exitCode !== 0) {
     throw new AdapterError(

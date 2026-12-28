@@ -53,6 +53,9 @@ Within the dashboard, `workspace_view.ts` composes HTML, while `workspace_contro
 serializes its existing browser interaction and domain helpers. The pure
 `workspace/state/workspace_guidance.ts` selects status and journey presentation;
 it keeps current database state separate from recorded rehearsal and proof evidence.
+`workspace/state/count_label.ts` writes a count with its unit in the singular or the
+plural for every view rendered by the extension; the packaged browser scripts keep a
+singular label beside each plural one for the counts they rewrite.
 Existing domain views remain the owners of their specialized markup and scripts.
 
 | Automation parent       | Responsibility                                          |

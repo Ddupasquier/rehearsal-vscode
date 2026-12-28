@@ -246,6 +246,27 @@ describe("optional exact static migration insights", () => {
       }).summary,
     ).toContain("controls are unchanged");
   });
+  it.each([
+    [0, "0 incomplete analyses"],
+    [1, "1 incomplete analysis"],
+    [2, "2 incomplete analyses"],
+  ])("counts %i unfinished result as %s", (unknownCount, text) => {
+    const report = parseMigrationInsights(
+      insightReport(),
+      insightPlan(),
+      "0.1.0-rc.4",
+    );
+    const view = migrationInsightsMarkup({
+      workspaceName: "fixture",
+      workspaceRoot: "/private/fixture",
+      availability: "ready",
+      migrationInsights: {
+        state: "available",
+        report: { ...report, summary: { ...report.summary, unknownCount } },
+      },
+    });
+    expect(view.summary).toContain(` · ${text}</summary>`);
+  });
   it("integrates bounded findings into their existing exact migration row and explicitly omits surplus detail", () => {
     const raw = insightReport(),
       entry = raw.targets[0]!.entries[0]!;
