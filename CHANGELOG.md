@@ -9,11 +9,22 @@
   extension's name on the Marketplace.
 - The README shows the dashboard for the sample project from the Core PostgreSQL
   tutorial, and links that tutorial.
+- A count of one is written in the singular: **1 table**, **1 row**, **1 asset**,
+  **1 container**, **1 baseline version**, **1 of 1 target**. Before, the dashboard, the
+  Rehearsal view, the review panels and the confirmation prompts kept the plural, as in
+  **1 tables**. The Rehearsal view also groups large counts the way the dashboard does
+  (**1,204 rows**).
 - The Marketplace icon, README logo and dashboard logo use Rehearsal's new icon, a pale
   tile that stays clear on dark backgrounds. The old icon's navy half faded into dark
   themes.
 - Automatic updates accept the small Rehearsal logo that the next release adds to the
   dashboard, so updating to that release works with automatic updates on.
+- A project that has Core installed and no settings file yet is told **This project is
+  not set up yet**, on Overview and in the Rehearsal view, with **Open guided setup** as
+  the main action. Before, Overview said **Setup needs attention** and repeated terminal
+  commands beside the button. If Core refuses a command because the settings file is
+  missing, the dashboard gives the same guidance instead of naming an error code.
+- Overview's Readiness tile says **1 check needs attention** when one check fails.
 - The Marketplace page of each release shows the README images of that release.
   Before, every published version loaded its images from whatever the `main` branch
   held, so replacing an image there changed the page of releases already published.

@@ -1,10 +1,12 @@
 import { renderWorkspaceController } from "./workspace_controller.js";
+import { countLabel, countUnit } from "../state/count_label.js";
 import {
   verifiedRuntimeState,
   statusFor,
   journeyFor,
   sandboxSessionPresentation,
   inspectionFailureCause,
+  configurationMissing,
   type StatusTone,
 } from "../state/workspace_guidance.js";
 export { sandboxSessionPresentation } from "../state/workspace_guidance.js";
@@ -295,6 +297,27 @@ const nextStepMarkup = (
     )
   )
     return `<p>A configured environment is protected. Review its policy before a rehearsal, reset, or discard. Starting and stopping still preserve its data.</p>${actionGroup(navigationButton("runtime", "Review protected environments"))}`;
+  if (configurationMissing(snapshot)) {
+    // First run, not a failure: the same guidance whether Doctor reported the
+    // missing file or a later command refused over it.
+    return `<p>Rehearsal has no configuration file in this project yet. Guided setup shows the files it would create and asks before writing any of them.</p>${actionGroup(
+      availableActionButton(
+        snapshot,
+        assets,
+        "guidedSetup",
+        "Open guided setup",
+        "primary",
+      ),
+      navigationButton("setup", "Review project setup"),
+      ...(snapshot.error
+        ? [
+            actionButton(assets, "refresh", "Try again"),
+            actionButton(assets, "doctor", "Run Doctor"),
+            actionButton(assets, "showOutput", "Open diagnostics"),
+          ]
+        : []),
+    )}`;
+  }
   if (snapshot.error) {
     if (snapshot.error.code === "package_link_external")
       return `<p>The workspace Rehearsal package resolves outside its repository. Install a project-local package copy or a reviewed packed candidate, then refresh.</p><ul class="recovery-list"><li>For a local source folder with npm, use <code>--install-links</code> to copy the package instead of creating an external symlink.</li><li>The repository safety boundary remains in place. No database change or editor reset is required.</li></ul>${actionGroup(actionButton(assets, "refresh", "Refresh after installing", "primary"), actionButton(assets, "showOutput", "Open diagnostics"))}`;
@@ -651,7 +674,7 @@ const resourceInventoryMarkup = (
           entry,
         ) => `<article class="runtime-row" data-display-target="${escapeHtml(entry.target)}" data-summary-row="resource-targets" data-summary-target="${escapeHtml(entry.target)}">
           <span class="runtime-row__icon" aria-hidden="true">DB</span>
-          <span class="runtime-row__copy"><strong>${escapeHtml(entry.target)}</strong><small>${escapeHtml(entry.provider)} · ${entry.runningContainerCount}/${entry.containerCount} containers running · ${entry.volumeCount} volumes${entry.diskUsageBytes === null ? "" : ` · ${formatGiB(entry.diskUsageBytes)} retained`}${entry.cpuPercent === null ? "" : ` · ${entry.cpuPercent.toFixed(2)}% CPU`}${entry.memoryUsageBytes === null ? "" : ` · ${formatGiB(entry.memoryUsageBytes)} memory`} · stop/start preserves data; reviewed reset/run can replace data and volumes · restart ${escapeHtml(entry.restartPolicies.join(", ") || "not present")}${entry.lastActivityAt ? ` · last observable resource activity ${escapeHtml(entry.lastActivityAt)}` : ""}</small></span>
+          <span class="runtime-row__copy"><strong>${escapeHtml(entry.target)}</strong><small>${escapeHtml(entry.provider)} · ${entry.runningContainerCount}/${entry.containerCount} ${countUnit(entry.containerCount, "container")} running · ${countLabel(entry.volumeCount, "volume")}${entry.diskUsageBytes === null ? "" : ` · ${formatGiB(entry.diskUsageBytes)} retained`}${entry.cpuPercent === null ? "" : ` · ${entry.cpuPercent.toFixed(2)}% CPU`}${entry.memoryUsageBytes === null ? "" : ` · ${formatGiB(entry.memoryUsageBytes)} memory`} · stop/start preserves data; reviewed reset/run can replace data and volumes · restart ${escapeHtml(entry.restartPolicies.join(", ") || "not present")}${entry.lastActivityAt ? ` · last observable resource activity ${escapeHtml(entry.lastActivityAt)}` : ""}</small></span>
           <span class="state-chip">${escapeHtml(entry.state)}</span>
         </article>`,
       )
@@ -678,7 +701,7 @@ const baselineVersionsMarkup = (
         generation,
       ) => `<article class="version-row${generation.active ? " version-row--active" : ""}" data-summary-row="${listId}">
         <span><strong>${escapeHtml(generation.active ? "Active baseline" : "Retained baseline")}</strong><code>${escapeHtml(generation.generationId)}</code><small>${escapeHtml(generation.createdAt ?? "Creation time unavailable")}</small></span>
-        <span><b>${formatCount(generation.rowCount)} rows</b><small>${formatCount(generation.tableCount)} tables · ${formatCount(generation.storageAssetCount)} assets</small></span>
+        <span><b>${countLabel(generation.rowCount, "row")}</b><small>${countLabel(generation.tableCount, "table")} · ${countLabel(generation.storageAssetCount, "asset")}</small></span>
       </article>`,
     )
     .join(
@@ -764,7 +787,7 @@ const configurationMarkup = (
     [
       "cleanup",
       snapshot.configuration?.cleanup
-        ? `Retain ${snapshot.configuration.cleanup.retainBaselineGenerations} baseline versions`
+        ? `Retain ${countLabel(snapshot.configuration.cleanup.retainBaselineGenerations, "baseline version")}`
         : "",
     ],
   ]);
@@ -963,7 +986,9 @@ export const renderWorkspaceDocument = (
             "Readiness",
             readinessValue,
             readiness
-              ? `${readiness.failed} checks need attention`
+              ? readiness.failed === 1
+                ? "1 check needs attention"
+                : `${readiness.failed} checks need attention`
               : isLoading
                 ? "Reading readiness checks"
                 : snapshot.error
@@ -985,7 +1010,7 @@ export const renderWorkspaceDocument = (
                   ? "Not checked"
                   : "Not verified",
             snapshot.baseline
-              ? `${formatCount(snapshot.baseline.tableCount)} tables`
+              ? countLabel(snapshot.baseline.tableCount, "table")
               : isLoading
                 ? "Looking for a verified baseline"
                 : snapshot.error
@@ -1214,7 +1239,7 @@ export const renderWorkspaceDocument = (
 
         <section id="setup" class="workspace-page${activePage === "setup" ? " workspace-page--active" : ""}"${activePage === "setup" ? "" : " hidden"}>
           ${pageHeader("PROJECT SETUP", "Your project, understood", "Rehearsal separates proven facts from helpful suggestions and decisions only you can make.")}
-          ${snapshot.availability === "not_ready" ? actionGroup(actionButton(assets, "guidedSetup", "Open guided setup", "primary"), actionButton(assets, "doctor", "Run Doctor")) : ""}
+          ${snapshot.availability === "not_ready" || configurationMissing(snapshot) ? actionGroup(actionButton(assets, "guidedSetup", "Open guided setup", "primary"), actionButton(assets, "doctor", "Run Doctor")) : ""}
           ${readinessMarkup(snapshot)}
           ${projectProfileMarkup(snapshot)}
         </section>
@@ -1224,7 +1249,7 @@ export const renderWorkspaceDocument = (
           <div class="two-column">
             <article class="surface surface--large">
               <div class="surface-heading"><span><small>Candidate set</small><h2>${candidateCount === 1 ? "1 migration waiting" : `${formatCount(candidateCount)} migrations waiting`}</h2></span>${snapshot.candidates ? `<code title="Full candidate digest">${escapeHtml(snapshot.candidates.digest.slice(0, 12))}</code>` : ""}</div>
-              <p class="control-note" data-scope-summary role="status">${escapeHtml(viewScope.warning ?? `Displaying ${viewScope.targets.length} of ${configuredTargets.length} targets. Profiles and filters never change the complete approval digest.`)}</p>${actionGroup(navigationButton("runtime", "Change display profile"))}
+              <p class="control-note" data-scope-summary role="status">${escapeHtml(viewScope.warning ?? `Displaying ${viewScope.targets.length} of ${configuredTargets.length} ${countUnit(configuredTargets.length, "target")}. Profiles and filters never change the complete approval digest.`)}</p>${actionGroup(navigationButton("runtime", "Change display profile"))}
               ${candidateMarkup(snapshot, preferences)}
               ${snapshot.candidates?.count === 0 && appliedToSandbox > 0 ? `<p class="control-note">The sandbox already has all ${formatCount(appliedToSandbox)} migration${appliedToSandbox === 1 ? "" : "s"} after the baseline. Reset and rehearse restores the baseline and applies ${appliedToSandbox === 1 ? "it" : "them"} again.</p>` : ""}
               ${snapshot.candidates ? actionGroup(permittedAction("reviewPlan", "Review exact plan"), ...(snapshot.candidates.count > 0 ? [permittedAction("runRehearsal", "Run rehearsal", "primary"), permittedAction("migrate", "Apply without reset")] : appliedToSandbox > 0 ? [permittedAction("runRehearsal", `Reset and rehearse all ${appliedToSandbox}`, "primary")] : verifiedRuntimeState(snapshot) === "available" ? [] : [permittedAction("runRehearsal", "Create sandbox", "primary")])) : ""}
@@ -1252,7 +1277,7 @@ export const renderWorkspaceDocument = (
                 <label><span>View profile</span><select id="workspace-profile"><option value="full"${preferences.profile === "full" ? " selected" : ""}>Full project</option><option value="primary"${preferences.profile === "primary" ? " selected" : ""}>Primary target</option><option value="minimal"${preferences.profile === "minimal" ? " selected" : ""}>Project-owned resources</option>${(snapshot.configurationMetadata?.profiles ?? []).map((profile) => `<option value="${escapeHtml(`named:${profile.name}`)}"${preferences.profile === `named:${profile.name}` ? " selected" : ""}>${escapeHtml(profile.name)}</option>`).join("")}</select></label>
               </div>
               <p class="control-note">Selecting a view never changes data. Use each environment's explicitly target-scoped controls for start, stop, and discard; full rehearsals retain the complete reviewed dependency plan.</p>
-              <p id="workspace-scope-summary" class="control-note" role="status">${escapeHtml(viewScope.warning ?? `Showing ${viewScope.targets.length} of ${configuredTargets.length} configured targets. Display only; project operations retain all targets.`)}</p>
+              <p id="workspace-scope-summary" class="control-note" role="status">${escapeHtml(viewScope.warning ?? `Showing ${viewScope.targets.length} of ${configuredTargets.length} configured ${countUnit(configuredTargets.length, "target")}. Display only; project operations retain all targets.`)}</p>
               ${namedProfileControls(snapshot)}
               ${operationHold && !environmentView.runtime && !environmentView.resources?.environments.length ? '<div class="empty-state">Database targets are checked again when the operation finishes.</div>' : targetMarkup(environmentView)}
               ${snapshot.availability === "ready" ? (verifiedRuntimeState(snapshot) === "available" ? actionGroup(permittedAction("openSandbox", "Open sandbox", "primary"), permittedAction("startRuntime", "Start all targets"), permittedAction("verify", "Verify project"), permittedAction("stopRuntime", "Stop project services")) : actionGroup(permittedAction("runRehearsal", "Create sandbox", "primary"), permittedAction("cleanupPreview", "Inspect local resources"))) : ""}
@@ -1287,7 +1312,7 @@ export const renderWorkspaceDocument = (
           ${pageHeader("DATA & AUTH", "Keep copied data useful and identities safe", "Review aggregate baseline shape, privacy decisions, Storage evidence, and local authentication providers without exposing private values.")}
           <div class="two-column">
             <article class="surface surface--large">
-              <div class="surface-heading"><span><small>Baseline evidence</small><h2>${snapshot.baseline ? `${formatCount(snapshot.baseline.rowCount)} rows across ${formatCount(snapshot.baseline.tableCount)} tables` : "Unavailable"}</h2></span><span class="state-chip">${escapeHtml(snapshot.baseline?.verification.replaceAll("_", " ") ?? "not verified")}</span></div>
+              <div class="surface-heading"><span><small>Baseline evidence</small><h2>${snapshot.baseline ? `${countLabel(snapshot.baseline.rowCount, "row")} across ${countLabel(snapshot.baseline.tableCount, "table")}` : "Unavailable"}</h2></span><span class="state-chip">${escapeHtml(snapshot.baseline?.verification.replaceAll("_", " ") ?? "not verified")}</span></div>
               ${baselineVersionsMarkup(snapshot, "baseline-evidence")}
               ${renderBaselineScopeReview(snapshot)}
               ${renderBaselineShapeEvidence(snapshot.baseline?.shape)}
@@ -1324,7 +1349,7 @@ export const renderWorkspaceDocument = (
             ${metric("Activity", snapshot.activity?.state ?? "Unavailable", activityNote, activityTone)}
             ${metric("Core", snapshot.version ?? "Not installed", snapshot.compatibility?.state ?? "Compatibility unknown", "muted", true)}
             ${metric("Baseline versions", formatCount(snapshot.baseline?.generations?.length), snapshot.baseline?.generationId ?? "Unavailable")}
-            ${metric("Candidate digest", snapshot.candidates?.digest.slice(0, 12) ?? "Unavailable", `${formatCount(snapshot.candidates?.count)} migrations`, "muted", true)}
+            ${metric("Candidate digest", snapshot.candidates?.digest.slice(0, 12) ?? "Unavailable", countLabel(snapshot.candidates?.count, "migration"), "muted", true)}
           </div>
           <div class="two-column">
             <article class="surface surface--large">
@@ -1340,7 +1365,7 @@ export const renderWorkspaceDocument = (
             </article>
           </div>
           <article class="surface"><div class="surface-heading"><span><small>Safe command center</small><h2>Run only documented Rehearsal operations</h2></span></div><p class="surface-copy">Every operation uses a fixed public command, project-scoped working directory, Rehearsal lock, and core-owned confirmation. There is no unrestricted shell box.</p>${actionGroup(permittedAction("reviewPlan", "Review plan"), permittedAction("doctor", "Run Doctor"), permittedAction("verify", "Verify runtime"), permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("supportReport", "Support report"))}</article>
-          <article class="surface activity-history"><div class="surface-heading"><span><small>Recent editor actions</small><h2>Project-local operation history</h2></span><span class="state-chip">${formatCount(activityHistory.length)} entries</span></div>${activityHistory.length ? `<ol>${activityHistory.map((entry) => `<li><span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.startedAt)}</small></span><span class="state-chip">${escapeHtml(entry.outcome)}${entry.exitCode === null ? "" : ` · ${entry.exitCode}`}</span></li>`).join("")}</ol>` : '<div class="empty-state">No Rehearsal operations have been started from this extension yet.</div>'}${actionGroup('<button id="reset-local-state" class="button button--secondary" type="button">Reset saved editor state</button>')}</article>
+          <article class="surface activity-history"><div class="surface-heading"><span><small>Recent editor actions</small><h2>Project-local operation history</h2></span><span class="state-chip">${countLabel(activityHistory.length, "entry", "entries")}</span></div>${activityHistory.length ? `<ol>${activityHistory.map((entry) => `<li><span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.startedAt)}</small></span><span class="state-chip">${escapeHtml(entry.outcome)}${entry.exitCode === null ? "" : ` · ${entry.exitCode}`}</span></li>`).join("")}</ol>` : '<div class="empty-state">No Rehearsal operations have been started from this extension yet.</div>'}${actionGroup('<button id="reset-local-state" class="button button--secondary" type="button">Reset saved editor state</button>')}</article>
         </section>
 
         <footer class="product-footer">

@@ -21,6 +21,12 @@ import { migrationReviewCheckboxId } from "../../../src/migrations/review/migrat
 import { parseMigrationReviewPlan } from "../../../src/migrations/review/migration_review.js";
 import { sqliteCapabilities } from "../../runtime/reports/database_capabilities_fixture.js";
 import {
+  configurationNotFoundSnapshot,
+  invalidConfigurationSnapshot,
+  SETUP_COMMAND_REMEDIATION,
+  unconfiguredSnapshot,
+} from "../state/missing_configuration_fixture.js";
+import {
   applyConfigurationProposal,
   parseConfigurationProposal,
 } from "../../../src/configuration/editing/configuration_editor.js";
@@ -1351,6 +1357,168 @@ describe("comparison availability and recovery", () => {
     );
     expect(result(current).textContent).not.toContain("No reviewed");
     expect(result(current).children).toEqual([]);
+  });
+});
+
+describe("counts that read naturally for one item", () => {
+  const baselineOf = (count: number): ProjectSnapshot => {
+    const ready = readySnapshot();
+    return {
+      ...ready,
+      baseline: {
+        ...ready.baseline!,
+        rowCount: count,
+        tableCount: count,
+        generations: [
+          {
+            ...ready.baseline!.generations![0]!,
+            rowCount: count,
+            tableCount: count,
+            storageAssetCount: count,
+          },
+        ],
+      },
+    };
+  };
+  const resourcesOf = (count: number): ProjectSnapshot => {
+    const ready = readySnapshot();
+    return {
+      ...ready,
+      resources: {
+        ...ready.resources!,
+        environments: [
+          {
+            ...ready.resources!.environments[0]!,
+            containerCount: count,
+            runningContainerCount: 0,
+            volumeCount: count,
+          },
+        ],
+      },
+    };
+  };
+  const twoTargets = (): ProjectSnapshot => {
+    const ready = readySnapshot();
+    return {
+      ...ready,
+      runtime: {
+        ...ready.runtime!,
+        targets: [
+          ...ready.runtime!.targets,
+          { ...ready.runtime!.targets[0]!, name: "publication" },
+        ],
+      },
+    };
+  };
+
+  it.each([
+    [0, "0 rows", "0 tables", "0 assets"],
+    [1, "1 row", "1 table", "1 asset"],
+    [2, "2 rows", "2 tables", "2 assets"],
+  ])(
+    "writes a baseline of %i as %s, %s and %s",
+    (count, rows, tables, storedAssets) => {
+      const html = renderWorkspaceDocument(baselineOf(count), assets);
+      expect(html).toMatch(
+        new RegExp(
+          `<span>Baseline</span><i aria-hidden="true"></i></div>\\s*<strong>${count}</strong>\\s*<small>${tables}</small>`,
+          "u",
+        ),
+      );
+      expect(html).toContain(`<h2>${rows} across ${tables}</h2>`);
+      expect(html).toContain(
+        `<b>${rows}</b><small>${tables} · ${storedAssets}</small>`,
+      );
+    },
+  );
+
+  it.each([
+    [0, "0/0 containers running · 0 volumes"],
+    [1, "0/1 container running · 1 volume"],
+    [2, "0/2 containers running · 2 volumes"],
+  ])("writes %i owned container and volume as %s", (count, row) => {
+    const html = renderWorkspaceDocument(resourcesOf(count), assets, "runtime");
+    expect(html).toContain(`postgresql · ${row} · `);
+  });
+
+  it.each([
+    [0, "0 migrations", "0 entries"],
+    [1, "1 migration", "1 entry"],
+    [2, "2 migrations", "2 entries"],
+  ])(
+    "writes %i on the activity page as %s and %s",
+    (count, migrations, entries) => {
+      const ready = readySnapshot();
+      const html = renderWorkspaceDocument(
+        { ...ready, candidates: { ...ready.candidates!, count } },
+        assets,
+        "activity",
+        DEFAULT_WORKSPACE_PREFERENCES,
+        Array.from({ length: count }, (_, index) => ({
+          id: `operation-${index}`,
+          label: "Run Doctor",
+          startedAt: "2026-10-18T22:00:00.000Z",
+          finishedAt: "2026-10-18T22:00:05.000Z",
+          outcome: "completed" as const,
+          exitCode: 0,
+        })),
+      );
+      expect(html).toMatch(
+        new RegExp(
+          `<span>Candidate digest</span>[\\s\\S]*?<small>${migrations}</small>`,
+          "u",
+        ),
+      );
+      expect(html).toContain(`<span class="state-chip">${entries}</span>`);
+    },
+  );
+
+  it.each([
+    [1, "Retain 1 baseline version"],
+    [2, "Retain 2 baseline versions"],
+  ])("writes a retention of %i as %s", (retainBaselineGenerations, text) => {
+    const ready = readySnapshot();
+    const profile = ready.discovery!.profile;
+    const html = renderWorkspaceDocument(
+      {
+        ...ready,
+        configuration: {
+          ...ready.configuration!,
+          cleanup: { retainBaselineGenerations },
+        },
+        discovery: {
+          ...ready.discovery!,
+          profile: {
+            ...profile,
+            configuration: {
+              ...profile.configuration,
+              fields: [
+                ...profile.configuration.fields,
+                { path: "cleanup", status: "suggested", sourceItemIds: [] },
+              ],
+            },
+          },
+        },
+      },
+      assets,
+      "configuration",
+    );
+    expect(html).toContain(`<small>${text}</small>`);
+  });
+
+  it("counts one configured target as a target and two as targets", () => {
+    const one = renderWorkspaceDocument(readySnapshot(), assets, "runtime");
+    expect(one).toContain("Showing 1 of 1 configured target. Display only;");
+    expect(one).toContain("Displaying 1 of 1 target. Profiles and filters");
+    expect(
+      exerciseViewScript(one).ids.get("#workspace-scope-summary")!.textContent,
+    ).toContain("Displaying 1 of 1 target · ");
+    const two = renderWorkspaceDocument(twoTargets(), assets, "runtime");
+    expect(two).toContain("Showing 2 of 2 configured targets. Display only;");
+    expect(two).toContain("Displaying 2 of 2 targets. Profiles and filters");
+    expect(
+      exerciseViewScript(two).ids.get("#workspace-scope-summary")!.textContent,
+    ).toContain("Displaying 2 of 2 targets · ");
   });
 });
 
@@ -3110,5 +3278,101 @@ describe("SQLite workspace presentation", () => {
     expect(html).not.toContain(
       "This core version does not expose VM shutdown controls",
     );
+  });
+});
+
+describe("a project with no configuration", () => {
+  /** The Overview's next-step card, apart from the setup page's checklist. */
+  const nextStepCard = (html: string): string =>
+    html.slice(
+      html.indexOf('<article class="next-step-card">'),
+      html.indexOf('<article class="journey-card">'),
+    );
+  const guidedSetup = `<a class="button button--primary" href="${assets.actionUris.guidedSetup}">Open guided setup</a>`;
+  const plainWords =
+    "Rehearsal has no configuration file in this project yet. Guided setup shows the files it would create and asks before writing any of them.";
+
+  it("says in plain words that it is not set up and leads with guided setup", () => {
+    const html = renderWorkspaceDocument(unconfiguredSnapshot(), assets);
+    const card = nextStepCard(html);
+    expect(card).toContain("<h2>This project is not set up yet</h2>");
+    expect(card).toContain(`<p>${plainWords}</p>`);
+    expect(card).toContain(guidedSetup);
+    expect(card.match(/button--primary/gu)).toHaveLength(1);
+    expect(card.indexOf("Open guided setup")).toBeLessThan(
+      card.indexOf("Review project setup"),
+    );
+    // Terminal instructions stay with Doctor's checklist, not beside the button.
+    expect(card).not.toContain(SETUP_COMMAND_REMEDIATION);
+    expect(card).not.toContain("Setup needs attention");
+    expect(html).toContain(`<b>Next:</b> ${SETUP_COMMAND_REMEDIATION}`);
+    expect(html).toContain("<strong>This project is not set up yet</strong>");
+    expect(html).toContain("hero-status hero-status--muted");
+    expect(html).toContain("1 check needs attention");
+    expect(html).not.toContain("1 checks need attention");
+  });
+
+  it("gives Core's refusal the same guidance, without its code as the message", () => {
+    const html = renderWorkspaceDocument(
+      configurationNotFoundSnapshot(),
+      assets,
+    );
+    const card = nextStepCard(html);
+    expect(card).toContain("<h2>This project is not set up yet</h2>");
+    expect(card).toContain(`<p>${plainWords}</p>`);
+    expect(card).toContain(guidedSetup);
+    expect(card.match(/button--primary/gu)).toHaveLength(1);
+    for (const [action, label] of [
+      ["refresh", "Try again"],
+      ["doctor", "Run Doctor"],
+      ["showOutput", "Open diagnostics"],
+    ] as const)
+      expect(card).toContain(
+        `<a class="button button--secondary" href="${assets.actionUris[action]}">${label}</a>`,
+      );
+    expect(html).not.toContain("Rehearsal reported");
+    expect(html).not.toContain("CONFIGURATION NOT FOUND");
+    expect(html).not.toContain("CONFIGURATION_NOT_FOUND");
+    expect(html).not.toContain("Project check unavailable");
+    expect(card).not.toContain("Retry the inspection");
+    // The setup page offers the same first step in this state.
+    const setup = html.slice(
+      html.indexOf('<section id="setup"'),
+      html.indexOf('<section id="migrations"'),
+    );
+    expect(setup).toContain(guidedSetup);
+  });
+
+  it("keeps Doctor's own remediation for a configuration that exists and is wrong", () => {
+    const card = nextStepCard(
+      renderWorkspaceDocument(invalidConfigurationSnapshot(), assets),
+    );
+    expect(card).toContain("<h2>Setup needs attention</h2>");
+    expect(card).toContain(
+      "Correct rehearsal.config.mjs, then run doctor again.",
+    );
+    expect(card).not.toContain("not set up yet");
+    expect(card).toContain(guidedSetup);
+  });
+
+  it("leaves every other refusal on the diagnostic card", () => {
+    const refused = configurationNotFoundSnapshot();
+    const card = nextStepCard(
+      renderWorkspaceDocument(
+        {
+          ...refused,
+          error: { ...refused.error!, code: "CONFIGURATION_INVALID" },
+        },
+        assets,
+      ),
+    );
+    expect(card).toContain("<h2>Project check unavailable</h2>");
+    expect(card).toContain(
+      "Rehearsal reported CONFIGURATION INVALID. Exit code 2. Its full message is in the diagnostic log.",
+    );
+    expect(card).toContain(
+      `<a class="button button--primary" href="${assets.actionUris.refresh}">Try again</a>`,
+    );
+    expect(card).not.toContain("Open guided setup");
   });
 });

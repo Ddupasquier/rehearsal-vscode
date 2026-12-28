@@ -53,6 +53,7 @@ import {
   reconcileActivityHistory,
   type WorkspaceActivityRecord,
 } from "../state/workspace_activity.js";
+import { countLabel } from "../state/count_label.js";
 import {
   CLOSABLE_REFUSALS,
   CLOSE_TERMINAL_WARNING,
@@ -925,10 +926,10 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
         onApply: async () => {
           canApply();
           const selected = await vscode.window.showWarningMessage(
-            `Remove ${review.images.length} selected unused image${review.images.length === 1 ? "" : "s"}?`,
+            `Remove ${countLabel(review.images.length, "selected unused image")}?`,
             {
               modal: true,
-              detail: `Remove only the ${review.images.length} exact images listed in the Rehearsal review.\nEstimated upper bound: ${(review.bytes / 1024 ** 3).toFixed(2)} GiB; shared layers may reduce recovery.\nContainers: 0 · Data volumes: 0 · Baselines: 0\nCore revalidates before removal. No force removal or global pruning.`,
+              detail: `Remove only the ${countLabel(review.images.length, "exact image")} listed in the Rehearsal review.\nEstimated upper bound: ${(review.bytes / 1024 ** 3).toFixed(2)} GiB; shared layers may reduce recovery.\nContainers: 0 · Data volumes: 0 · Baselines: 0\nCore revalidates before removal. No force removal or global pruning.`,
             },
             "Remove Selected Images",
           );
@@ -1286,7 +1287,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
         title: "Review long-running environments",
         description:
           "Inspect the exact project-owned targets before continuing to the final stop confirmation. This review changes no runtime or data.",
-        detail: `${review.targets.map((target) => `${target.displayName} (${target.target})\n${target.projectId}\n${target.containerCount} owned containers · last start/stop ${target.lastActivityAt}`).join("\n\n")}\n\nContainer age does not prove inactivity. Check your active application sessions. Database and Storage contents, all volumes, images, immutable baselines, other projects, and the shared engine remain intact.\n\nCore revalidates the exact context, configuration, container identities and timestamps immediately before each stop.`,
+        detail: `${review.targets.map((target) => `${target.displayName} (${target.target})\n${target.projectId}\n${countLabel(target.containerCount, "owned container")} · last start/stop ${target.lastActivityAt}`).join("\n\n")}\n\nContainer age does not prove inactivity. Check your active application sessions. Database and Storage contents, all volumes, images, immutable baselines, other projects, and the shared engine remain intact.\n\nCore revalidates the exact context, configuration, container identities and timestamps immediately before each stop.`,
         format: "text",
         applyLabel: "Continue to stop confirmation",
         successMessage:
@@ -1298,7 +1299,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
             "Stop these exact long-running Rehearsal environments?",
             {
               modal: true,
-              detail: `Stop only the ${review.targets.length} exact environments listed in the Rehearsal review. Container age does not prove inactivity. Database and Storage contents, volumes, images and baselines remain intact. Other projects and the shared engine are not stopped. Core revalidates before each stop.`,
+              detail: `Stop only the ${countLabel(review.targets.length, "exact environment")} listed in the Rehearsal review. Container age does not prove inactivity. Database and Storage contents, volumes, images and baselines remain intact. Other projects and the shared engine are not stopped. Core revalidates before each stop.`,
             },
             "Stop Reviewed Environments",
           );

@@ -77,13 +77,101 @@ describe("baseline and auth review presentation", () => {
       },
     });
     expect(html).toContain("app.widgets");
-    expect(html).toContain("references point to excluded tables");
+    expect(html).toContain("1 declared reference points to excluded tables");
     expect(html).toContain("did not contact or authorize a source");
     expect(html).toContain("separate core confirmation");
     expect(html).toMatch(
-      /<div class="readiness-summary">\s+<span>1 included tables<\/span>\s+<span>0 excluded tables<\/span>\s+<span>1 schemas<\/span>\s+<\/div>/u,
+      /<div class="readiness-summary">\s+<span>1 included table<\/span>\s+<span>0 excluded tables<\/span>\s+<span>1 schema<\/span>\s+<\/div>/u,
     );
     expect(html).not.toContain("/private");
+  });
+  it.each([
+    [
+      0,
+      "0 declared columns",
+      "0 baseline rows",
+      "0 files · 0 bytes · 0 buckets",
+    ],
+    [1, "1 declared column", "1 baseline row", "1 file · 1 byte · 1 bucket"],
+    [
+      2,
+      "2 declared columns",
+      "2 baseline rows",
+      "2 files · 2 bytes · 2 buckets",
+    ],
+  ])("counts %i as %s, %s and %s", (count, columns, rows, storage) => {
+    const review = parseBaselineScopeReview({
+      schemaVersion: 1,
+      provider: "supabase",
+      policy: { version: 2, sha256: "a".repeat(64), state: "baseline-bound" },
+      tables: [
+        {
+          schema: "app",
+          name: "widgets",
+          included: true,
+          rowCount: count,
+          columnCount: count,
+          relationshipCount: count,
+          identityColumnCount: 0,
+          transformations: {
+            KEEP: 0,
+            PSEUDONYMIZE: count,
+            REPLACE: 0,
+            EXCLUDE: 0,
+            DERIVE: 0,
+          },
+        },
+      ],
+      relationships: {
+        declaredCount: count,
+        excludedReferenceCount: count,
+        verification: "declared-not-runtime-verified",
+      },
+      storage: {
+        assetCount: count,
+        bytes: count,
+        buckets: Array.from({ length: count }, (_, index) => ({
+          name: `bucket-${index}`,
+          assetCount: 1,
+          bytes: 1,
+        })),
+      },
+      decisions: {
+        sourcePermission: "configured-not-contacted",
+        identityHandling: "no-association-policy",
+        replacement: "separate-core-confirmation",
+      },
+      privacy: {
+        rowValuesIncluded: false,
+        credentialsIncluded: false,
+        sourceContacted: false,
+      },
+    });
+    const html = renderBaselineScopeReview({
+      ...snapshot(),
+      baseline: {
+        generationId: "generation",
+        createdAt: null,
+        rowCount: count,
+        tableCount: 1,
+        migrationCount: 1,
+        verification: "checksums_verified",
+        review,
+      },
+    });
+    expect(html).toContain(`Included · ${columns}</small>`);
+    expect(html).toContain(`<b>${rows}</b>`);
+    expect(html).toContain(`<dd>${storage}</dd>`);
+    expect(html.includes("<span>1 file · 1 byte</span>")).toBe(count > 0);
+    expect(html.includes(" to excluded tables. Review the policy")).toBe(
+      count > 0,
+    );
+    if (count > 0)
+      expect(html).toContain(
+        count === 1
+          ? "Review needed: 1 declared reference points to excluded tables."
+          : "Review needed: 2 declared references point to excluded tables.",
+      );
   });
   it("makes provider, MFA and identity review distinct from login proof", () => {
     const review = parseAuthenticationReview({

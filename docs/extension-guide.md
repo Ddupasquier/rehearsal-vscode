@@ -57,6 +57,10 @@ database. The dashboard uses a few names for the pieces of a rehearsal.
    - **Review project setup**, which shows what Rehearsal found and what's still
      missing.
 
+   A project with Core installed and no settings file yet says **This project is not
+   set up yet**, and **Open guided setup** is the main button. The **Rehearsal** view in
+   the Activity Bar offers the same step.
+
    When the guide says **Stage 4 of 4**, come back to the dashboard and choose
    **Refresh** at the top. If your baseline includes every migration, there may be
    nothing to run yet. **Create sandbox** lets you try your baseline when you don't

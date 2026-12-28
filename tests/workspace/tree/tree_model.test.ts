@@ -6,6 +6,11 @@ import {
 import type { ProjectSnapshot } from "../../../src/workspace/inspection/project_snapshot.js";
 import { sqliteCapabilities } from "../../runtime/reports/database_capabilities_fixture.js";
 import { workspaceActionPlan } from "../../../src/workspace/actions/action_catalog.js";
+import {
+  configurationNotFoundSnapshot,
+  invalidConfigurationSnapshot,
+  unconfiguredSnapshot,
+} from "../state/missing_configuration_fixture.js";
 
 describe("tree model", () => {
   it("labels SQLite file readiness without exposing its private binding", () => {
@@ -292,6 +297,30 @@ describe("tree model", () => {
     });
   });
 
+  it.each([
+    [0, "0 rows · 0 tables"],
+    [1, "1 row · 1 table"],
+    [2, "2 rows · 2 tables"],
+    [1204, "1,204 rows · 1,204 tables"],
+  ])("describes a baseline of %i as %s", (count, description) => {
+    const items = overviewItems({
+      workspaceName: "fixture",
+      workspaceRoot: "/workspace",
+      availability: "ready",
+      baseline: {
+        generationId: "baseline-1",
+        createdAt: "2026-10-09T00:00:00Z",
+        tableCount: count,
+        rowCount: count,
+        migrationCount: 2,
+        verification: "checksums_verified",
+      },
+    });
+    expect(items.find(({ id }) => id === "baseline")?.description).toBe(
+      description,
+    );
+  });
+
   it("does not surface stale project details during an active operation", () => {
     const items = overviewItems({
       workspaceName: "fixture",
@@ -326,6 +355,41 @@ describe("tree model", () => {
       "run · started 2026-10-10T00:00:00.000Z",
     );
     expect(JSON.stringify(items)).not.toContain("must-not-surface");
+  });
+
+  it("offers guided setup for a project with no configuration, as it offers the install for a missing package", () => {
+    for (const missing of [
+      unconfiguredSnapshot(),
+      configurationNotFoundSnapshot(),
+    ]) {
+      const items = overviewItems(missing);
+      expect(items.map(({ id }) => id)).toEqual([
+        "version",
+        "package-location",
+        "activity",
+        "setup",
+        "documentation",
+      ]);
+      const setup = items.find(({ id }) => id === "setup")!;
+      expect(setup).toMatchObject({
+        label: "This project is not set up yet",
+        description: "Open guided setup",
+        extensionAction: "guidedSetup",
+      });
+      expect(setup.tooltip).toContain("asks before writing any of them");
+      expect(workspaceActionPlan(missing, "guidedSetup")?.arguments).toEqual([
+        "npx",
+        "--no-install",
+        "rehearsal",
+      ]);
+      expect(JSON.stringify(items)).not.toContain("CONFIGURATION_NOT_FOUND");
+    }
+    const invalid = overviewItems(invalidConfigurationSnapshot());
+    expect(invalid.map(({ id }) => id)).toContain("readiness");
+    expect(invalid.map(({ id }) => id)).not.toContain("setup");
+    expect(invalid.find(({ id }) => id === "readiness")?.label).toBe(
+      "Setup needs attention",
+    );
   });
 
   it("quotes an unusual configuration path and omits --config when none was resolved", () => {

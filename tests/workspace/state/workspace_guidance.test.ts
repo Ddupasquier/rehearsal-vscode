@@ -3,12 +3,19 @@ import type { ProjectSnapshot } from "../../../src/workspace/inspection/project_
 import type { RecentOperationProgress } from "../../../src/runtime/operations/operation_progress.js";
 import { sqliteCapabilities } from "../../runtime/reports/database_capabilities_fixture.js";
 import {
+  configurationMissing,
   journeyFor,
   sandboxSessionPresentation,
   statusFor,
   verifiedRuntimeState,
   type StatusTone,
 } from "../../../src/workspace/state/workspace_guidance.js";
+import {
+  configurationNotFoundSnapshot,
+  invalidConfigurationSnapshot,
+  unconfiguredSnapshot,
+  unresolvedConfigurationPathSnapshot,
+} from "./missing_configuration_fixture.js";
 
 const snapshot = (
   overrides: Partial<ProjectSnapshot> = {},
@@ -232,6 +239,71 @@ describe("dashboard guidance", () => {
       "Sandbox running",
     );
     expect(sandboxSessionPresentation(null)).toBeNull();
+  });
+});
+
+describe("a project with no configuration", () => {
+  it("is a first-run state whether Doctor reported it or another command refused", () => {
+    for (const missing of [
+      unconfiguredSnapshot(),
+      configurationNotFoundSnapshot(),
+    ]) {
+      expect(configurationMissing(missing)).toBe(true);
+      expect(statusFor(missing)).toEqual({
+        label: "This project is not set up yet",
+        detail:
+          "Rehearsal has no configuration here. Guided setup creates one with your approval.",
+        tone: "muted",
+      });
+      expect(
+        journeyFor(missing).find((step) => step.label === "Set up"),
+      ).toEqual({ label: "Set up", value: "Not started", state: "current" });
+    }
+  });
+
+  it("stays distinct from a configuration that exists and is wrong", () => {
+    for (const present of [
+      invalidConfigurationSnapshot(),
+      unresolvedConfigurationPathSnapshot(),
+    ]) {
+      expect(configurationMissing(present)).toBe(false);
+      expect(statusFor(present).label).toBe("Setup needs attention");
+      expect(
+        journeyFor(present).find((step) => step.label === "Set up")?.value,
+      ).toBe("Needs review");
+    }
+  });
+
+  it("needs both of Core's signals, or Core's own refusal code", () => {
+    const { discovery: _discovery, ...undiscovered } = unconfiguredSnapshot();
+    expect(configurationMissing(undiscovered)).toBe(false);
+    expect(
+      configurationMissing({
+        ...unconfiguredSnapshot(),
+        readiness: { state: "NOT READY", passed: 0, failed: 0, checks: [] },
+      }),
+    ).toBe(false);
+    expect(
+      configurationMissing({
+        ...unconfiguredSnapshot(),
+        availability: "ready",
+      }),
+    ).toBe(false);
+    const refused = configurationNotFoundSnapshot();
+    expect(
+      configurationMissing({
+        ...refused,
+        error: { ...refused.error!, code: "CONFIGURATION_INVALID" },
+      }),
+    ).toBe(false);
+    // An error is never read as first run on the strength of older evidence.
+    expect(
+      configurationMissing({
+        ...unconfiguredSnapshot(),
+        availability: "error",
+        error: { code: "timeout", message: "Timed out.", suggestions: [] },
+      }),
+    ).toBe(false);
   });
 });
 

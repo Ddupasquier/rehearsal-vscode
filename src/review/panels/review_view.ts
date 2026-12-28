@@ -1,5 +1,6 @@
 import { describeMigrationCutoff } from "../../migrations/native/native_migration_contract.js";
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
+import { countLabel } from "../../workspace/state/count_label.js";
 
 const escape = (value: string): string =>
   value
@@ -41,14 +42,14 @@ export const renderBaselineScopeReview = (
     ],
   ];
   return `<div class="readiness-summary">
-      <span>${count(included.length)} included tables</span>
-      <span>${count(review.tables.length - included.length)} excluded tables</span>
-      <span>${count(schemas.length)} schemas</span>
+      <span>${countLabel(included.length, "included table")}</span>
+      <span>${countLabel(review.tables.length - included.length, "excluded table")}</span>
+      <span>${countLabel(schemas.length, "schema")}</span>
     </div>
-    <dl class="detail-list"><div><dt>Provider</dt><dd>${review.provider}</dd></div><div><dt>Policy</dt><dd>Version ${review.policy.version} · baseline-bound</dd></div><div><dt>Policy SHA-256</dt><dd><code>${review.policy.sha256}</code></dd></div><div><dt>Migration boundary</dt><dd>${escape(describeMigrationCutoff(snapshot.baseline?.migrationCutoff))}</dd></div><div><dt>Relationships</dt><dd>${count(review.relationships.declaredCount)} declared; runtime enforcement is not asserted by inspection</dd></div><div><dt>Storage</dt><dd>${count(review.storage.assetCount)} files · ${count(review.storage.bytes)} bytes · ${count(review.storage.buckets.length)} buckets</dd></div></dl>
-    ${review.relationships.excludedReferenceCount ? `<p class="surface-copy" role="note">Review needed: ${count(review.relationships.excludedReferenceCount)} declared references point to excluded tables. Review the policy and runtime relationship proof before replacement.</p>` : ""}
-    <details class="technical-details"><summary>Review allowed and excluded tables</summary><div class="version-list">${review.tables.map((table) => `<article class="version-row"><span><strong>${escape(`${table.schema}.${table.name}`)}</strong><small>${table.included ? "Included" : "Excluded"} · ${count(table.columnCount)} declared columns</small></span><span><b>${count(table.rowCount)} baseline rows</b><small>${count(table.transformations.KEEP)} kept · ${count(table.transformations.PSEUDONYMIZE)} pseudonymous · ${count(table.transformations.REPLACE)} replaced · ${count(table.transformations.EXCLUDE)} excluded · ${count(table.transformations.DERIVE)} derived</small></span></article>`).join("")}</div></details>
-    ${review.storage.buckets.length ? `<details class="technical-details"><summary>Review Storage buckets</summary><div class="version-list">${review.storage.buckets.map((bucket) => `<article class="version-row"><strong>${escape(bucket.name)}</strong><span>${count(bucket.assetCount)} files · ${count(bucket.bytes)} bytes</span></article>`).join("")}</div></details>` : ""}
+    <dl class="detail-list"><div><dt>Provider</dt><dd>${review.provider}</dd></div><div><dt>Policy</dt><dd>Version ${review.policy.version} · baseline-bound</dd></div><div><dt>Policy SHA-256</dt><dd><code>${review.policy.sha256}</code></dd></div><div><dt>Migration boundary</dt><dd>${escape(describeMigrationCutoff(snapshot.baseline?.migrationCutoff))}</dd></div><div><dt>Relationships</dt><dd>${count(review.relationships.declaredCount)} declared; runtime enforcement is not asserted by inspection</dd></div><div><dt>Storage</dt><dd>${countLabel(review.storage.assetCount, "file")} · ${countLabel(review.storage.bytes, "byte")} · ${countLabel(review.storage.buckets.length, "bucket")}</dd></div></dl>
+    ${review.relationships.excludedReferenceCount ? `<p class="surface-copy" role="note">Review needed: ${countLabel(review.relationships.excludedReferenceCount, "declared reference points", "declared references point")} to excluded tables. Review the policy and runtime relationship proof before replacement.</p>` : ""}
+    <details class="technical-details"><summary>Review allowed and excluded tables</summary><div class="version-list">${review.tables.map((table) => `<article class="version-row"><span><strong>${escape(`${table.schema}.${table.name}`)}</strong><small>${table.included ? "Included" : "Excluded"} · ${countLabel(table.columnCount, "declared column")}</small></span><span><b>${countLabel(table.rowCount, "baseline row")}</b><small>${count(table.transformations.KEEP)} kept · ${count(table.transformations.PSEUDONYMIZE)} pseudonymous · ${count(table.transformations.REPLACE)} replaced · ${count(table.transformations.EXCLUDE)} excluded · ${count(table.transformations.DERIVE)} derived</small></span></article>`).join("")}</div></details>
+    ${review.storage.buckets.length ? `<details class="technical-details"><summary>Review Storage buckets</summary><div class="version-list">${review.storage.buckets.map((bucket) => `<article class="version-row"><strong>${escape(bucket.name)}</strong><span>${countLabel(bucket.assetCount, "file")} · ${countLabel(bucket.bytes, "byte")}</span></article>`).join("")}</div></details>` : ""}
     <details class="technical-details"><summary>Your privacy decisions</summary><dl class="detail-list">${decisions.map(([label, detail]) => `<div><dt>${label}</dt><dd>${detail}</dd></div>`).join("")}</dl><p>Transformation recipes, owner identifiers, private rows, credentials and source URLs are never displayed here. Scope changes belong in the reviewed policies and native preparation plan, not an unchecked table toggle.</p></details>`;
 };
 
