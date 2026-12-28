@@ -77,6 +77,7 @@ export const applyOperationProgressUpdate = (
     "li",
     "time",
     "code",
+    "button",
   ]);
   let nodes = 0;
   const safe = (node: ProgressDomNode, depth: number): boolean => {
@@ -86,9 +87,24 @@ export const applyOperationProgressUpdate = (
       return false;
     const attributes = Array.from(node.attributes ?? []);
     if (attributes.length > 4) return false;
+    const tag = node.nodeName.toLowerCase();
+    // The one button a progress card carries copies a command's own ID.
+    if (
+      tag === "button" &&
+      !["type", "data-copy-value"].every((required) =>
+        attributes.some(({ name }) => name === required),
+      )
+    )
+      return false;
     for (const { name, value } of attributes) {
       if (!(
         (name === "class" && /^[a-z\d _-]{0,240}$/iu.test(value)) ||
+        (name === "title" && tag === "code" && /^[a-f\d]{64}$/u.test(value)) ||
+        (tag === "button" &&
+          ((name === "type" && value === "button") ||
+            (name === "data-copy-value" && /^[a-f\d]{64}$/u.test(value)) ||
+            (name === "aria-label" &&
+              /^Copy the full [A-Za-z ]{1,40}$/u.test(value)))) ||
         (name === "role" && value === "status") ||
         (name === "aria-live" && value === "polite") ||
         (name === "aria-atomic" && ["true", "false"].includes(value)) ||

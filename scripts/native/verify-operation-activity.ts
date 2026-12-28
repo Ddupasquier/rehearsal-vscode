@@ -68,7 +68,7 @@ export function verifyOperationActivityEvidence(
     activity: parsed.failed,
   });
   assert.ok(markup.includes("Completed") && markup.includes("Failed"));
-  assert.ok(markup.includes("No successful stage completion was recorded."));
+  assert.ok(markup.includes("No stage was recorded as passed."));
   assert.equal(markup.includes("/not-for-display"), false);
   return {
     status: "passed",

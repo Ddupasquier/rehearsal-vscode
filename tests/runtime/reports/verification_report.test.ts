@@ -65,10 +65,61 @@ describe("verification reports", () => {
     const json = renderVerificationReportJson(report);
     const markdown = renderVerificationReportMarkdown(report);
     expect(json).not.toContain("/private/sample");
-    expect(markdown).toContain("Candidate migrations: 0");
+    expect(markdown).toContain("Pending migrations: 0");
     expect(markdown).toContain("Configuration validated");
     expect(markdown).toContain("## Manual checks");
     expect(markdown).toContain("does not include credentials");
+  });
+  it("names things as the dashboard does in Markdown and keeps the JSON field names", () => {
+    const digest = "a".repeat(64);
+    const target = {
+      state: "stopped",
+      reason: "runtime_not_running",
+      runtimeTarget: "postgresql",
+      endpoint: null,
+    } as const;
+    const report = buildVerificationReport(
+      {
+        workspaceName: "sample",
+        workspaceRoot: "/private/sample",
+        availability: "ready",
+        candidates: { count: 2, digest, files: [], targets: [] },
+        runtime: {
+          state: "stopped",
+          targets: [
+            { ...target, name: "primary", verifiedRuntimeAvailable: true },
+            { ...target, name: "publication", verifiedRuntimeAvailable: false },
+          ],
+        },
+      },
+      new Date("2026-10-11T20:00:00Z"),
+    );
+    const lines = renderVerificationReportMarkdown(report).split("\n");
+    for (const line of [
+      "- Privacy rules fingerprint: Unavailable",
+      "- Migration history fingerprint: Unavailable",
+      "- Pending migrations: 2",
+      `- Approval code: ${digest}`,
+      "- Sandbox: stopped",
+      "- primary: postgresql, stopped, verified record saved",
+      "- publication: postgresql, stopped, no verified record",
+      "## Comparison",
+      "No pair was chosen for this export. The JSON report lists what can be compared.",
+      "- Review and rehearse the pending migrations under their approval code.",
+    ])
+      expect(lines).toContain(line);
+    expect(lines.join("\n")).not.toMatch(
+      /Candidate (?:migrations|digest)|policy digest|history digest|^- Runtime:|runtime receipt|verified runtime|Evidence comparison/mu,
+    );
+    // Tools that read the JSON report keep the names they already know.
+    const json = JSON.parse(renderVerificationReportJson(report)) as {
+      candidates: unknown;
+      runtime: { targets: { verifiedRuntimeAvailable: boolean }[] };
+    };
+    expect(json.candidates).toEqual({ count: 2, digest });
+    expect(
+      json.runtime.targets.map((item) => item.verifiedRuntimeAvailable),
+    ).toEqual([true, false]);
   });
   it("redacts arbitrary check details, commands, URLs, private rows and extra properties", () => {
     const snapshot = {

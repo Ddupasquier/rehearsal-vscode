@@ -94,7 +94,7 @@ describe("dashboard guidance", () => {
       label: "Offline review available",
       tone: "warning",
     });
-    expect(statusFor(offline).detail).toContain("still not proven");
+    expect(statusFor(offline).detail).toContain("isn't confirmed ready yet");
     expect(verifiedRuntimeState(offline)).toBe("unknown");
     expect(
       journeyFor(offline).find((step) => step.label === "Run")?.state,
@@ -208,7 +208,7 @@ describe("dashboard guidance", () => {
     });
     expect(
       journeyFor(withProof).find((step) => step.label === "Verify"),
-    ).toMatchObject({ value: "CLI proof passed (recorded)", state: "done" });
+    ).toMatchObject({ value: "Proof passed (recorded)", state: "done" });
   });
 
   it("does not borrow old success while an open session lacks readiness evidence", () => {
@@ -314,7 +314,7 @@ it("describes SQLite file readiness independently from application connections",
   });
   expect(statusFor(current)).toMatchObject({
     label: "SQLite sandbox file enabled",
-    detail: expect.stringContaining("does not prove an application connection"),
+    detail: expect.stringContaining("doesn't mean your app is connected"),
   });
   expect(statusFor({ ...current, runtime: runtime(true, false) }).label).toBe(
     "SQLite sandbox file paused",

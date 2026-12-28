@@ -315,7 +315,7 @@ export const parseMigrationReviewPlan = (
           status !== suffix)
       )
         throw new ContractError(
-          "Migration history contradicts the complete ordered suffix.",
+          "The migration history is out of order. The pending migrations must come after everything the baseline includes.",
         );
       if (status !== "represented_by_baseline") suffix = status;
       const migrationName = text(entry.name);
@@ -421,7 +421,7 @@ export const assertMatchingMigrationCandidates = (
   const candidates = record(value);
   const mismatch = (): never => {
     throw new ContractError(
-      "Migration plan and candidate evidence changed or disagree. Refresh and review the complete set again.",
+      "The migration plan and the list of pending migrations changed or disagree. Refresh and review all of them again.",
     );
   };
   const rawTargets = candidates.targets;

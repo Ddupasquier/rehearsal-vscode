@@ -185,7 +185,10 @@ const createDocument = (html: string) => {
 };
 const update = (html: string) => ({ type: "operationProgressUpdated", html });
 const simple = (elapsed: string) =>
-  `<article class="surface"><div role="status" aria-live="polite" aria-atomic="true"><dl class="detail-list"><div><dt>Elapsed at inspection</dt><dd>${elapsed}</dd></div></dl><details class="technical-details"><summary>Safe structured events</summary><ol><li>Operation started</li></ol></details></div></article>`;
+  `<article class="surface"><div role="status" aria-live="polite" aria-atomic="true"><dl class="detail-list"><div><dt>Time taken (when last checked)</dt><dd>${elapsed}</dd></div></dl><details class="technical-details"><summary>Timeline</summary><ol><li>Operation started</li></ol></details></div></article>`;
+const fingerprint = "a".repeat(64);
+const copyButton = (attributes: string) =>
+  update(`<article><button ${attributes}>Copy</button></article>`);
 
 describe("operation progress live reconciliation", () => {
   it("changes elapsed text without replacing existing progress, expanded details or focus", () => {
@@ -231,7 +234,7 @@ describe("operation progress live reconciliation", () => {
       applyOperationProgressUpdate(
         document,
         update(
-          '<article class="surface"><p>Phase evidence is unavailable</p></article>',
+          '<article class="surface"><p>Stage progress is unavailable</p></article>',
         ),
       ),
     ).toBe(true);
@@ -263,6 +266,26 @@ describe("operation progress live reconciliation", () => {
     update('<article id="other-control">No</article>'),
     update('<article><time datetime="not-a-date">No</time></article>'),
     update("<article><!-- hidden content --></article>"),
+    // The one button a progress card may carry copies a command's own ID.
+    copyButton(`type="submit" data-copy-value="${fingerprint}"`),
+    copyButton(`data-copy-value="${fingerprint}"`),
+    copyButton('type="button"'),
+    copyButton('type="button" data-copy-value="not a fingerprint"'),
+    copyButton(`type="button" data-copy-value="${fingerprint}x"`),
+    copyButton(
+      `type="button" data-copy-value="${fingerprint}" aria-label="Delete everything"`,
+    ),
+    copyButton(
+      `type="button" data-copy-value="${fingerprint}" data-open-migration-failure="${fingerprint}"`,
+    ),
+    copyButton(
+      `type="button" data-copy-value="${fingerprint}" onclick="unsafe()"`,
+    ),
+    update(
+      `<article><span data-copy-value="${fingerprint}">No</span></article>`,
+    ),
+    update(`<article><span title="${fingerprint}">No</span></article>`),
+    update('<article><code title="hover text">No</code></article>'),
     update(
       "<article>" +
         "<div>".repeat(26) +
@@ -352,6 +375,54 @@ describe("operation progress live reconciliation", () => {
     expect(nodes.every((node) => node.childWrites === 0)).toBe(true);
     expect(root.text()).toContain("Keeping the sandbox open for interaction");
     expect(root.text()).toContain("12s");
+  });
+
+  it("accepts the Command ID copy button the host renders for a recent command", () => {
+    const operationId = "b".repeat(64);
+    const history = (elapsed: number): ProjectSnapshot => ({
+      workspaceName: "synthetic",
+      workspaceRoot: "/synthetic",
+      availability: "ready",
+      activity: {
+        schemaVersion: 1,
+        state: "idle",
+        operation: null,
+        recent: [
+          {
+            kind: "run",
+            rehearsalVersion: "1.2.0",
+            progress: {
+              schemaVersion: 1,
+              operationId,
+              state: "completed",
+              startedAt: "2026-10-15T12:00:00.000Z",
+              updatedAt: "2026-10-15T12:01:00.000Z",
+              elapsedMilliseconds: elapsed * 1000,
+              currentStage: null,
+              completedStages: [],
+              events: [],
+              truncated: { stages: false, events: false },
+            },
+          },
+        ],
+      },
+    });
+    const html = renderOperationProgress(history(60));
+    expect(html).toContain(
+      `<button type="button" class="copy-value__button" data-copy-value="${operationId}" aria-label="Copy the full command ID">Copy</button>`,
+    );
+    const { root, document, nodes } = createDocument(html);
+    expect(
+      applyOperationProgressUpdate(
+        document,
+        update(renderOperationProgress(history(61))),
+      ),
+    ).toBe(true);
+    expect(root.descendants()).toEqual(nodes);
+    expect(root.text()).toContain("1m 1s");
+    const button = nodes.find((node) => node.nodeName === "BUTTON")!;
+    expect(button.getAttribute("data-copy-value")).toBe(operationId);
+    expect(button.getAttribute("type")).toBe("button");
   });
 
   it("is self-contained when injected into the packaged browser controller", () => {

@@ -306,8 +306,8 @@ export function verifyScopePolicyReviewSamples(
         "0 baseline rows",
         "1 declared reference points to excluded tables",
         "did not contact or authorize a source",
-        "No copied-account association policy",
-        "separate core confirmation",
+        "No rule is set for linking your sign-in to a copied account",
+        "Replacing the baseline is a separate step that Core asks you to confirm",
       ])
         requireEvidence(markup.includes(text));
       requireEvidence(

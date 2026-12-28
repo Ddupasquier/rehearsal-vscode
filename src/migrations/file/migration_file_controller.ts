@@ -197,8 +197,8 @@ export class MigrationFileController implements vscode.Disposable {
           {
             confirmationNote:
               decision.count > 1
-                ? `${decision.filename} is candidate ${decision.position} of ${decision.count}. Rehearsal always runs the complete ordered candidate set, so all ${decision.count} run.`
-                : `${decision.filename} is the only candidate migration.`,
+                ? `${decision.filename} is pending migration ${decision.position} of ${decision.count}. Rehearsal always runs every pending migration, in order, so all ${decision.count} run.`
+                : `${decision.filename} is the only pending migration.`,
           },
         );
         return;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Script } from "node:vm";
 import type { ProjectSnapshot } from "../../../src/workspace/inspection/project_snapshot.js";
 import {
   knownWorkspaceTargets,
@@ -8,6 +9,7 @@ import {
   migrationReviewIdentity,
   MIGRATION_REVIEW_PERSISTENCE_LIMIT,
   workspaceExecutionState,
+  workspaceScopeSummary,
 } from "../../../src/workspace/state/workspace_view_state.js";
 
 const profiles = [
@@ -110,6 +112,59 @@ describe("harmless workspace display state", () => {
         selectedTarget: "all",
       }).targets,
     ).toEqual([]);
+  });
+
+  describe("the sentence that says what the display scope shows", () => {
+    const shown = (count: number, onlyProjectOwned = false) => ({
+      targets: targets.slice(0, count),
+      onlyProjectOwned,
+      warning: null,
+    });
+    const unchanged =
+      " This changes only what you see. Commands still cover every target and every pending migration, and the approval code stays the same.";
+
+    it("counts the targets shown and says that nothing about a run changes", () => {
+      expect(workspaceScopeSummary(shown(1), 2)).toBe(
+        `Showing 1 of 2 targets · shared images and engine totals still cover the whole engine.${unchanged}`,
+      );
+      expect(workspaceScopeSummary(shown(1), 1)).toBe(
+        `Showing 1 of 1 target · shared images and engine totals still cover the whole engine.${unchanged}`,
+      );
+      expect(workspaceScopeSummary(shown(0), 0)).toBe(
+        `Showing 0 of 0 targets · shared images and engine totals still cover the whole engine.${unchanged}`,
+      );
+    });
+
+    it("says when only this project's resources are listed", () => {
+      expect(workspaceScopeSummary(shown(2, true), 2)).toBe(
+        `Showing 2 of 2 targets · resources from this project only.${unchanged}`,
+      );
+    });
+
+    it("gives a scope problem instead of a count that would look fine", () => {
+      const conflict = resolveWorkspaceViewScope(targets, profiles, {
+        profile: "named:Publication review",
+        selectedTarget: "primary",
+      });
+      expect(workspaceScopeSummary(conflict, targets.length)).toBe(
+        "This target is outside the selected profile. Choose All targets or a matching profile.",
+      );
+    });
+
+    it("needs nothing from its module, so the packaged page can say the same words", () => {
+      const packaged = new Script(
+        `(${workspaceScopeSummary.toString()})`,
+      ).runInNewContext({}) as typeof workspaceScopeSummary;
+      for (const [scope, count] of [
+        [shown(1), 2],
+        [shown(1), 1],
+        [shown(2, true), 2],
+        [{ ...shown(0), warning: "Choose a current profile." }, 2],
+      ] as const)
+        expect(packaged(scope, count)).toBe(
+          workspaceScopeSummary(scope, count),
+        );
+    });
   });
 
   it("collects only bounded configured metadata and does not read environment values", () => {

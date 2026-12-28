@@ -1,6 +1,10 @@
 import { describeMigrationCutoff } from "../../migrations/native/native_migration_contract.js";
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
 import { countLabel } from "../../workspace/state/count_label.js";
+import {
+  copyableValueMarkup,
+  termMarkup,
+} from "../../workspace/state/glossary.js";
 
 const escape = (value: string): string =>
   value
@@ -20,7 +24,7 @@ export const renderBaselineScopeReview = (
     return '<div class="empty-state"><strong>Review the SQLite baseline policy</strong><p>SQLite uses its reviewed column decisions and verified baseline. PostgreSQL-specific scope and Supabase Storage reports do not apply. Review the tracked SQLite policy before changing what data is included.</p></div>';
   const review = snapshot.baseline?.review;
   if (!review)
-    return `<div class="empty-state"><strong>${snapshot.baseline ? "Detailed scope is unavailable in this core release" : "No verified baseline yet"}</strong><p>${snapshot.baseline ? "Update Rehearsal to a core that returns baseline scope evidence, or review the tracked policies directly. Missing Storage and relationship facts are not treated as zero." : "Complete guided setup and review your safe local inputs. Rehearsal will show the reviewed policy and aggregate shape after baseline verification."}</p></div>`;
+    return `<div class="empty-state"><strong>${snapshot.baseline ? "This Core version doesn't report these details" : "No verified baseline yet"}</strong><p>${snapshot.baseline ? "Update Core to see them here, or read the privacy rules file in your project. Storage and relationship numbers that are missing aren't counted as zero." : "Finish guided setup first. Once your baseline is created, this page shows your privacy rules and totals for the sample data."}</p></div>`;
   const included = review.tables.filter((table) => table.included);
   const schemas = [...new Set(review.tables.map((table) => table.schema))];
   const decisions = [
@@ -33,12 +37,12 @@ export const renderBaselineScopeReview = (
     [
       "Identity handling",
       review.decisions.identityHandling === "reviewed-policy-configured"
-        ? "An identity policy is configured. Each association still requires its reviewed core plan."
-        : "No copied-account association policy is configured.",
+        ? "A rule is set for linking your sign-in to a copied account. Each link still needs its own plan from Core, which you review."
+        : "No rule is set for linking your sign-in to a copied account.",
     ],
     [
       "Baseline replacement",
-      "Replacing the baseline requires a separate core confirmation; this review does not change it.",
+      "Replacing the baseline is a separate step that Core asks you to confirm. Looking at this page changes nothing.",
     ],
   ];
   return `<div class="readiness-summary">
@@ -46,11 +50,11 @@ export const renderBaselineScopeReview = (
       <span>${countLabel(review.tables.length - included.length, "excluded table")}</span>
       <span>${countLabel(schemas.length, "schema")}</span>
     </div>
-    <dl class="detail-list"><div><dt>Provider</dt><dd>${review.provider}</dd></div><div><dt>Policy</dt><dd>Version ${review.policy.version} · baseline-bound</dd></div><div><dt>Policy SHA-256</dt><dd><code>${review.policy.sha256}</code></dd></div><div><dt>Migration boundary</dt><dd>${escape(describeMigrationCutoff(snapshot.baseline?.migrationCutoff))}</dd></div><div><dt>Relationships</dt><dd>${count(review.relationships.declaredCount)} declared; runtime enforcement is not asserted by inspection</dd></div><div><dt>Storage</dt><dd>${countLabel(review.storage.assetCount, "file")} · ${countLabel(review.storage.bytes, "byte")} · ${countLabel(review.storage.buckets.length, "bucket")}</dd></div></dl>
-    ${review.relationships.excludedReferenceCount ? `<p class="surface-copy" role="note">Review needed: ${countLabel(review.relationships.excludedReferenceCount, "declared reference points", "declared references point")} to excluded tables. Review the policy and runtime relationship proof before replacement.</p>` : ""}
-    <details class="technical-details"><summary>Review allowed and excluded tables</summary><div class="version-list">${review.tables.map((table) => `<article class="version-row"><span><strong>${escape(`${table.schema}.${table.name}`)}</strong><small>${table.included ? "Included" : "Excluded"} · ${countLabel(table.columnCount, "declared column")}</small></span><span><b>${countLabel(table.rowCount, "baseline row")}</b><small>${count(table.transformations.KEEP)} kept · ${count(table.transformations.PSEUDONYMIZE)} pseudonymous · ${count(table.transformations.REPLACE)} replaced · ${count(table.transformations.EXCLUDE)} excluded · ${count(table.transformations.DERIVE)} derived</small></span></article>`).join("")}</div></details>
+    <dl class="detail-list"><div><dt>Provider</dt><dd>${review.provider}</dd></div><div><dt>${termMarkup("privacyRules")}</dt><dd>Version ${review.policy.version} · tied to this baseline</dd></div><div><dt>Privacy rules ${termMarkup("fingerprint", "fingerprint")}</dt><dd>${copyableValueMarkup(review.policy.sha256, "privacy rules fingerprint")}</dd></div><div><dt>Last migration in the baseline</dt><dd>${escape(describeMigrationCutoff(snapshot.baseline?.migrationCutoff))}</dd></div><div><dt>Relationships</dt><dd>${count(review.relationships.declaredCount)} declared; this check doesn't confirm the database enforces them</dd></div><div><dt>Storage</dt><dd>${countLabel(review.storage.assetCount, "file")} · ${countLabel(review.storage.bytes, "byte")} · ${countLabel(review.storage.buckets.length, "bucket")}</dd></div></dl>
+    ${review.relationships.excludedReferenceCount ? `<p class="surface-copy" role="note">Review needed: ${countLabel(review.relationships.excludedReferenceCount, "declared reference points", "declared references point")} to excluded tables. Review the privacy rules, and check those relationships in the sandbox, before you replace the baseline.</p>` : ""}
+    <details class="technical-details"><summary>Review allowed and excluded tables</summary><div class="version-list">${review.tables.map((table) => `<article class="version-row"><span><strong>${escape(`${table.schema}.${table.name}`)}</strong><small>${table.included ? "Included" : "Excluded"} · ${countLabel(table.columnCount, "declared column")}</small></span><span><b>${countLabel(table.rowCount, "baseline row")}</b><small>${count(table.transformations.KEEP)} kept · ${count(table.transformations.PSEUDONYMIZE)} pseudonymized · ${count(table.transformations.REPLACE)} replaced · ${count(table.transformations.EXCLUDE)} excluded · ${count(table.transformations.DERIVE)} derived</small></span></article>`).join("")}</div></details>
     ${review.storage.buckets.length ? `<details class="technical-details"><summary>Review Storage buckets</summary><div class="version-list">${review.storage.buckets.map((bucket) => `<article class="version-row"><strong>${escape(bucket.name)}</strong><span>${countLabel(bucket.assetCount, "file")} · ${countLabel(bucket.bytes, "byte")}</span></article>`).join("")}</div></details>` : ""}
-    <details class="technical-details"><summary>Your privacy decisions</summary><dl class="detail-list">${decisions.map(([label, detail]) => `<div><dt>${label}</dt><dd>${detail}</dd></div>`).join("")}</dl><p>Transformation recipes, owner identifiers, private rows, credentials and source URLs are never displayed here. Scope changes belong in the reviewed policies and native preparation plan, not an unchecked table toggle.</p></details>`;
+    <details class="technical-details"><summary>Your privacy decisions</summary><dl class="detail-list">${decisions.map(([label, detail]) => `<div><dt>${label}</dt><dd>${detail}</dd></div>`).join("")}</dl><p>This page never shows how values are replaced, owner IDs, private rows, credentials or source addresses. To change what is included, edit the privacy rules and review the preparation plan; there is no quick on/off switch here on purpose.</p></details>`;
 };
 
 export const renderAuthenticationReview = (

@@ -258,7 +258,7 @@ describe("Rehearse This Migration", () => {
       undefined,
       {
         confirmationNote:
-          "20261202000000_add_index.sql is candidate 2 of 2. Rehearsal always runs the complete ordered candidate set, so all 2 run.",
+          "20261202000000_add_index.sql is pending migration 2 of 2. Rehearsal always runs every pending migration, in order, so all 2 run.",
       },
     );
     controller.dispose();

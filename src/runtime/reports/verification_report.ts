@@ -258,7 +258,9 @@ export const buildVerificationReport = (
           .filter((check) => check.status !== "pass")
           .map(({ id }) => `${id} readiness check requires attention`),
         ...((snapshot.candidates?.count ?? 0) > 0
-          ? ["Review and rehearse the exact candidate migration digest."]
+          ? [
+              "Review and rehearse the pending migrations under their approval code.",
+            ]
           : []),
       ],
       manual: [
@@ -306,19 +308,19 @@ export const renderVerificationReportMarkdown = (
 - Baseline: ${display(report.baseline?.generationId)}
 - Baseline rows: ${display(report.baseline?.rowCount)}
 - Baseline tables: ${display(report.baseline?.tableCount)}
-- Baseline policy digest: ${display(report.baseline?.policySha256)}
-- Migration history digest: ${display(report.baseline?.migrationHistorySha256)}
-- Candidate migrations: ${display(report.candidates?.count)}
-- Candidate digest: ${display(report.candidates?.digest)}
-- Runtime: ${display(report.runtime?.state)}
+- Privacy rules fingerprint: ${display(report.baseline?.policySha256)}
+- Migration history fingerprint: ${display(report.baseline?.migrationHistorySha256)}
+- Pending migrations: ${display(report.candidates?.count)}
+- Approval code: ${display(report.candidates?.digest)}
+- Sandbox: ${display(report.runtime?.state)}
 
 ## Targets
 
-${report.runtime?.targets.length ? report.runtime.targets.map((target) => `- ${display(target.name)}: ${target.runtimeTarget}, ${target.state}, ${target.verifiedRuntimeAvailable === true ? "verified runtime available" : target.verifiedRuntimeAvailable === false ? "not created" : "runtime receipt unknown"}`).join("\n") : "No target evidence is available."}
+${report.runtime?.targets.length ? report.runtime.targets.map((target) => `- ${display(target.name)}: ${target.runtimeTarget}, ${target.state}, ${target.verifiedRuntimeAvailable === true ? "verified record saved" : target.verifiedRuntimeAvailable === false ? "no verified record" : "verified record unknown"}`).join("\n") : "No target details are available."}
 
-## Evidence comparison
+## Comparison
 
-${report.comparison ? report.comparison.facts.map((fact) => `- ${fact.label}: ${fact.state}; first ${display(fact.left)}, second ${display(fact.right)}`).join("\n") : "No reviewed pair was selected for this export. Available subjects remain in the JSON report."}
+${report.comparison ? report.comparison.facts.map((fact) => `- ${fact.label}: ${fact.state}; first ${display(fact.left)}, second ${display(fact.right)}`).join("\n") : "No pair was chosen for this export. The JSON report lists what can be compared."}
 
 ## Completed checks
 

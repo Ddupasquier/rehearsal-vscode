@@ -270,11 +270,11 @@ export function verifyWorkbenchReviewSamples(value: unknown) {
         );
         requireEvidence(markup?.includes(plan.candidateSha256));
         requireEvidence(
-          markup?.includes("Checkboxes record your review only."),
+          markup?.includes("Checkboxes are your own review notes."),
         );
         requireEvidence(
           markup?.includes(
-            "filters and sorting never alter the execution order or digest",
+            "filters and sorting never change what runs or its approval code",
           ),
         );
         requireEvidence(!markup?.includes("/private/never-rendered"));

@@ -510,7 +510,7 @@ describe("reviewed resource actions", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     await launch;
     expect(mocks.confirm).toHaveBeenCalledWith(
-      "Run 2 candidate migrations?",
+      "Run 2 pending migrations?",
       expect.objectContaining({
         modal: true,
         detail: expect.stringMatching(

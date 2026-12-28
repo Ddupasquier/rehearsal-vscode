@@ -170,7 +170,7 @@ export const parseConfigurationProposal = (
     retain !== undefined &&
     (!Number.isSafeInteger(retain) || retain < 1 || retain > 100)
   ) {
-    throw new Error("Retained baseline generations must be between 1 and 100.");
+    throw new Error("Baseline versions to keep must be between 1 and 100.");
   }
   const applicationUrl = loopbackUrl(record.applicationUrl);
   const startCommand = singleLine(record.startCommand, "Start command", 1_000);

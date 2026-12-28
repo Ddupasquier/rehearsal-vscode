@@ -12,6 +12,7 @@ import {
   type WorkspaceActionId,
 } from "../../../src/workspace/actions/action_catalog.js";
 import { DEFAULT_WORKSPACE_PREFERENCES } from "../../../src/workspace/state/workspace_preferences.js";
+import { GLOSSARY } from "../../../src/workspace/state/glossary.js";
 import {
   migrationReviewIdentity,
   MIGRATION_REVIEW_PERSISTENCE_LIMIT,
@@ -109,6 +110,8 @@ class ViewControl {
       return this.dataset.rehearsalPage ? this : null;
     if (selector === "#workspace-navigation")
       return this.navigationMember ? this : null;
+    if (selector === "[data-copy-value]")
+      return this.dataset.copyValue ? this : null;
     return selector === "[data-resource-row]" ? this.owner : null;
   }
   append(child?: ViewControl) {
@@ -232,6 +235,17 @@ const exerciseViewScript = (
   for (const id of ["open-custom-application", "open-active-application"]) {
     if (html.includes(`id="${id}"`)) ids.set("#" + id, new ViewControl());
   }
+  const copyControls = [
+    ...html
+      .replace(/<script[\s\S]*?<\/script>/gu, "")
+      .matchAll(/ data-copy-value="([^"]*)"/gu),
+  ].map((match) => {
+    const control = new ViewControl({ copyValue: match[1]! });
+    control.textContent = "Copy";
+    return control;
+  });
+  if (html.includes('id="copy-status"'))
+    ids.set("#copy-status", new ViewControl());
   const sessionNodes = Object.fromEntries(
     ["label", "detail", "guidance"].map((kind) => [
       kind,
@@ -341,6 +355,7 @@ const exerciseViewScript = (
     if (selector === "[data-image-id]")
       return imageAttached ? [imageControl] : [];
     if (selector === "[data-display-target]") return runtimeRows;
+    if (selector === "[data-copy-value]") return copyControls;
     if (selector === "#workspace-scope-summary,[data-scope-summary]")
       return [ids.get("#workspace-scope-summary")!];
     return [];
@@ -405,6 +420,11 @@ const exerciseViewScript = (
     runtimeRows,
     reviewControls,
     imageControl,
+    copyControls,
+    click: (control: ViewControl) => {
+      for (const listener of documentListeners.get("click") ?? [])
+        listener({ target: control });
+    },
     detachImage: () => {
       imageAttached = false;
       resourceRows[2]!.hidden = true;
@@ -787,9 +807,9 @@ describe("truthful command, proof and next-step presentation", () => {
     expect(overview).toContain("Database sandbox running");
     expect(overview).toContain("No Rehearsal command is active");
     expect(overview).toContain("No completed run evidence");
-    expect(overview).toContain("CLI proof configured · not yet proven");
+    expect(overview).toContain("Proof set up · not run yet");
     expect(overview).not.toContain("Ready to rehearse");
-    expect(overview).not.toContain("CLI proof passed");
+    expect(overview).not.toContain("Proof passed");
     expect(overview).not.toContain(
       "<strong>Run</strong><small>running</small>",
     );
@@ -797,15 +817,15 @@ describe("truthful command, proof and next-step presentation", () => {
   it("keeps the database-only tutorial on database verification instead of app-launch setup", () => {
     const html = renderWorkspaceDocument(databaseOnly(), assets);
     expect(html).toContain("configured for database-only testing");
-    expect(html).toContain("Verify database");
-    expect(html).toContain("CLI proof configured");
+    expect(html).toContain("Verify sandbox");
+    expect(html).toContain("Proof set up");
     expect(html).not.toContain("Configure application launch");
     expect(html).not.toContain("Configure application proof");
     expect(html).not.toContain(
       'href="command:rehearsal.workspaceAction?openSandbox"',
     );
     expect(html).toContain(
-      "HTTP readiness endpoint are not required for the CLI proof",
+      "The proof doesn't need a browser app or a readiness address",
     );
   });
   it("shows configured and recorded successful CLI proof independently of HTTP readiness", () => {
@@ -815,10 +835,10 @@ describe("truthful command, proof and next-step presentation", () => {
     )![0];
     expect(overview).toContain("Last rehearsal completed");
     expect(overview).toContain("Last run completed");
-    expect(overview).toContain("CLI proof passed (recorded)");
+    expect(overview).toContain("Proof passed (recorded)");
     expect(overview).toContain("No Rehearsal command is active");
     expect(overview).toContain(
-      "not verification of changed configuration or migrations",
+      "They don't check settings or migrations you've changed since",
     );
     expect(overview).not.toContain("Configure application proof");
     expect(overview).not.toContain("Rehearsal command running");
@@ -836,9 +856,9 @@ describe("truthful command, proof and next-step presentation", () => {
       },
       assets,
     );
-    expect(changedHtml).toContain("CLI proof passed (recorded)");
+    expect(changedHtml).toContain("Proof passed (recorded)");
     expect(changedHtml).toContain(
-      "not verification of changed configuration or migrations",
+      "They don't check settings or migrations you've changed since",
     );
     expect(changedHtml).toContain("Review your pending migration<");
     const twoPending = renderWorkspaceDocument(
@@ -858,7 +878,7 @@ describe("truthful command, proof and next-step presentation", () => {
       assets,
     );
     expect(html).not.toContain("Last rehearsal completed");
-    expect(html).not.toContain("CLI proof passed (recorded)");
+    expect(html).not.toContain("Proof passed (recorded)");
     expect(html).toContain("Operation needs review");
   });
   it("delegates static finding navigation with only an opaque finding ID", () => {
@@ -1042,12 +1062,12 @@ describe("not-ready configured target rendering", () => {
       },
     };
     const html = renderWorkspaceDocument(snapshot, assets, "runtime");
-    expect(html).toContain("verified receipt unavailable · not created");
+    expect(html).toContain("no verified record · not created");
     expect(html).toContain('data-display-target="primary"');
     expect(html).toContain('name="target" value="primary"');
-    expect(html).toContain("Configured resources are visible");
-    expect(html).not.toContain("No local runtime targets are available yet");
-    expect(html).not.toContain("verified receipt available · created");
+    expect(html).toContain("These are the databases your settings name");
+    expect(html).not.toContain("No sandbox databases are available yet");
+    expect(html).not.toContain(">verified record saved</span> · created");
     expect(html).toContain('class="state-chip">1 target</span>');
   });
 });
@@ -1298,10 +1318,10 @@ describe("comparison availability and recovery", () => {
       "Database rows: different — 10003 / 9990",
     );
     expect(result(current).textContent).toContain(
-      "Reviewed source-column schema: unavailable",
+      "Source columns fingerprint: unavailable",
     );
     expect(result(current).textContent).toContain(
-      "Equal aggregate counts do not prove equal rows",
+      "Equal totals don't prove equal rows",
     );
   });
 
@@ -1321,7 +1341,7 @@ describe("comparison availability and recovery", () => {
       "Database rows: equal — 0 / 0",
     );
     expect(result(current).textContent).toContain(
-      "Reviewed source-column schema: unavailable",
+      "Source columns fingerprint: unavailable",
     );
   });
 
@@ -1442,9 +1462,9 @@ describe("counts that read naturally for one item", () => {
   });
 
   it.each([
-    [0, "0 migrations", "0 entries"],
-    [1, "1 migration", "1 entry"],
-    [2, "2 migrations", "2 entries"],
+    [0, "0 pending migrations", "0 entries"],
+    [1, "1 pending migration", "1 entry"],
+    [2, "2 pending migrations", "2 entries"],
   ])(
     "writes %i on the activity page as %s and %s",
     (count, migrations, entries) => {
@@ -1465,7 +1485,7 @@ describe("counts that read naturally for one item", () => {
       );
       expect(html).toMatch(
         new RegExp(
-          `<span>Candidate digest</span>[\\s\\S]*?<small>${migrations}</small>`,
+          `<span>Approval code</span>[\\s\\S]*?<small>${migrations}</small>`,
           "u",
         ),
       );
@@ -1506,19 +1526,20 @@ describe("counts that read naturally for one item", () => {
     expect(html).toContain(`<small>${text}</small>`);
   });
 
+  const scopeSentence = (count: number) =>
+    `Showing ${count} of ${count} ${count === 1 ? "target" : "targets"} · shared images and engine totals still cover the whole engine. This changes only what you see. Commands still cover every target and every pending migration, and the approval code stays the same.`;
   it("counts one configured target as a target and two as targets", () => {
     const one = renderWorkspaceDocument(readySnapshot(), assets, "runtime");
-    expect(one).toContain("Showing 1 of 1 configured target. Display only;");
-    expect(one).toContain("Displaying 1 of 1 target. Profiles and filters");
+    // The page and the webview script write the same sentence, from one owner.
+    expect(one.split(`role="status">${scopeSentence(1)}</p>`)).toHaveLength(3);
     expect(
       exerciseViewScript(one).ids.get("#workspace-scope-summary")!.textContent,
-    ).toContain("Displaying 1 of 1 target · ");
+    ).toBe(scopeSentence(1));
     const two = renderWorkspaceDocument(twoTargets(), assets, "runtime");
-    expect(two).toContain("Showing 2 of 2 configured targets. Display only;");
-    expect(two).toContain("Displaying 2 of 2 targets. Profiles and filters");
+    expect(two.split(`role="status">${scopeSentence(2)}</p>`)).toHaveLength(3);
     expect(
       exerciseViewScript(two).ids.get("#workspace-scope-summary")!.textContent,
-    ).toContain("Displaying 2 of 2 targets · ");
+    ).toBe(scopeSentence(2));
   });
 });
 
@@ -1580,16 +1601,16 @@ describe("workspace control state and truthful actions", () => {
   it("marks candidate digests as verbatim identifiers rather than capitalized status text", () => {
     const html = renderWorkspaceDocument(readySnapshot(), assets, "activity");
     expect(html).toMatch(
-      /<article class="metric metric--muted metric--identifier">\s*<div class="metric__top"><span>Candidate digest<\/span>[\s\S]*?<strong>aaaaaaaaaaaa<\/strong>/u,
+      /<article class="metric metric--muted metric--identifier">\s*<div class="metric__top"><span>Approval code<\/span>[\s\S]*?<strong>aaaaaaaaaaaa…<\/strong>/u,
     );
   });
   it("distinguishes custom, saved and suggested addresses and preserves the separate health URL", () => {
     const snapshot = readySnapshot();
     const saved = renderWorkspaceDocument(snapshot, assets, "configuration");
-    expect(saved).toContain("Saved &amp; validated browser address");
+    expect(saved).toContain("Saved and checked browser address");
     expect(saved).toContain("http://localhost:5175/health");
     expect(saved).toContain(
-      "Does not change the readiness endpoint or provider callback",
+      "This doesn't change the readiness address or a sign-in provider's callback",
     );
     expect(saved).toContain("Restore form values");
     expect(saved).not.toContain("Restore detected values");
@@ -1626,9 +1647,9 @@ describe("workspace control state and truthful actions", () => {
       'href="command:rehearsal.workspaceAction?openSandbox"',
     );
     expect(html).not.toContain("Configure application launch");
-    expect(html).toContain("Verify database");
+    expect(html).toContain("Verify sandbox");
     expect(html).not.toContain("App connected");
-    expect(html).toContain("Proof evidence unavailable");
+    expect(html).toContain("Proof result unavailable");
     expect(html).not.toContain(
       'href="command:rehearsal.workspaceAction?identityConnect"',
     );
@@ -1830,7 +1851,7 @@ describe("workspace control state and truthful actions", () => {
     ]);
     expect(
       controller.ids.get("#workspace-scope-summary")!.textContent,
-    ).toContain("Display only");
+    ).toContain("This changes only what you see.");
     controller.ids.get("#workspace-profile")!.change("full");
     controller.ids.get("#environment-target")!.change("primary");
     expect(controller.migrationRows.map((row) => row.hidden)).toEqual([
@@ -1858,9 +1879,7 @@ describe("workspace control state and truthful actions", () => {
         (message) => (message as { type?: string }).type === "preferences",
       ),
     ).toBe(true);
-    expect(html).toContain(
-      "all migrations remain in the exact ordered candidate set",
-    );
+    expect(html).toContain("every pending migration still runs, in order");
     expect(snapshot.candidates!.digest).toBe(original.candidates!.digest);
   });
 
@@ -2324,7 +2343,9 @@ describe("Rehearsal workspace document", () => {
       "Environment controls return when the operation finishes and the project is checked again.",
     );
     expect(environments).not.toContain("local-resource-manager");
-    expect(environments).not.toContain("Reset or remove disposable resources");
+    expect(environments).not.toContain(
+      "Reset or remove this project's sandbox",
+    );
     const overview =
       html.match(
         /<section id="overview"[\s\S]*?(?=<section id="setup")/u,
@@ -2368,7 +2389,7 @@ describe("Rehearsal workspace document", () => {
         /<section id="runtime"[\s\S]*?(?=<section id="data-auth")/u,
       )?.[0] ?? "";
     const maintenance = environments.indexOf(
-      "Reset or remove disposable resources",
+      "Reset or remove this project's sandbox",
     );
     expect(maintenance).toBeGreaterThan(
       environments.indexOf("Database targets"),
@@ -2596,14 +2617,14 @@ describe("Rehearsal workspace document", () => {
     expect(html).toContain("Preview cleanup");
     expect(html).toContain("Find migrations");
     expect(html).toContain("Open a local address");
-    expect(html).toContain("Retained verified baselines");
+    expect(html).toContain("Baselines kept on this computer");
     expect(html).toContain("Reusable local provider setup");
-    expect(html).toContain("Review exact configuration diff");
-    expect(html).toContain("saved & validated");
+    expect(html).toContain("Review changes");
+    expect(html).toContain("saved and checked");
     expect(html).toContain("npm run dev:rehearsal");
     expect(html).toContain('value="4"');
     expect(html).toContain("Export Markdown");
-    expect(html).toContain("Compare retained baseline evidence");
+    expect(html).toContain("Compare baselines and environments");
     expect(html).toContain("Reset saved editor state");
     expect(html).toContain('type: "resetLocalState"');
     expect(html).toContain("command:rehearsal.workspaceAction?runRehearsal");
@@ -2663,9 +2684,11 @@ describe("Rehearsal workspace document", () => {
     expect(stopGroups[0]).toContain("Preview safe cleanup");
     expect(stopGroups[0]).toContain("Review long-running environments");
     expect(stopGroups[0]!.match(/<(?:a|button)\b/gu)).toHaveLength(3);
-    expect(stopGroups[0]).not.toContain("Uses your configured stale cutoff");
+    expect(stopGroups[0]).not.toContain(
+      "This uses the time limit in your settings",
+    );
     expect(resourceSurface).toContain(
-      '<p class="control-note">Uses your configured stale cutoff.',
+      '<p class="control-note">This uses the time limit in your settings.',
     );
 
     const withoutMetadata = renderWorkspaceDocument(
@@ -3221,9 +3244,9 @@ describe("SQLite workspace presentation", () => {
     );
     expect(configuration).toContain("configured target");
     expect(configuration).toContain(
-      "Discovery suggestions remain unvalidated.",
+      "The suggestions below haven't been checked yet.",
     );
-    expect(configuration).toContain("present unvalidated");
+    expect(configuration).toContain("found, not checked here");
     expect(configuration).not.toContain("postgresql.migrationDirectory");
     expect(configuration).not.toContain("supabase.workdir");
     expect(configuration).not.toContain("Retain 4 baseline versions");
@@ -3264,15 +3287,15 @@ describe("SQLite workspace presentation", () => {
     };
     const html = renderWorkspaceDocument(snapshot, assets, "runtime");
     expect(html).toContain("file enabled");
-    expect(html).toContain("owned file verified");
+    expect(html).toContain("sandbox file verified");
     expect(html).toContain("No VM required");
     expect(html).not.toContain('name="retainBaselineGenerations"');
     expect(html).toContain("Application URL (optional)");
     expect(html).not.toMatch(/name="applicationUrl"[^>]* required/u);
     expect(html).toContain(
-      "Baseline pruning is not available for this target.",
+      "Removing old ones isn't available for this target.",
     );
-    expect(html).toContain("No container inventory is needed");
+    expect(html).toContain("so there are no containers to list");
     expect(html).toContain("SQLite has no Supabase Auth or Storage service");
     expect(html).not.toContain("f".repeat(64));
     expect(html).not.toContain(
@@ -3374,5 +3397,254 @@ describe("a project with no configuration", () => {
       `<a class="button button--primary" href="${assets.actionUris.refresh}">Try again</a>`,
     );
     expect(card).not.toContain("Open guided setup");
+  });
+});
+
+describe("plain words, explained terms and fingerprints you can copy", () => {
+  const marker = (html: string, page: WorkspacePage): number =>
+    html.indexOf(`<section id="${page}" class="workspace-page`);
+  /** One page's own markup, without the pages that follow it. */
+  const pageMarkup = (html: string, page: WorkspacePage): string => {
+    const start = marker(html, page);
+    const later = WORKSPACE_PAGES.map((other) => marker(html, other)).filter(
+      (index) => index > start,
+    );
+    return html.slice(
+      start,
+      later.length ? Math.min(...later) : html.indexOf("</main>", start),
+    );
+  };
+  /** What a reader sees: no script, no tags and no attribute values. */
+  const visibleText = (markup: string): string =>
+    markup
+      .replace(/<script[\s\S]*?<\/script>/gu, " ")
+      .replace(/<[^>]*>/gu, " ");
+  const escaped = (value: string): string =>
+    value.replaceAll("&", "&amp;").replaceAll("'", "&#39;");
+  const digest = "a".repeat(64);
+  const reviewed = (): ProjectSnapshot => ({
+    ...readySnapshot(),
+    migrationReview: parseMigrationReviewPlan({
+      schemaVersion: 1,
+      candidateSha256: digest,
+      candidateCount: 1,
+      selection: "complete-ordered-suffix",
+      safety: {
+        readsSqlBodiesForSafety: false,
+        executesSql: false,
+        startsEngine: false,
+      },
+      targets: [
+        {
+          name: "primary",
+          provider: "postgresql",
+          baselineGenerationId: "generation-1",
+          candidateSha256: digest,
+          entries: [
+            {
+              id: "primary:20261010000100",
+              target: "primary",
+              version: "20261010000100",
+              timestamp: "20261010000100",
+              name: "add_safe_index",
+              filename: "20261010000100_add_safe_index.sql",
+              sha256: "b".repeat(64),
+              order: 0,
+              status: "candidate",
+              required: true,
+              dependsOn: [],
+              warnings: ["sql_safety_not_inferred"],
+              selectionReason: "Complete ordered suffix.",
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  const documents: readonly (readonly [string, () => ProjectSnapshot])[] = [
+    ["a ready project", readySnapshot],
+    ["a project with a reviewed plan", reviewed],
+    ["a project with no configuration", unconfiguredSnapshot],
+    ["a project with a running command", () => sandboxSnapshot()],
+  ];
+  const cases = documents.flatMap(([name, snapshot]) =>
+    WORKSPACE_PAGES.map((page) => [page, name, snapshot] as const),
+  );
+
+  it.each(cases)(
+    "explains the words on %s in one collapsed note for %s",
+    (page, _name, snapshot) => {
+      const markup = pageMarkup(
+        renderWorkspaceDocument(snapshot(), assets),
+        page,
+      );
+      const notes = markup.match(
+        /<details class="glossary-note"><summary>Words on this page<\/summary><dl>[\s\S]*?<\/dl><\/details>/gu,
+      );
+      expect(notes).toHaveLength(1);
+      const entries = [
+        ...notes![0]!.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/gu),
+      ].map((match) => [match[1]!, match[2]!] as const);
+      expect(entries.length).toBeGreaterThan(0);
+      const known = new Map(
+        Object.values(GLOSSARY).map((entry) => [
+          escaped(entry.label),
+          escaped(entry.explanation),
+        ]),
+      );
+      for (const [label, explanation] of entries)
+        expect(known.get(label)).toBe(explanation);
+      // A hover needs a pointer, so every hover on the page is also in its note.
+      const explained = new Set(entries.map(([, explanation]) => explanation));
+      const hovers = [
+        ...markup.matchAll(/<span class="term" title="([^"]*)">/gu),
+      ].map((match) => match[1]!);
+      for (const hover of hovers) expect(explained).toContain(hover);
+    },
+  );
+
+  it.each(cases)(
+    "shows no full fingerprint in the text of %s for %s",
+    (page, _name, snapshot) => {
+      const markup = pageMarkup(
+        renderWorkspaceDocument(snapshot(), assets),
+        page,
+      );
+      expect(visibleText(markup)).not.toMatch(/[a-f0-9]{64}/u);
+    },
+  );
+
+  it("shows the approval code once on Migrations: in the heading until a reviewed plan lists it", () => {
+    const copy = `data-copy-value="${digest}" aria-label="Copy the full approval code"`;
+    const short = `<code title="${digest}">aaaaaaaaaaaa…</code>`;
+    for (const [snapshot, place] of [
+      [readySnapshot(), '<span class="approval-code">'],
+      [reviewed(), '<p class="approval-code">'],
+    ] as const) {
+      const page = pageMarkup(
+        renderWorkspaceDocument(snapshot, assets, "migrations"),
+        "migrations",
+      );
+      expect(page.split(copy)).toHaveLength(2);
+      expect(page.split(short)).toHaveLength(2);
+      expect(page.split('class="approval-code"')).toHaveLength(2);
+      expect(page).toContain(place);
+      expect(visibleText(page)).not.toContain(digest);
+    }
+  });
+
+  it("puts a copy button beside the short approval code on Activity & reports", () => {
+    const page = pageMarkup(
+      renderWorkspaceDocument(readySnapshot(), assets, "activity"),
+      "activity",
+    );
+    const tile =
+      /<article class="metric metric--muted metric--identifier">\s*<div class="metric__top"><span>Approval code<\/span>[\s\S]*?<\/article>/u.exec(
+        page,
+      )?.[0];
+    expect(tile).toContain("<strong>aaaaaaaaaaaa…</strong>");
+    expect(tile).toContain(
+      `<button type="button" class="copy-value__button" data-copy-value="${digest}" aria-label="Copy the full approval code">Copy</button>`,
+    );
+    expect(visibleText(tile!)).not.toContain(digest);
+  });
+
+  it("offers no copy button where there is no approval code", () => {
+    const { candidates: _candidates, ...snapshot } = readySnapshot();
+    const html = renderWorkspaceDocument(snapshot, assets, "activity");
+    expect(pageMarkup(html, "activity")).not.toContain("approval code");
+    expect(pageMarkup(html, "migrations")).not.toContain(
+      'class="approval-code"',
+    );
+  });
+
+  it("asks the editor to copy exactly the button's value and says so when it has", () => {
+    const html = renderWorkspaceDocument(readySnapshot(), assets, "migrations");
+    const view = exerciseViewScript(html);
+    const button = view.copyControls.find(
+      (control) => control.dataset.copyValue === digest,
+    )!;
+    // A second button, as a page with an image or a recorded fingerprint has.
+    const other = new ViewControl({ copyValue: `sha256:${"c".repeat(64)}` });
+    other.textContent = "Copy";
+    view.copyControls.push(other);
+    const before = view.messages.length;
+    view.click(button);
+    expect(view.messages.slice(before)).toEqual([
+      { type: "copyValue", value: digest },
+    ]);
+    // Nothing says "Copied" until the editor reports that it wrote the clipboard.
+    expect(button.textContent).toBe("Copy");
+    expect(view.ids.get("#copy-status")!.textContent).toBe("");
+    view.receive({ type: "valueCopied", value: digest });
+    expect(button.textContent).toBe("Copied");
+    expect(other.textContent).toBe("Copy");
+    expect(view.ids.get("#copy-status")!.textContent).toBe(
+      "Copied the full value.",
+    );
+    // Copying another value hands the label back.
+    view.receive({ type: "valueCopied", value: other.dataset.copyValue });
+    expect(button.textContent).toBe("Copy");
+    expect(other.textContent).toBe("Copied");
+  });
+
+  describe("compared fingerprints", () => {
+    const compared = (second: string) => {
+      const snapshot = readySnapshot();
+      const target = snapshot.runtime!.targets![0]!;
+      const html = renderWorkspaceDocument(
+        {
+          ...snapshot,
+          runtime: {
+            ...snapshot.runtime!,
+            targets: [
+              { ...target, candidateSha256: digest },
+              { ...target, name: "publication", candidateSha256: second },
+            ],
+          },
+        },
+        assets,
+        "activity",
+      );
+      const view = exerciseViewScript(html, {}, false, undefined, [], true);
+      const row = view.ids
+        .get("#comparison-result")!
+        .children.find((child) =>
+          child.textContent.startsWith("Pending migrations fingerprint:"),
+        )!;
+      const buttons = row.children.flatMap((value) =>
+        value.children.filter((child) => child.dataset.copyValue),
+      );
+      return { view, row, buttons };
+    };
+
+    it("shows an equal fingerprint once, short, with a button that copies all of it", () => {
+      const { view, row, buttons } = compared(digest);
+      expect(row.textContent).toBe(
+        "Pending migrations fingerprint: equal — aaaaaaaaaaaa…Copy",
+      );
+      expect(buttons.map((button) => button.dataset.copyValue)).toEqual([
+        digest,
+      ]);
+      const before = view.messages.length;
+      view.click(buttons[0]!);
+      expect(view.messages.slice(before)).toEqual([
+        { type: "copyValue", value: digest },
+      ]);
+    });
+
+    it("shows two different fingerprints short, each with its own button", () => {
+      const other = "d".repeat(64);
+      const { row, buttons } = compared(other);
+      expect(row.textContent).toBe(
+        "Pending migrations fingerprint: different — aaaaaaaaaaaa…Copy / dddddddddddd…Copy",
+      );
+      expect(buttons.map((button) => button.dataset.copyValue)).toEqual([
+        digest,
+        other,
+      ]);
+      expect(row.textContent).not.toContain(digest);
+      expect(row.textContent).not.toContain(other);
+    });
   });
 });

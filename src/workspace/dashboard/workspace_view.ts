@@ -1,6 +1,15 @@
 import { renderWorkspaceController } from "./workspace_controller.js";
 import { countLabel, countUnit } from "../state/count_label.js";
 import {
+  COPY_STATUS_MARKUP,
+  copyableValueMarkup,
+  copyButtonMarkup,
+  glossaryNoteMarkup,
+  shortValue,
+  termMarkup,
+  type GlossaryTerm,
+} from "../state/glossary.js";
+import {
   verifiedRuntimeState,
   statusFor,
   journeyFor,
@@ -82,6 +91,7 @@ import {
   resolveWorkspaceViewScope,
   migrationReviewIdentity,
   workspaceExecutionState,
+  workspaceScopeSummary,
 } from "../state/workspace_view_state.js";
 import {
   coreConfigurationControls,
@@ -124,6 +134,51 @@ const WORKSPACE_PAGE_DETAILS: Readonly<
   activity: { label: "Activity & reports", glyph: "≋" },
 };
 
+/** The explained words each page uses, in the order its note lists them. */
+const PAGE_TERMS: Readonly<Record<WorkspacePage, readonly GlossaryTerm[]>> = {
+  overview: [
+    "baseline",
+    "sandbox",
+    "pendingMigrations",
+    "proof",
+    "target",
+    "displayProfile",
+    "core",
+  ],
+  setup: ["core", "baseline", "target", "privacyRules", "productionShaped"],
+  migrations: [
+    "pendingMigrations",
+    "approvalCode",
+    "fingerprint",
+    "baseline",
+    "sandbox",
+    "target",
+    "displayProfile",
+  ],
+  runtime: [
+    "environment",
+    "target",
+    "sandbox",
+    "verifiedRecord",
+    "baseline",
+    "approvalCode",
+    "fingerprint",
+    "displayProfile",
+  ],
+  "data-auth": ["baseline", "privacyRules", "fingerprint", "target"],
+  configuration: ["proof", "baseline", "sandbox", "core"],
+  activity: [
+    "stage",
+    "proof",
+    "pendingMigrations",
+    "approvalCode",
+    "fingerprint",
+    "baseline",
+    "sandbox",
+    "core",
+  ],
+};
+
 const escapeHtml = (value: string): string =>
   value
     .replaceAll("&", "&amp;")
@@ -142,11 +197,13 @@ const metric = (
   tone: StatusTone = "muted",
   identifier = false,
   sessionLabel = false,
+  copyValue?: string,
 ): string => `
   <article class="metric metric--${tone}${identifier ? " metric--identifier" : ""}">
     <div class="metric__top"><span>${escapeHtml(label)}</span><i aria-hidden="true"></i></div>
     <strong${sessionLabel ? " data-sandbox-session-label" : ""}>${escapeHtml(value)}</strong>
     <small>${escapeHtml(note)}</small>
+    ${copyValue ? copyButtonMarkup(copyValue, label.toLowerCase()) : ""}
   </article>`;
 
 const navigationItem = (
@@ -380,7 +437,7 @@ const nextStepMarkup = (
     }
     if (failed?.state === "changed")
       return `<p>${escapeHtml(failed.migration.filename)} changed since it failed in the last rehearsal. Review the pending migrations, then run the rehearsal again.</p>${actionGroup(navigationButton("migrations", "Review migrations"), availableActionButton(snapshot, assets, "runRehearsal", "Run rehearsal", "primary"))}`;
-    return `<p>Review the pending migration set before running it locally. A display profile does not change the complete reviewed plan.</p>${actionGroup(navigationButton("migrations", "Review migrations"), availableActionButton(snapshot, assets, "runRehearsal", "Run rehearsal", "primary"))}`;
+    return `<p>Review the pending migrations before you run them locally. A display profile changes only what you see; a rehearsal still runs every pending migration.</p>${actionGroup(navigationButton("migrations", "Review migrations"), availableActionButton(snapshot, assets, "runRehearsal", "Run rehearsal", "primary"))}`;
   }
   if (snapshot.candidates && verifiedRuntimeState(snapshot) !== "available") {
     const legacy = verifiedRuntimeState(snapshot) === "unknown";
@@ -420,9 +477,9 @@ const nextStepMarkup = (
     const execution = workspaceExecutionState(snapshot);
     return `<p>${
       execution.applicationMode === "database_only"
-        ? "Your sandbox is configured for database-only testing. Verify the database or inspect the reviewed migrations; no browser application is required."
-        : "Your database sandbox is prepared. Verify the database; application launch is optional and needs its own reviewed start command and readiness URL."
-    }${rehearseAgainNote}</p>${actionGroup(availableActionButton(snapshot, assets, "verify", "Verify database", "primary"), rehearseAgain, navigationButton("migrations", "Review migrations"), ...(execution.applicationMode === "incomplete" ? [navigationButton("configuration", "Review application launch")] : []))}`;
+        ? "Your sandbox is configured for database-only testing. Verify the sandbox or review its migrations; no browser application is required."
+        : "Your sandbox is prepared. Verify the sandbox; opening your app is optional and needs its own reviewed start command and readiness address."
+    }${rehearseAgainNote}</p>${actionGroup(availableActionButton(snapshot, assets, "verify", "Verify sandbox", "primary"), rehearseAgain, navigationButton("migrations", "Review migrations"), ...(execution.applicationMode === "incomplete" ? [navigationButton("configuration", "Review application launch")] : []))}`;
   }
   return `<p>Your project is ready. Open the sandbox for hands-on testing or review the detected project profile.${rehearseAgainNote}</p>${actionGroup(open, rehearseAgain, navigationButton("setup", "Project profile"))}`;
 };
@@ -436,7 +493,7 @@ const evidenceMarkup = (
   evidence: readonly { readonly source: string; readonly detail: string }[],
 ): string =>
   evidence.length === 0
-    ? '<p class="evidence-empty">No additional safe metadata was available.</p>'
+    ? '<p class="evidence-empty">No further details were available.</p>'
     : `<ul class="evidence-list">${evidence
         .map(
           ({ source, detail }) =>
@@ -466,7 +523,7 @@ const suggestedRow = (item: SuggestedDiscoveryItem): string => `
     </summary>
     <div class="profile-row__details">
       <p>${escapeHtml(item.review)}</p>
-      <h4>Evidence</h4>
+      <h4>What this is based on</h4>
       ${evidenceMarkup(item.evidence)}
     </div>
   </details>`;
@@ -508,7 +565,7 @@ const projectProfileMarkup = (snapshot: ProjectSnapshot): string => {
   return `
     <div class="source-banner">
       <span class="source-banner__icon" aria-hidden="true">✦</span>
-      <div><strong>${source === "core" ? "Complete project profile" : "Early project profile"}</strong><span>${source === "core" ? "Generated by Rehearsal core from safe, project-local metadata." : "Generated from a limited VS Code metadata scan. A discovery-capable Rehearsal release provides the complete profile."}</span></div>
+      <div><strong>${source === "core" ? "Complete project profile" : "Early project profile"}</strong><span>${source === "core" ? "Core put this together from this project's own files." : "A first look the extension made from this project's files. A Core release with project discovery gives the complete profile."}</span></div>
       <span class="pill">Read only</span>
     </div>
     <div class="profile-layout">
@@ -563,9 +620,9 @@ const candidateMarkup = (
 ): string => {
   const review = migrationReviewMarkup(snapshot, preferences);
   if (review !== null)
-    return `${review}<p class="control-note">Date filters compare version-identifier prefixes, not observed file creation times. Sorting changes this review view only.</p>`;
+    return `${review}<p class="control-note">Date filters use the date at the start of each migration's version number, not when its file was created. Sorting changes only this list.</p>`;
   if (!snapshot.candidates) {
-    return '<div class="empty-state">Migration candidates become available after setup is complete.</div>';
+    return '<div class="empty-state">Pending migrations appear here once setup is complete.</div>';
   }
   if (snapshot.candidates.files.length === 0) {
     return '<div class="empty-state empty-state--success"><strong>You’re all caught up.</strong><span>No migrations are waiting to be rehearsed.</span></div>';
@@ -587,9 +644,9 @@ const candidateMarkup = (
       <label><span>Find migrations</span><input id="migration-search" type="search" value="${escapeHtml(preferences.migrationQuery)}" placeholder="Name, version, or target" /></label>
       <label><span>Target</span><select id="migration-target">${targets.map((target) => `<option value="${escapeHtml(target)}"${preferences.selectedTarget === target ? " selected" : ""}>${escapeHtml(target === "all" ? "All targets" : target)}</option>`).join("")}</select></label>
       <label><span>Status</span><select id="migration-status"><option value="all"${preferences.migrationStatus === "all" ? " selected" : ""}>All statuses</option><option value="candidate"${preferences.migrationStatus === "candidate" ? " selected" : ""}>Waiting</option></select></label>
-      <label><span>Sort</span><select id="migration-sort"><option value="waiting"${preferences.migrationSort === "waiting" ? " selected" : ""}>Waiting first</option><option value="order"${preferences.migrationSort === "order" ? " selected" : ""}>Migration order</option><option value="name"${preferences.migrationSort === "name" ? " selected" : ""}>Name</option><option value="date"${preferences.migrationSort === "date" ? " selected" : ""}>Version prefix</option><option value="target"${preferences.migrationSort === "target" ? " selected" : ""}>Target</option></select></label>
+      <label><span>Sort</span><select id="migration-sort"><option value="waiting"${preferences.migrationSort === "waiting" ? " selected" : ""}>Waiting first</option><option value="order"${preferences.migrationSort === "order" ? " selected" : ""}>Migration order</option><option value="name"${preferences.migrationSort === "name" ? " selected" : ""}>Name</option><option value="date"${preferences.migrationSort === "date" ? " selected" : ""}>Version date</option><option value="target"${preferences.migrationSort === "target" ? " selected" : ""}>Target</option></select></label>
     </div>
-    <div class="migration-summary" role="status"><strong id="migration-visible-count">${snapshot.candidates.files.length}</strong> visible · <span id="migration-reviewed-count">0 reviewed</span> · <span>all migrations remain in the exact ordered candidate set</span></div>
+    <div class="migration-summary" role="status"><strong id="migration-visible-count">${snapshot.candidates.files.length}</strong> visible · <span id="migration-reviewed-count">0 reviewed</span> · <span>every pending migration still runs, in order</span></div>
     <ul class="migration-list" id="migration-list">${migrations
       .map((migration, index) => {
         // A plain filename carries no file digest, so it cannot be matched.
@@ -605,7 +662,7 @@ const candidateMarkup = (
       })
       .join("")}</ul>
     <div id="migration-filter-empty" class="empty-state" hidden><strong>No migrations match these filters.</strong><button id="clear-migration-filters" type="button" class="button button--secondary">Clear migration filters</button></div>
-    <p class="control-note">The checklist tracks your review only; it starts unchecked. Rehearsal still applies the complete dependency-safe ordered set shown by the digest. Version identifiers do not prove wall-clock creation dates.</p>
+    <p class="control-note">The checklist is for your own review and starts unchecked. Rehearsal still runs every pending migration, in order, under the approval code above. A version number doesn't prove when a file was created.</p>
   </div>`;
 };
 
@@ -614,8 +671,8 @@ const targetMarkup = (snapshot: ProjectSnapshot): string => {
   if (!targets || targets.length === 0) {
     const configured = snapshot.resources?.environments;
     if (configured?.length)
-      return `<div class="runtime-list" data-summary-list="targets">${configured.map((entry) => `<article class="runtime-row" data-display-target="${escapeHtml(entry.target)}" data-summary-row="targets" data-summary-target="${escapeHtml(entry.target)}"><span class="runtime-row__icon" aria-hidden="true">DB</span><span class="runtime-row__copy"><strong>${escapeHtml(entry.target)}</strong><small>${escapeHtml(entry.provider)} · verified receipt unavailable · ${entry.classification?.presence.state === "created" ? "created" : entry.classification?.presence.state === "not-created" ? "not created" : "creation unknown"}</small></span><span class="state-chip">${escapeHtml(entry.state)}</span></article>`).join("")}</div>${resourcePaginationMarkup("targets", "Database targets", "summary")}<p class="control-note">Configured resources are visible, but runtime verification is unavailable while Doctor needs attention. No running service or verified database was inferred.</p>`;
-    return '<div class="empty-state">No local runtime targets are available yet.</div>';
+      return `<div class="runtime-list" data-summary-list="targets">${configured.map((entry) => `<article class="runtime-row" data-display-target="${escapeHtml(entry.target)}" data-summary-row="targets" data-summary-target="${escapeHtml(entry.target)}"><span class="runtime-row__icon" aria-hidden="true">DB</span><span class="runtime-row__copy"><strong>${escapeHtml(entry.target)}</strong><small>${escapeHtml(entry.provider)} · no verified record · ${entry.classification?.presence.state === "created" ? "created" : entry.classification?.presence.state === "not-created" ? "not created" : "creation unknown"}</small></span><span class="state-chip">${escapeHtml(entry.state)}</span></article>`).join("")}</div>${resourcePaginationMarkup("targets", "Database targets", "summary")}<p class="control-note">These are the databases your settings name. Rehearsal can't verify them while Doctor has findings to fix, so nothing here means a database is running or verified.</p>`;
+    return '<div class="empty-state">No sandbox databases are available yet.</div>';
   }
   return `<div class="runtime-list" data-summary-list="targets">${targets
     .map(({ name, runtimeTarget, state, reason, verifiedRuntimeAvailable }) => {
@@ -625,10 +682,10 @@ const targetMarkup = (snapshot: ProjectSnapshot): string => {
       const presence =
         runtimeTarget === "sqlite"
           ? verifiedRuntimeAvailable === true
-            ? "owned file verified"
+            ? "sandbox file verified"
             : verifiedRuntimeAvailable === false
               ? "sandbox not created"
-              : "file ownership unknown"
+              : "sandbox file not checked"
           : classification?.presence.state === "created"
             ? "created"
             : classification?.presence.state === "not-created"
@@ -637,7 +694,7 @@ const targetMarkup = (snapshot: ProjectSnapshot): string => {
       return `
         <article class="runtime-row" data-display-target="${escapeHtml(name)}" data-summary-row="targets" data-summary-target="${escapeHtml(name)}">
           <span class="runtime-row__icon" aria-hidden="true">DB</span>
-          <span class="runtime-row__copy"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(runtimeTarget)}${reason ? ` · ${escapeHtml(reason.replaceAll("_", " "))}` : ""} · ${verifiedRuntimeAvailable === true ? "verified receipt available" : verifiedRuntimeAvailable === false ? "verified receipt unavailable" : "preparation unknown"} · ${presence}</small></span>
+          <span class="runtime-row__copy"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(runtimeTarget)}${reason ? ` · ${escapeHtml(reason.replaceAll("_", " "))}` : ""} · ${termMarkup("verifiedRecord", verifiedRuntimeAvailable === true ? "verified record saved" : verifiedRuntimeAvailable === false ? "no verified record" : "verified record unknown")} · ${presence}</small></span>
           <span class="state-chip">${escapeHtml(runtimeTarget === "sqlite" && state === "running" ? "file enabled" : runtimeTarget === "sqlite" && state === "stopped" ? "paused" : state)}</span>
         </article>`;
     })
@@ -657,15 +714,15 @@ const resourceInventoryMarkup = (
   const inventory = snapshot.resources;
   if (!inventory) {
     if (snapshot.databaseCapabilities?.engine.family === "sqlite")
-      return '<div class="empty-state">SQLite uses an owned project-local file. No container inventory is needed. Pausing preserves the file and does not close other applications’ connections.</div>';
-    return '<div class="empty-state">Update Rehearsal core to view owned containers and Docker capacity here.</div>';
+      return `<div class="empty-state">SQLite's sandbox is a file in this project, so there are no containers to list. Pausing keeps the file and doesn't close other apps' connections to it.</div>`;
+    return `<div class="empty-state">Update Core to see this project's containers and Docker's capacity here.</div>`;
   }
   const disk = inventory.engine.disk;
   return `<div class="resource-inventory">
     <div class="metrics-grid">
       ${metric("Docker resource inspection", inventory.engine.state === "running" ? "Available" : "Unavailable", inventory.engine.context ?? "Current Docker context")}
       ${metric("Disk used", disk ? `${disk.usedPercent}%` : "Unavailable", disk ? `${formatGiB(disk.availableBytes)} free of ${formatGiB(disk.totalBytes)}` : "This engine does not expose a portable measurement", disk && disk.usedPercent >= 80 ? "warning" : "muted")}
-      ${metric("Owned containers", formatCount(inventory.environments.reduce((total, entry) => total + entry.containerCount, 0)), `${formatCount(inventory.environments.reduce((total, entry) => total + entry.runningContainerCount, 0))} running`)}
+      ${metric("This project's containers", formatCount(inventory.environments.reduce((total, entry) => total + entry.containerCount, 0)), `${formatCount(inventory.environments.reduce((total, entry) => total + entry.runningContainerCount, 0))} running`)}
       ${metric("Cleanup review", formatCount(inventory.stale.stoppedCount), inventory.stale.stoppedCount ? "Stopped environments need an exact preview" : "Nothing stale in this project", inventory.stale.stoppedCount ? "warning" : "success")}
     </div>
     <div class="runtime-list" data-summary-list="resource-targets">${inventory.environments
@@ -674,7 +731,7 @@ const resourceInventoryMarkup = (
           entry,
         ) => `<article class="runtime-row" data-display-target="${escapeHtml(entry.target)}" data-summary-row="resource-targets" data-summary-target="${escapeHtml(entry.target)}">
           <span class="runtime-row__icon" aria-hidden="true">DB</span>
-          <span class="runtime-row__copy"><strong>${escapeHtml(entry.target)}</strong><small>${escapeHtml(entry.provider)} · ${entry.runningContainerCount}/${entry.containerCount} ${countUnit(entry.containerCount, "container")} running · ${countLabel(entry.volumeCount, "volume")}${entry.diskUsageBytes === null ? "" : ` · ${formatGiB(entry.diskUsageBytes)} retained`}${entry.cpuPercent === null ? "" : ` · ${entry.cpuPercent.toFixed(2)}% CPU`}${entry.memoryUsageBytes === null ? "" : ` · ${formatGiB(entry.memoryUsageBytes)} memory`} · stop/start preserves data; reviewed reset/run can replace data and volumes · restart ${escapeHtml(entry.restartPolicies.join(", ") || "not present")}${entry.lastActivityAt ? ` · last observable resource activity ${escapeHtml(entry.lastActivityAt)}` : ""}</small></span>
+          <span class="runtime-row__copy"><strong>${escapeHtml(entry.target)}</strong><small>${escapeHtml(entry.provider)} · ${entry.runningContainerCount}/${entry.containerCount} ${countUnit(entry.containerCount, "container")} running · ${countLabel(entry.volumeCount, "volume")}${entry.diskUsageBytes === null ? "" : ` · ${formatGiB(entry.diskUsageBytes)} kept on disk`}${entry.cpuPercent === null ? "" : ` · ${entry.cpuPercent.toFixed(2)}% CPU`}${entry.memoryUsageBytes === null ? "" : ` · ${formatGiB(entry.memoryUsageBytes)} memory`} · stopping and starting keep data; a reset or run you approve can replace it · restart policy: ${escapeHtml(entry.restartPolicies.join(", ") || "none")}${entry.lastActivityAt ? ` · last activity seen ${escapeHtml(entry.lastActivityAt)}` : ""}</small></span>
           <span class="state-chip">${escapeHtml(entry.state)}</span>
         </article>`,
       )
@@ -682,7 +739,7 @@ const resourceInventoryMarkup = (
         "",
       )}</div>${resourcePaginationMarkup("resource-targets", "Target resource summaries", "summary")}
     ${inventory.engine.resources.length ? `<dl class="facts-list">${inventory.engine.resources.map((entry) => `<div><dt>${escapeHtml(entry.type)}</dt><dd>${escapeHtml(entry.size ?? "Unknown size")}${entry.reclaimable ? ` · ${escapeHtml(entry.reclaimable)} reclaimable` : ""}</dd></div>`).join("")}</dl>` : ""}
-    <p class="control-note">Engine totals and shared images describe the whole Docker engine. Target and profile filters limit project-owned rows only; they never imply image ownership or a partial rehearsal. This is read-only evidence from Rehearsal core. Cleanup still requires its exact preview and confirmation.</p>
+    <p class="control-note">Engine totals and shared images cover the whole Docker engine. Target and profile filters narrow only this project's rows; they don't mean this project owns an image or that a rehearsal covers less. Core read these values without changing anything. Cleanup still shows an exact preview and asks you to confirm.</p>
     ${held ? '<p class="control-note">Environment controls return when the operation finishes and the project is checked again.</p>' : resourceManagerMarkup(inventory, preferences)}
   </div>`;
 };
@@ -700,7 +757,7 @@ const baselineVersionsMarkup = (
       (
         generation,
       ) => `<article class="version-row${generation.active ? " version-row--active" : ""}" data-summary-row="${listId}">
-        <span><strong>${escapeHtml(generation.active ? "Active baseline" : "Retained baseline")}</strong><code>${escapeHtml(generation.generationId)}</code><small>${escapeHtml(generation.createdAt ?? "Creation time unavailable")}</small></span>
+        <span><strong>${escapeHtml(generation.active ? "Active baseline" : "Earlier baseline")}</strong><code>${escapeHtml(generation.generationId)}</code><small>${escapeHtml(generation.createdAt ?? "Creation time unavailable")}</small></span>
         <span><b>${countLabel(generation.rowCount, "row")}</b><small>${countLabel(generation.tableCount, "table")} · ${countLabel(generation.storageAssetCount, "asset")}</small></span>
       </article>`,
     )
@@ -742,29 +799,42 @@ const configurationControlsMarkup = (
   const addressOrigin = preferences.applicationUrl
     ? "Your custom browser address"
     : activeOperation
-      ? "Enter the local address from the owning terminal"
+      ? "Enter the local address from the terminal that started the app"
       : snapshot.applicationUrl
-        ? "Saved & validated browser address"
+        ? "Saved and checked browser address"
         : sqlite
           ? "Optional application browser address; SQLite needs no database port"
           : "Suggested example — choose your application's address";
   const commandOrigin = snapshot.configuration
-    ? "Saved & validated"
+    ? "Saved and checked"
     : "Suggested — review the project script before saving";
   return `<form id="configuration-controls" class="configuration-controls">
     <div class="form-grid">
-      <label><span>Application URL${sqlite ? " (optional)" : ""}</span><input name="applicationUrl" type="url" value="${escapeHtml(applicationUrl)}"${sqlite ? "" : " required"} /><small>${escapeHtml(addressOrigin)} · HTTP(S) loopback only. Does not change the readiness endpoint or provider callback.</small></label>
-      ${sqlite ? '<p class="control-note">SQLite baseline generations are retained. Baseline pruning is not available for this target.</p>' : `<label><span>Baseline versions to retain</span><input name="retainBaselineGenerations" type="number" value="${snapshot.configuration?.cleanup?.retainBaselineGenerations ?? 2}" min="1" max="100" /><small>The active baseline is always protected.</small></label>`}
-      <label><span>Application start command</span><input name="startCommand" type="text" value="${escapeHtml(startCommand)}" /><small>${escapeHtml(commandOrigin)}. Stored only after an exact diff and confirmation.</small></label>
-      <label><span>Application proof command</span><input name="proofCommand" type="text" value="${escapeHtml(proofCommand)}" /><small>${escapeHtml(commandOrigin)}. Choose the project-owned proof for migration behavior.</small></label>
+      <label><span>Application URL${sqlite ? " (optional)" : ""}</span><input name="applicationUrl" type="url" value="${escapeHtml(applicationUrl)}"${sqlite ? "" : " required"} /><small>${escapeHtml(addressOrigin)} · local http or https addresses only. This doesn't change the readiness address or a sign-in provider's callback.</small></label>
+      ${sqlite ? `<p class="control-note">SQLite keeps every baseline version. Removing old ones isn't available for this target.</p>` : `<label><span>Baseline versions to keep</span><input name="retainBaselineGenerations" type="number" value="${snapshot.configuration?.cleanup?.retainBaselineGenerations ?? 2}" min="1" max="100" /><small>The active baseline is always kept.</small></label>`}
+      <label><span>Application start command</span><input name="startCommand" type="text" value="${escapeHtml(startCommand)}" /><small>${escapeHtml(commandOrigin)}. A change is saved only after you review the exact difference and confirm.</small></label>
+      <label><span>Application proof command</span><input name="proofCommand" type="text" value="${escapeHtml(proofCommand)}" /><small>${escapeHtml(commandOrigin)}. Use your project's own test command as the proof.</small></label>
       <label><span>After a rehearsal run</span><select name="runPersistence"><option value="keep-until-stop"${snapshot.lifecycle?.run === "keep-until-stop" ? " selected" : ""}>${sqlite ? "Keep sandbox file enabled" : "Keep environment running"}</option><option value="stop-after-run"${snapshot.lifecycle?.run === "stop-after-run" ? " selected" : ""}>${sqlite ? "Pause after proof" : "Stop after proof"}</option></select></label>
-      <label><span>When the application closes</span><select name="openPersistence"><option value="keep-until-stop"${snapshot.lifecycle?.open === "keep-until-stop" ? " selected" : ""}>${sqlite ? "Keep sandbox file enabled" : "Keep database running"}</option><option value="stop-on-application-exit"${snapshot.lifecycle?.open === "stop-on-application-exit" ? " selected" : ""}>${sqlite ? "Pause sandbox file" : "Stop database runtime"}</option></select></label>
+      <label><span>When the application closes</span><select name="openPersistence"><option value="keep-until-stop"${snapshot.lifecycle?.open === "keep-until-stop" ? " selected" : ""}>${sqlite ? "Keep sandbox file enabled" : "Keep database running"}</option><option value="stop-on-application-exit"${snapshot.lifecycle?.open === "stop-on-application-exit" ? " selected" : ""}>${sqlite ? "Pause sandbox file" : "Stop the database"}</option></select></label>
     </div>
-    <div class="action-group"><button class="button button--primary" type="submit">Review exact configuration diff</button><button class="button button--secondary" type="reset">Restore form values</button></div>
-    <p class="control-note">Readiness endpoint: ${snapshot.configuration?.application.readinessUrl ? `<code>${escapeHtml(snapshot.configuration.application.readinessUrl)}</code> · saved & validated` : "not configured"}. Change it separately in the structured settings or source view. Authentication return paths and provider-console registration require their own review.</p>
-    <p class="control-note">Only changed form values are proposed. Nothing is written until you inspect the diff and explicitly approve it. Unsupported or expression-based fields fail closed.</p>
+    <div class="action-group"><button class="button button--primary" type="submit">Review changes</button><button class="button button--secondary" type="reset">Restore form values</button></div>
+    <p class="control-note">Readiness address: ${snapshot.configuration?.application.readinessUrl ? `<code>${escapeHtml(snapshot.configuration.application.readinessUrl)}</code> · saved and checked` : "not set"}. Change it under All supported settings below or in the settings file. Sign-in return paths and what you register with a sign-in provider need their own review.</p>
+    <p class="control-note">Only the values you change are proposed. Nothing is written until you review the difference and approve it. A setting written as code, or one this form doesn't support, is refused here, not guessed at; use Open configuration to edit it yourself.</p>
   </form>`;
 };
+
+/** Plain words for what discovery knows about the settings file or one setting. */
+const CONFIGURATION_STATE_LABELS: Readonly<Record<string, string>> = {
+  missing: "not found",
+  present_unvalidated: "found, not checked here",
+  ambiguous: "more than one found",
+  suggested: "suggested",
+  decision_required: "your decision",
+  not_detected: "not found",
+};
+
+const configurationStateLabel = (state: string): string =>
+  CONFIGURATION_STATE_LABELS[state] ?? state.replaceAll("_", " ");
 
 const configurationMarkup = (
   profile: ProjectDiscoveryData,
@@ -792,7 +862,7 @@ const configurationMarkup = (
     ],
   ]);
   return `
-  ${sqlite ? '<p class="control-note">The SQLite target is confirmed by Core’s capability report. Discovery suggestions remain unvalidated.</p>' : ""}
+  ${sqlite ? `<p class="control-note">Core confirms this project uses SQLite. The suggestions below haven't been checked yet.</p>` : ""}
   <div class="configuration-table" role="list" aria-label="Proposed Rehearsal configuration">
     ${sqlite ? '<div class="configuration-row" role="listitem"><span><code>runtime.target</code><small>sqlite</small></span><strong class="field-state field-state--present_unvalidated">configured target</strong></div>' : ""}
     ${profile.configuration.fields
@@ -808,8 +878,8 @@ const configurationMarkup = (
         const isValidated = Boolean(current);
         return `
           <div class="configuration-row" role="listitem">
-            <span><code>${escapeHtml(field.path)}</code><small>${isValidated ? escapeHtml(current!) : field.value === undefined ? "No safe value detected" : discoveryValue(field.value)}</small></span>
-            <strong class="field-state field-state--${isValidated ? "present_unvalidated" : escapeHtml(field.status)}">${isValidated ? "saved & validated" : escapeHtml(field.status.replaceAll("_", " "))}</strong>
+            <span><code>${escapeHtml(field.path)}</code><small>${isValidated ? escapeHtml(current!) : field.value === undefined ? "No value found" : discoveryValue(field.value)}</small></span>
+            <strong class="field-state field-state--${isValidated ? "present_unvalidated" : escapeHtml(field.status)}">${isValidated ? "saved and checked" : escapeHtml(configurationStateLabel(field.status))}</strong>
           </div>`;
       })
       .join("")}
@@ -935,6 +1005,12 @@ export const renderWorkspaceDocument = (
   const profile = snapshot.discovery?.profile;
   const safeName = escapeHtml(snapshot.workspaceName);
   const candidateCount = snapshot.candidates?.count;
+  // The review list shows the approval code itself, so the heading shows it
+  // only when there is no list: the page carries the code once.
+  const headingApprovalCode =
+    snapshot.candidates && !snapshot.migrationReview
+      ? `<span class="approval-code">${termMarkup("approvalCode")} ${copyableValueMarkup(snapshot.candidates.digest, "approval code")}</span>`
+      : "";
   const targetCount = configuredTargets.length || undefined;
   // Held targets keep their count while an operation pauses inspection.
   const environmentTargetCount = held
@@ -1068,8 +1144,8 @@ export const renderWorkspaceDocument = (
                   ? "Inspection did not reach this check"
                   : "Run the project check to continue"
               : sqlite
-                ? "Owned-file readiness; application connections are separate"
-                : `${formatCount(targetCount)} local target${targetCount === 1 ? "" : "s"} · database lifecycle, not command progress`,
+                ? "The sandbox file's state; app connections are separate"
+                : `${formatCount(targetCount)} local target${targetCount === 1 ? "" : "s"} · the database's state, not a command's`,
             snapshot.runtime?.state === "running"
               ? "active"
               : isLoading
@@ -1115,7 +1191,7 @@ export const renderWorkspaceDocument = (
                 : comparisons.length === 0
                   ? "No reviewed environment or baseline evidence is available to compare. Review project setup, then refresh. Missing evidence is not equal or verified."
                   : comparisons.length === 1
-                    ? "Only one reviewed environment or baseline is available. Comparison needs two distinct entries. Inspect another configured target or retained baseline, then refresh."
+                    ? "Only one reviewed environment or baseline is available. Comparison needs two distinct entries. Inspect another configured target or earlier baseline, then refresh."
                     : null;
   const comparisonOptions = (selected: number) =>
     comparisons
@@ -1188,6 +1264,7 @@ export const renderWorkspaceDocument = (
       </aside>
 
       <main id="main-content" class="main-content">
+        ${COPY_STATUS_MARKUP}
         <div id="inspection-draft-notice" class="source-banner source-banner--warning" role="status" hidden><span>Inspection updated. Your unsaved form values are preserved; review them or discard them to refresh the displayed evidence.</span><button id="discard-form-drafts" type="button" class="button button--secondary">Discard form edits and refresh</button></div>
         <header class="topbar">
           <div class="breadcrumbs"><span>Rehearsal</span><b>/</b><strong>${safeName}</strong></div>
@@ -1232,9 +1309,10 @@ export const renderWorkspaceDocument = (
             <article class="journey-card">
               <div class="card-heading"><span><small>Workflow</small><strong>From setup to proof</strong></span></div>
               ${journeyMarkup(guidanceSnapshot)}
-              <p class="control-note">Command results and CLI proof are recorded history, not verification of changed configuration or migrations. A database can keep running after its command completes.</p>
+              <p class="control-note">Command results and proof are records of past runs. They don't check settings or migrations you've changed since. A database can keep running after its command ends.</p>
             </article>
           </div>
+          ${glossaryNoteMarkup(PAGE_TERMS["overview"])}
         </section>
 
         <section id="setup" class="workspace-page${activePage === "setup" ? " workspace-page--active" : ""}"${activePage === "setup" ? "" : " hidden"}>
@@ -1242,17 +1320,18 @@ export const renderWorkspaceDocument = (
           ${snapshot.availability === "not_ready" || configurationMissing(snapshot) ? actionGroup(actionButton(assets, "guidedSetup", "Open guided setup", "primary"), actionButton(assets, "doctor", "Run Doctor")) : ""}
           ${readinessMarkup(snapshot)}
           ${projectProfileMarkup(snapshot)}
+          ${glossaryNoteMarkup(PAGE_TERMS["setup"])}
         </section>
 
         <section id="migrations" class="workspace-page${activePage === "migrations" ? " workspace-page--active" : ""}"${activePage === "migrations" ? "" : " hidden"}>
-          ${pageHeader("MIGRATIONS", "Review the exact change set", "See what will be applied before anything touches the disposable runtime.")}
+          ${pageHeader("MIGRATIONS", "Review what will run", "See which migrations a rehearsal applies before anything touches the sandbox.")}
           <div class="two-column">
             <article class="surface surface--large">
-              <div class="surface-heading"><span><small>Candidate set</small><h2>${candidateCount === 1 ? "1 migration waiting" : `${formatCount(candidateCount)} migrations waiting`}</h2></span>${snapshot.candidates ? `<code title="Full candidate digest">${escapeHtml(snapshot.candidates.digest.slice(0, 12))}</code>` : ""}</div>
-              <p class="control-note" data-scope-summary role="status">${escapeHtml(viewScope.warning ?? `Displaying ${viewScope.targets.length} of ${configuredTargets.length} ${countUnit(configuredTargets.length, "target")}. Profiles and filters never change the complete approval digest.`)}</p>${actionGroup(navigationButton("runtime", "Change display profile"))}
+              <div class="surface-heading"><span><small>${termMarkup("pendingMigrations")}</small><h2>${candidateCount === 1 ? "1 migration waiting" : `${formatCount(candidateCount)} migrations waiting`}</h2></span>${headingApprovalCode}</div>
+              <p class="control-note" data-scope-summary role="status">${escapeHtml(workspaceScopeSummary(viewScope, configuredTargets.length))}</p>${actionGroup(navigationButton("runtime", "Change display profile"))}
               ${candidateMarkup(snapshot, preferences)}
               ${snapshot.candidates?.count === 0 && appliedToSandbox > 0 ? `<p class="control-note">The sandbox already has all ${formatCount(appliedToSandbox)} migration${appliedToSandbox === 1 ? "" : "s"} after the baseline. Reset and rehearse restores the baseline and applies ${appliedToSandbox === 1 ? "it" : "them"} again.</p>` : ""}
-              ${snapshot.candidates ? actionGroup(permittedAction("reviewPlan", "Review exact plan"), ...(snapshot.candidates.count > 0 ? [permittedAction("runRehearsal", "Run rehearsal", "primary"), permittedAction("migrate", "Apply without reset")] : appliedToSandbox > 0 ? [permittedAction("runRehearsal", `Reset and rehearse all ${appliedToSandbox}`, "primary")] : verifiedRuntimeState(snapshot) === "available" ? [] : [permittedAction("runRehearsal", "Create sandbox", "primary")])) : ""}
+              ${snapshot.candidates ? actionGroup(permittedAction("reviewPlan", "Review plan"), ...(snapshot.candidates.count > 0 ? [permittedAction("runRehearsal", "Run rehearsal", "primary"), permittedAction("migrate", "Apply without reset")] : appliedToSandbox > 0 ? [permittedAction("runRehearsal", `Reset and rehearse all ${appliedToSandbox}`, "primary")] : verifiedRuntimeState(snapshot) === "available" ? [] : [permittedAction("runRehearsal", "Create sandbox", "primary")])) : ""}
             </article>
             <article class="surface">
               <div class="surface-heading"><span><small>Verified baseline</small><h2>${snapshot.baseline ? "Ready" : "Not available"}</h2></span></div>
@@ -1264,6 +1343,7 @@ export const renderWorkspaceDocument = (
               </dl>
             </article>
           </div>
+          ${glossaryNoteMarkup(PAGE_TERMS["migrations"])}
         </section>
 
         <section id="runtime" class="workspace-page${activePage === "runtime" ? " workspace-page--active" : ""}"${activePage === "runtime" ? "" : " hidden"}>
@@ -1276,12 +1356,12 @@ export const renderWorkspaceDocument = (
                 <label><span>View target</span><select id="environment-target"><option value="all"${preferences.selectedTarget === "all" ? " selected" : ""}>All configured targets</option>${configuredTargets.map((name) => `<option value="${escapeHtml(name)}"${preferences.selectedTarget === name ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select></label>
                 <label><span>View profile</span><select id="workspace-profile"><option value="full"${preferences.profile === "full" ? " selected" : ""}>Full project</option><option value="primary"${preferences.profile === "primary" ? " selected" : ""}>Primary target</option><option value="minimal"${preferences.profile === "minimal" ? " selected" : ""}>Project-owned resources</option>${(snapshot.configurationMetadata?.profiles ?? []).map((profile) => `<option value="${escapeHtml(`named:${profile.name}`)}"${preferences.profile === `named:${profile.name}` ? " selected" : ""}>${escapeHtml(profile.name)}</option>`).join("")}</select></label>
               </div>
-              <p class="control-note">Selecting a view never changes data. Use each environment's explicitly target-scoped controls for start, stop, and discard; full rehearsals retain the complete reviewed dependency plan.</p>
-              <p id="workspace-scope-summary" class="control-note" role="status">${escapeHtml(viewScope.warning ?? `Showing ${viewScope.targets.length} of ${configuredTargets.length} configured ${countUnit(configuredTargets.length, "target")}. Display only; project operations retain all targets.`)}</p>
+              <p class="control-note">Choosing a view never changes data. Each environment's own Start, Stop and Review discard buttons act on that one database; a full rehearsal still covers every target.</p>
+              <p id="workspace-scope-summary" class="control-note" role="status">${escapeHtml(workspaceScopeSummary(viewScope, configuredTargets.length))}</p>
               ${namedProfileControls(snapshot)}
               ${operationHold && !environmentView.runtime && !environmentView.resources?.environments.length ? '<div class="empty-state">Database targets are checked again when the operation finishes.</div>' : targetMarkup(environmentView)}
-              ${snapshot.availability === "ready" ? (verifiedRuntimeState(snapshot) === "available" ? actionGroup(permittedAction("openSandbox", "Open sandbox", "primary"), permittedAction("startRuntime", "Start all targets"), permittedAction("verify", "Verify project"), permittedAction("stopRuntime", "Stop project services")) : actionGroup(permittedAction("runRehearsal", "Create sandbox", "primary"), permittedAction("cleanupPreview", "Inspect local resources"))) : ""}
-              ${verifiedRuntimeState(snapshot) === "available" && workspaceExecutionState(snapshot).applicationMode === "database_only" ? '<p class="control-note">Database-only testing is configured. A browser application and HTTP readiness endpoint are not required for the CLI proof.</p>' : ""}
+              ${snapshot.availability === "ready" ? (verifiedRuntimeState(snapshot) === "available" ? actionGroup(permittedAction("openSandbox", "Open sandbox", "primary"), permittedAction("startRuntime", "Start all targets"), permittedAction("verify", "Verify sandbox"), permittedAction("stopRuntime", "Stop project services")) : actionGroup(permittedAction("runRehearsal", "Create sandbox", "primary"), permittedAction("cleanupPreview", "Inspect local resources"))) : ""}
+              ${verifiedRuntimeState(snapshot) === "available" && workspaceExecutionState(snapshot).applicationMode === "database_only" ? `<p class="control-note">This project tests the database only. The proof doesn't need a browser app or a readiness address.</p>` : ""}
             </article>
             <article class="surface">
               <div class="surface-heading"><span><small>Application</small><h2>Local connection</h2></span></div>
@@ -1290,86 +1370,90 @@ export const renderWorkspaceDocument = (
                 <div><dt>Activity</dt><dd>${escapeHtml(snapshot.activity?.state ?? "Unavailable")}</dd></div>
                 <div><dt>Package</dt><dd>${escapeHtml(snapshot.packageLocation ?? "Not installed")}</dd></div>
               </dl>
-              <div class="endpoint-editor"><label><span>Open a local address</span><input id="application-url" type="url" value="${escapeHtml(localApplicationUrl)}" /></label><button id="open-custom-application" class="button button--primary" type="button">Open address</button><small>Only HTTP(S) localhost and loopback addresses are accepted.</small></div>
+              <div class="endpoint-editor"><label><span>Open a local address</span><input id="application-url" type="url" value="${escapeHtml(localApplicationUrl)}" /></label><button id="open-custom-application" class="button button--primary" type="button">Open address</button><small>Only local http or https addresses are accepted, such as localhost.</small></div>
               ${!activeOperation && snapshot.applicationUrl ? actionGroup(permittedAction("openApplication", "Open application", "primary"), permittedAction("identityConnect", "Connect account")) : ""}
             </article>
           </div>
-          ${snapshot.availability === "ready" && verifiedRuntimeState(snapshot) === "available" ? `<article class="danger-zone"><div><small>Sandbox maintenance</small><h2>Reset or remove disposable resources</h2><p>These actions remain scoped to the whole project and require confirmation. A display filter never narrows deletion.</p></div>${actionGroup(permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("reset", "Reset sandbox", "danger"), permittedAction("discardRuntime", "Discard runtime", "danger"))}</article>` : ""}
+          ${snapshot.availability === "ready" && verifiedRuntimeState(snapshot) === "available" ? `<article class="danger-zone"><div><small>Sandbox maintenance</small><h2>Reset or remove this project's sandbox</h2><p>These act on the whole project and ask you to confirm first. Filtering the view never narrows what gets deleted.</p></div>${actionGroup(permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("reset", "Reset sandbox", "danger"), permittedAction("discardRuntime", "Discard sandbox", "danger"))}</article>` : ""}
           <article class="surface environment-resources">
             <div class="surface-heading"><span><small>Local resources</small><h2>Capacity and ownership</h2></span><span class="state-chip">preview first</span></div>
               ${engineLifecycleMarkup(snapshot, assets.actionUris.shutdownVm, false, assets.engineShutdownState, editorOperation)}
               ${operationHold && !environmentView.resources ? '<div class="empty-state">Containers and Docker capacity are checked again when the operation finishes.</div>' : resourceInventoryMarkup(environmentView, preferences, held !== undefined)}
             ${actionGroup(actionButton(assets, "refresh", "Refresh inventory"), permittedAction("cleanupPreview", "Preview safe cleanup"), ...(snapshot.configurationMetadata ? ['<button id="review-stale-stop" type="button" class="button button--secondary">Review long-running environments</button>'] : []))}
-            ${snapshot.configurationMetadata ? '<p class="control-note">Uses your configured stale cutoff. Age is not proof of inactivity; exact reviewed stop retains all data and the shared engine.</p>' : ""}
+            ${snapshot.configurationMetadata ? `<p class="control-note">This uses the time limit in your settings. An old environment isn't proof nobody is using it; a stop you review keeps all data and leaves the shared engine running.</p>` : ""}
           </article>
           <article class="surface environment-versions">
-            <div class="surface-heading"><span><small>Environment versions</small><h2>Retained verified baselines</h2></span><span class="state-chip">${formatCount(environmentView.baseline?.generations?.length)} ${environmentView.baseline?.generations?.length === 1 ? "version" : "versions"}</span></div>
+            <div class="surface-heading"><span><small>Baseline versions</small><h2>Baselines kept on this computer</h2></span><span class="state-chip">${formatCount(environmentView.baseline?.generations?.length)} ${environmentView.baseline?.generations?.length === 1 ? "version" : "versions"}</span></div>
             ${operationHold && !environmentView.baseline?.generations?.length ? '<div class="empty-state">Baseline versions are checked again when the operation finishes.</div>' : baselineVersionsMarkup(environmentView)}
           </article>
+          ${glossaryNoteMarkup(PAGE_TERMS["runtime"])}
         </section>
 
         <section id="data-auth" class="workspace-page${activePage === "data-auth" ? " workspace-page--active" : ""}"${activePage === "data-auth" ? "" : " hidden"}>
-          ${pageHeader("DATA & AUTH", "Keep copied data useful and identities safe", "Review aggregate baseline shape, privacy decisions, Storage evidence, and local authentication providers without exposing private values.")}
+          ${pageHeader("DATA & AUTH", "Keep sample data useful and sign-ins safe", "See totals for your sample data, your privacy rules, Storage and sign-in setup. Private values are never shown.")}
           <div class="two-column">
             <article class="surface surface--large">
-              <div class="surface-heading"><span><small>Baseline evidence</small><h2>${snapshot.baseline ? `${countLabel(snapshot.baseline.rowCount, "row")} across ${countLabel(snapshot.baseline.tableCount, "table")}` : "Unavailable"}</h2></span><span class="state-chip">${escapeHtml(snapshot.baseline?.verification.replaceAll("_", " ") ?? "not verified")}</span></div>
+              <div class="surface-heading"><span><small>${termMarkup("baseline")}</small><h2>${snapshot.baseline ? `${countLabel(snapshot.baseline.rowCount, "row")} across ${countLabel(snapshot.baseline.tableCount, "table")}` : "Unavailable"}</h2></span><span class="state-chip">${escapeHtml(snapshot.baseline?.verification.replaceAll("_", " ") ?? "not verified")}</span></div>
               ${baselineVersionsMarkup(snapshot, "baseline-evidence")}
               ${renderBaselineScopeReview(snapshot)}
               ${renderBaselineShapeEvidence(snapshot.baseline?.shape)}
             </article>
             <article class="surface">
               <div class="surface-heading"><span><small>Your decisions</small><h2>Privacy scope</h2></span></div>
-              ${snapshot.discovery ? profileGroup("Review required", "Rehearsal never decides what production-shaped data may be copied.", "decision", snapshot.discovery.profile.decisions.map(decisionRow)) : '<div class="empty-state">Privacy decisions are unavailable.</div>'}
+              ${snapshot.discovery ? profileGroup("Review required", "Rehearsal never decides whether data copied from production may be used.", "decision", snapshot.discovery.profile.decisions.map(decisionRow)) : '<div class="empty-state">Privacy decisions are unavailable.</div>'}
             </article>
           </div>
           <article class="surface auth-surface"><div class="surface-heading"><span><small>Authentication</small><h2>Reusable local provider setup</h2></span>${snapshot.environment?.authenticationProviders.length ? '<span class="state-chip">configured</span>' : '<span class="state-chip">review needed</span>'}</div>${renderAuthenticationReview(snapshot)}${actionGroup(permittedAction("identityConnect", "Connect signed-in account", "primary"), permittedAction("openConfig", "Review provider configuration"))}</article>
+          ${glossaryNoteMarkup(PAGE_TERMS["data-auth"])}
         </section>
 
         <section id="configuration" class="workspace-page${activePage === "configuration" ? " workspace-page--active" : ""}"${activePage === "configuration" ? "" : " hidden"}>
-          ${pageHeader("CONFIGURATION", "Review before Rehearsal writes", "See which fields are settled, suggested, or waiting for your decision.")}
+          ${pageHeader("CONFIGURATION", "Review before Rehearsal writes", "See which settings are saved, suggested or waiting for your decision.")}
           <div class="source-banner source-banner--warning">
             <span class="source-banner__icon" aria-hidden="true">!</span>
             <div><strong>No changes have been made.</strong><span>Use guided setup to review Rehearsal's exact plan and approve any project-file changes.</span></div>
             <span class="pill">Safe preview</span>
           </div>
           <article class="surface configuration-surface">
-            <div class="surface-heading"><span><small>Active configuration</small><h2>${escapeHtml(profile?.configuration.activePath ?? snapshot.configPath ?? "Not detected")}</h2></span><span class="state-chip">${escapeHtml(profile?.configuration.state.replaceAll("_", " ") ?? "unavailable")}</span></div>
+            <div class="surface-heading"><span><small>Active configuration</small><h2>${escapeHtml(profile?.configuration.activePath ?? snapshot.configPath ?? "Not detected")}</h2></span><span class="state-chip">${escapeHtml(profile ? configurationStateLabel(profile.configuration.state) : "unavailable")}</span></div>
             ${profile ? configurationMarkup(profile, snapshot) : '<div class="empty-state">Configuration suggestions are not available yet.</div>'}
             ${snapshot.configPath ? configurationControlsMarkup(snapshot, preferences) : ""}
             ${coreConfigurationControls(snapshot)}
             ${actionGroup(...(snapshot.configPath ? [actionButton(assets, "openConfig", "Open configuration", "primary")] : []), ...(snapshot.version && snapshot.availability !== "package_outdated" ? [actionButton(assets, "guidedSetup", "Open guided setup")] : []))}
           </article>
+          ${glossaryNoteMarkup(PAGE_TERMS["configuration"])}
         </section>
 
         <section id="activity" class="workspace-page${activePage === "activity" ? " workspace-page--active" : ""}"${activePage === "activity" ? "" : " hidden"}>
-          ${pageHeader("ACTIVITY & REPORTS", "Evidence you can understand and share", "See the current operation, preview safe commands, compare retained baselines, and export a redacted verification report.")}
+          ${pageHeader("ACTIVITY & REPORTS", "Results you can read and share", "Follow the running command, compare baselines and export a report with private details left out.")}
           ${activityHistory.some(({ outcome }) => outcome === "running") ? actionGroup(actionButton(assets, "cancelOwnedOperation", "Cancel editor-started operation", "danger")) : ""}
           <div id="operation-progress" tabindex="-1">${renderOperationProgress(snapshot)}</div>
           <div class="metrics-grid">
             ${metric("Activity", snapshot.activity?.state ?? "Unavailable", activityNote, activityTone)}
             ${metric("Core", snapshot.version ?? "Not installed", snapshot.compatibility?.state ?? "Compatibility unknown", "muted", true)}
             ${metric("Baseline versions", formatCount(snapshot.baseline?.generations?.length), snapshot.baseline?.generationId ?? "Unavailable")}
-            ${metric("Candidate digest", snapshot.candidates?.digest.slice(0, 12) ?? "Unavailable", countLabel(snapshot.candidates?.count, "migration"), "muted", true)}
+            ${metric("Approval code", snapshot.candidates ? shortValue(snapshot.candidates.digest) : "Unavailable", countLabel(snapshot.candidates?.count, "pending migration"), "muted", true, false, snapshot.candidates?.digest)}
           </div>
           <div class="two-column">
             <article class="surface surface--large">
-              <div class="surface-heading"><span><small>Environment comparison</small><h2>Compare retained baseline evidence</h2></span></div>
+              <div class="surface-heading"><span><small>Compare</small><h2>Compare baselines and environments</h2></span></div>
               <div class="comparison-controls"><label><span>First environment or baseline</span><select id="compare-left" aria-describedby="comparison-result"${comparisonNotice ? " disabled" : ""}>${comparisonOptions(0)}</select></label><label><span>Second environment or baseline</span><select id="compare-right" aria-describedby="comparison-result"${comparisonNotice ? " disabled" : ""}>${comparisonOptions(comparisons.length > 1 ? 1 : 0)}</select></label></div>
-              <div id="comparison-result" class="comparison-result" role="status">${escapeHtml(comparisonNotice ?? "Choose two distinct entries to compare their aggregate evidence.")}</div>
+              <div id="comparison-result" class="comparison-result" role="status">${escapeHtml(comparisonNotice ?? "Choose two different entries to compare their totals.")}</div>
               ${comparisonNotice ? actionGroup(navigationButton("setup", "Review project setup"), actionButton(assets, "refresh", "Refresh comparison evidence"), actionButton(assets, "showOutput", "Open comparison diagnostics")) : ""}
             </article>
             <article class="surface">
-              <div class="surface-heading"><span><small>Export</small><h2>Privacy-safe verification report</h2></span></div>
-              <p class="surface-copy">Reports include versions, digests, aggregate counts, completed checks, and explicit limitations. They never include credentials or database rows.</p>
+              <div class="surface-heading"><span><small>Export</small><h2>Report without private details</h2></span></div>
+              <p class="surface-copy">Reports include versions, fingerprints, totals, completed checks and what wasn't checked. They never include credentials or database rows.</p>
               <div class="action-group"><button class="button button--primary" type="button" data-export-format="markdown">Export Markdown</button><button class="button button--secondary" type="button" data-export-format="json">Export JSON</button></div>
             </article>
           </div>
-          <article class="surface"><div class="surface-heading"><span><small>Safe command center</small><h2>Run only documented Rehearsal operations</h2></span></div><p class="surface-copy">Every operation uses a fixed public command, project-scoped working directory, Rehearsal lock, and core-owned confirmation. There is no unrestricted shell box.</p>${actionGroup(permittedAction("reviewPlan", "Review plan"), permittedAction("doctor", "Run Doctor"), permittedAction("verify", "Verify runtime"), permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("supportReport", "Support report"))}</article>
-          <article class="surface activity-history"><div class="surface-heading"><span><small>Recent editor actions</small><h2>Project-local operation history</h2></span><span class="state-chip">${countLabel(activityHistory.length, "entry", "entries")}</span></div>${activityHistory.length ? `<ol>${activityHistory.map((entry) => `<li><span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.startedAt)}</small></span><span class="state-chip">${escapeHtml(entry.outcome)}${entry.exitCode === null ? "" : ` · ${entry.exitCode}`}</span></li>`).join("")}</ol>` : '<div class="empty-state">No Rehearsal operations have been started from this extension yet.</div>'}${actionGroup('<button id="reset-local-state" class="button button--secondary" type="button">Reset saved editor state</button>')}</article>
+          <article class="surface"><div class="surface-heading"><span><small>Commands</small><h2>Run Rehearsal's own commands</h2></span></div><p class="surface-copy">Each button runs one fixed Rehearsal command in this project's folder, under Rehearsal's lock, and Core asks you to confirm anything that changes data. There is nowhere to type a command of your own.</p>${actionGroup(permittedAction("reviewPlan", "Review plan"), permittedAction("doctor", "Run Doctor"), permittedAction("verify", "Verify sandbox"), permittedAction("cleanupPreview", "Preview cleanup"), permittedAction("supportReport", "Support report"))}</article>
+          <article class="surface activity-history"><div class="surface-heading"><span><small>Started from this window</small><h2>Commands you ran from the dashboard</h2></span><span class="state-chip">${countLabel(activityHistory.length, "entry", "entries")}</span></div>${activityHistory.length ? `<ol>${activityHistory.map((entry) => `<li><span><strong>${escapeHtml(entry.label)}</strong><small>${escapeHtml(entry.startedAt)}</small></span><span class="state-chip">${escapeHtml(entry.outcome)}${entry.exitCode === null ? "" : ` · ${entry.exitCode}`}</span></li>`).join("")}</ol>` : `<div class="empty-state">You haven't started a Rehearsal command from this extension yet.</div>`}${actionGroup('<button id="reset-local-state" class="button button--secondary" type="button">Reset saved editor state</button>')}</article>
+          ${glossaryNoteMarkup(PAGE_TERMS["activity"])}
         </section>
 
         <footer class="product-footer">
-          <span><strong>Safe by design.</strong> Rehearsal core owns every confirmation, local-only boundary, lock, and cleanup rule.</span>
+          <span><strong>Safe by design.</strong> Core asks before anything changes, keeps everything on this computer and handles its own locks and cleanup.</span>
           ${actionGroup(actionButton(assets, "documentation", "Documentation"), actionButton(assets, "checkUpdates", "Check for updates"), ...(snapshot.version && snapshot.availability !== "package_outdated" ? [actionButton(assets, "supportReport", "Support report")] : []), actionButton(assets, "showOutput", "Diagnostics"))}
         </footer>
       </main>

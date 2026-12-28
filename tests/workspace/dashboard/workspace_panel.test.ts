@@ -207,7 +207,10 @@ const editor = vi.hoisted(() => {
         showTextDocument: vi.fn(),
         showSaveDialog: vi.fn(),
       },
-      env: { openExternal: vi.fn() },
+      env: {
+        openExternal: vi.fn(),
+        clipboard: { writeText: vi.fn(async (_value: string) => {}) },
+      },
     },
   };
 });
@@ -2506,6 +2509,54 @@ describe("live workspace progress presentation", () => {
     expect(fixture.projects.refreshWorkspace).not.toHaveBeenCalled();
   });
 
+  it("copies one fingerprint through the editor's clipboard and tells the page it did", async () => {
+    const fixture = harness(ready());
+    await fixture.owner.open(key);
+    const panel = editor.panels[0]!;
+    const rendered = panel.assignments.length;
+    const value = "c".repeat(64);
+    panel.receive({ type: "copyValue", value });
+    await vi.waitFor(() =>
+      expect(panel.webview.postMessage).toHaveBeenCalledWith({
+        type: "valueCopied",
+        value,
+      }),
+    );
+    expect(editor.module.env.clipboard.writeText).toHaveBeenCalledTimes(1);
+    expect(editor.module.env.clipboard.writeText).toHaveBeenCalledWith(value);
+    // Copying reads nothing, runs nothing and leaves the page as it is.
+    expect(panel.assignments).toHaveLength(rendered);
+    expect(editor.read).not.toHaveBeenCalled();
+    expect(fixture.projects.refreshWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("copies nothing that isn't a fingerprint and says so when the clipboard refuses", async () => {
+    const fixture = harness(ready());
+    await fixture.owner.open(key);
+    const panel = editor.panels[0]!;
+    const value = "c".repeat(64);
+    for (const refused of [
+      { type: "copyValue", value: "copy this instead" },
+      { type: "copyValue", value: `${value}\nrm -rf ~` },
+      { type: "copyValue", value: 12 },
+      { type: "copyValue", value, text: "copy this instead" },
+    ])
+      panel.receive(refused);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(editor.module.env.clipboard.writeText).not.toHaveBeenCalled();
+    expect(panel.webview.postMessage).not.toHaveBeenCalled();
+    editor.module.env.clipboard.writeText.mockRejectedValueOnce(
+      new Error("clipboard unavailable"),
+    );
+    panel.receive({ type: "copyValue", value });
+    await vi.waitFor(() =>
+      expect(editor.module.window.showErrorMessage).toHaveBeenCalledWith(
+        "Rehearsal could not copy to the clipboard.",
+      ),
+    );
+    expect(panel.webview.postMessage).not.toHaveBeenCalled();
+  });
+
   it("refuses unsafe local-address requests and requests after trust or workspace loss", async () => {
     const fixture = harness(busy());
     await fixture.owner.open(key);
@@ -2577,7 +2628,7 @@ describe("live workspace progress presentation", () => {
     expect(panel.assignments).toHaveLength(2);
     expect(panel.webview.html).toContain("Review Workspace Trust");
     expect(panel.webview.html).not.toContain(
-      "Rehearsal owns an active project operation.",
+      "A Rehearsal command is running in this project.",
     );
     expect(panel.webview.postMessage).not.toHaveBeenCalled();
   });
@@ -2607,7 +2658,7 @@ describe("live workspace progress presentation", () => {
       if (state === "ready") expect(panel.webview.html).toContain("77,777");
       else
         expect(panel.webview.html).toContain(
-          "Rehearsal owns an active project operation.",
+          "A Rehearsal command is running in this project.",
         );
       panel.receive({ type: "editing", editing: true });
       editor.module.workspace.isTrusted = false;
@@ -2619,7 +2670,7 @@ describe("live workspace progress presentation", () => {
         "prior-trusted-generation-canary",
         "77,777",
         "trusted-application-canary",
-        "Rehearsal owns an active project operation.",
+        "A Rehearsal command is running in this project.",
         "2026-10-15T12:00:00.000Z",
       ])
         expect(panel.webview.html).not.toContain(previousEvidence);
@@ -2754,12 +2805,12 @@ describe("live workspace progress presentation", () => {
     };
     fixture.update(unavailable);
     expect(panel.assignments).toHaveLength(2);
-    expect(panel.webview.html).toContain("Phase evidence is unavailable");
+    expect(panel.webview.html).toContain("Stage progress is unavailable");
     fixture.update(unavailable);
     expect(panel.assignments).toHaveLength(2);
     expect(panel.webview.postMessage).toHaveBeenCalledWith({
       type: "operationProgressUpdated",
-      html: expect.stringContaining("Phase evidence is unavailable"),
+      html: expect.stringContaining("Stage progress is unavailable"),
       sandboxSessionState: null,
     });
   });

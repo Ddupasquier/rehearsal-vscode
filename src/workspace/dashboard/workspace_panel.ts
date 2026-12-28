@@ -331,6 +331,24 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
       }
       return;
     }
+    if (message.type === "copyValue") {
+      // The parser admits one fingerprint and nothing else.
+      try {
+        await vscode.env.clipboard.writeText(message.value);
+      } catch {
+        void vscode.window.showErrorMessage(
+          "Rehearsal could not copy to the clipboard.",
+        );
+        return;
+      }
+      void Promise.resolve(
+        panel.webview.postMessage({
+          type: "valueCopied",
+          value: message.value,
+        }),
+      ).catch(() => {});
+      return;
+    }
     const snapshot = this.projects.snapshotFor(workspaceKey);
     if (!snapshot) return;
     if (

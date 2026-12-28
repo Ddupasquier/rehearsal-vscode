@@ -2528,6 +2528,104 @@ input::placeholder {
   margin: 0;
 }
 
+/* A word with a one-line explanation on hover; "Words on this page" repeats it. */
+.term {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--rh-muted);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.glossary-note {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--rh-border);
+  border-radius: 9px;
+  background: var(--rh-surface-soft);
+  font-size: 11px;
+}
+
+.glossary-note > summary {
+  color: var(--rh-accent-strong);
+  cursor: pointer;
+}
+
+.glossary-note dl {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.glossary-note dt {
+  font-weight: 700;
+}
+
+.glossary-note dd {
+  margin: 2px 0 0;
+  color: var(--rh-muted);
+}
+
+/* A long fingerprint: its first characters, with a button that copies all of it. */
+.copy-value {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+
+.copy-value code {
+  overflow-wrap: anywhere;
+}
+
+.copy-value__button {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--rh-border);
+  border-radius: 6px;
+  appearance: none;
+  color: var(
+    --vscode-button-secondaryForeground,
+    var(--vscode-editor-foreground, #e8eef1)
+  );
+  background: var(--vscode-button-secondaryBackground, var(--rh-surface));
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.copy-value__button:hover {
+  border-color: color-mix(in srgb, var(--rh-accent) 40%, var(--rh-border));
+  background: var(
+    --vscode-button-secondaryHoverBackground,
+    var(--rh-accent-soft)
+  );
+}
+
+.approval-code {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--rh-muted);
+  font-size: 10px;
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* A VS Code editor can be narrow even in a wide window. Size each layout from
    its actual page/card content, not from the outer window's breakpoint alone. */
 @container workspace-page (min-width: 780px) {

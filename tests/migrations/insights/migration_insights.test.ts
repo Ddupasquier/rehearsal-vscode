@@ -291,7 +291,7 @@ describe("optional exact static migration insights", () => {
     expect(markup).toContain("Showing the first 10 of 12 findings");
     expect(markup.match(/data-open-migration-insight=/gu)).toHaveLength(10);
     expect(markup.match(/data-migration-row /gu)).toHaveLength(1);
-    expect(markup).toContain("Every required candidate remains");
+    expect(markup).toContain("Every pending migration still runs, in order");
   });
 });
 

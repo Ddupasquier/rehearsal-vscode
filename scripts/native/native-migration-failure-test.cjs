@@ -490,9 +490,9 @@ exports.run = async () => {
       for (const text of [
         "Last rehearsal completed",
         "No Rehearsal command is active",
-        "CLI proof passed (recorded)",
+        "Proof passed (recorded)",
         "configured for database-only testing",
-        "Verify database",
+        "Verify sandbox",
       ])
         assert.ok(overview.includes(text));
       for (const text of [
@@ -504,7 +504,7 @@ exports.run = async () => {
         assert.equal(overview.includes(text), false);
       assertSafe(second);
       await projects.refreshWorkspace(key);
-      assert.ok(second.webview.html.includes("CLI proof passed (recorded)"));
+      assert.ok(second.webview.html.includes("Proof passed (recorded)"));
       result.coverage.correctedWorkbench = "passed";
       result.checks.push(
         "actual recorded corrected public envelopes pass the production inspector and native panel refresh: idle completed run, separately running database, zero pending migrations and recorded CLI proof; no browser setup recommendation",

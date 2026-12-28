@@ -101,7 +101,7 @@ export const comparisonSubjects = (
     const active = generationId === snapshot.baseline?.generationId;
     subjects.push({
       id: `baseline:${generationId}`,
-      label: `${generationId}${baseline.active ? " (active baseline)" : " (retained baseline)"}`,
+      label: `${generationId}${baseline.active ? " (active baseline)" : " (earlier baseline)"}`,
       kind: "baseline",
       provider: primaryProvider,
       formatVersion: baseline.formatVersion,
@@ -133,14 +133,14 @@ export const comparisonSubjects = (
 const fields = [
   ["provider", "Database provider"],
   ["formatVersion", "Baseline format"],
-  ["baselineGenerationId", "Baseline identity"],
-  ["migrationCutoff", "Migration boundary"],
-  ["migrationHistorySha256", "Exact migration history"],
-  ["sourceSchemaSha256", "Reviewed source-column schema"],
-  ["candidateSha256", "Candidate migration digest"],
-  ["policySha256", "Privacy policy identity"],
-  ["configurationSha256", "Reviewed configuration identity"],
-  ["runtimeState", "Runtime state"],
+  ["baselineGenerationId", "Baseline version"],
+  ["migrationCutoff", "Last migration in the baseline"],
+  ["migrationHistorySha256", "Migration history fingerprint"],
+  ["sourceSchemaSha256", "Source columns fingerprint"],
+  ["candidateSha256", "Pending migrations fingerprint"],
+  ["policySha256", "Privacy rules fingerprint"],
+  ["configurationSha256", "Settings fingerprint"],
+  ["runtimeState", "Sandbox state"],
   ["rowCount", "Database rows"],
   ["tableCount", "Database tables"],
   ["storageAssetCount", "Storage assets"],
@@ -181,10 +181,10 @@ export const compareEnvironmentEvidence = (
       return { key, label, state, left: leftValue, right: rightValue };
     }),
     limitations: [
-      "Equal aggregate counts do not prove equal rows, schemas, relationships, or application behavior.",
-      "Unavailable evidence is not treated as zero, equal, or passed.",
-      "The source-schema digest identifies reviewed source-column metadata, not the complete current runtime DDL or application behavior.",
-      "Retained generations expose only the metadata returned by the installed core; no hidden baseline values are inspected.",
+      "Equal totals don't prove equal rows, schemas, relationships or app behavior.",
+      "A value that isn't available is never treated as zero, equal or passed.",
+      "The source columns fingerprint covers the source columns you reviewed, not the sandbox's full current schema or how your app behaves.",
+      "Earlier baselines show only the details the installed Core returns. No hidden baseline values are read.",
     ],
   };
 };

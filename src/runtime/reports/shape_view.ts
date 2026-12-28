@@ -30,10 +30,10 @@ export const renderBaselineShapeEvidence = (
   shape: BaselineShapeData | null | undefined,
 ): string => {
   if (!shape)
-    return '<div class="empty-state"><strong>No measured shape receipt</strong><p>This baseline may still be safe. Its distributions and edge-case coverage have not been certified by an opt-in shape policy.</p></div>';
+    return `<div class="empty-state"><strong>No shape measurements</strong><p>This baseline may still be fine. Nothing has measured how well it covers the cases you care about; that takes a shape policy, which is optional.</p></div>`;
   return `<div class="baseline-shape"><p class="surface-copy">Measured shape is evidence for your reviewed goals—not a promise that every production edge case is represented.</p>
     <dl class="facts-list"><div><dt>Selected / source rows</dt><dd>${shape.tables.reduce((sum, table) => sum + table.selectedRows, 0).toLocaleString("en-US")} / ${shape.tables.reduce((sum, table) => sum + table.sourceRows, 0).toLocaleString("en-US")}</dd></div>
     <div><dt>Verified relationships</dt><dd>${shape.relationships.length}</dd></div><div><dt>Row budget</dt><dd>${shape.maximumRows.toLocaleString("en-US")}</dd></div><div><dt>Shape policy</dt><dd><code>${shape.policySha256.slice(0, 12)}</code></dd></div></dl>
     <ul class="readiness-list">${shape.distributions.map((goal) => `<li><span class="state-chip">${goal.status === "passed" ? "Proved" : goal.status === "suppressed" ? "Privacy-limited" : "Review needed"}</span><span><strong>${html(goal.id)}</strong><small>${goal.required ? "Required" : "Advisory"} · allowed difference ${(goal.tolerance * 100).toFixed(1)} percentage points${goal.status === "suppressed" ? " · rare bucket counts stay hidden" : ""}</small>${renderClasses(goal)}</span></li>`).join("") || "<li>No distribution goals were declared. Only reviewed relationship integrity was checked.</li>"}</ul>
-    <details><summary>What this shape receipt does not prove</summary><ul>${shape.limitations.map((limitation) => `<li>${html(limitation)}</li>`).join("")}</ul></details></div>`;
+    <details><summary>What these measurements don't prove</summary><ul>${shape.limitations.map((limitation) => `<li>${html(limitation)}</li>`).join("")}</ul></details></div>`;
 };

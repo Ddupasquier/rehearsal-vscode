@@ -10,6 +10,7 @@ import { ENGINE_LIFECYCLE_REASON_LABELS } from "../../runtime/engines/engine_lif
 import { applyExtensionReleaseUpdate } from "../../updates/prompts/extension_release_view.js";
 import {
   resolveWorkspaceViewScope,
+  workspaceScopeSummary,
   reconcileImageSelection,
   reconcileMigrationReview,
   MIGRATION_REVIEW_PERSISTENCE_LIMIT,
@@ -83,6 +84,7 @@ export const renderWorkspaceController = (
         const configuredTargets = ${scriptTargets};
         const resolveViewScope = ${resolveWorkspaceViewScope.toString()};
         const currentViewScope = () => resolveViewScope(configuredTargets,namedProfiles,preferences);
+        const scopeSummary = ${workspaceScopeSummary.toString()};
         const reconcileImageSelection = ${reconcileImageSelection.toString()};
         const MIGRATION_REVIEW_PERSISTENCE_LIMIT = ${MIGRATION_REVIEW_PERSISTENCE_LIMIT};
         const reconcileMigrationReview = ${reconcileMigrationReview.toString()};
@@ -199,7 +201,7 @@ export const renderWorkspaceController = (
         const applyExtensionReleaseUpdate = ${applyExtensionReleaseUpdate.toString()};
         const applyEngineShutdownUpdate = ${applyEngineShutdownUpdate.toString()};
         const sandboxSessionPresentation = ${sandboxSessionPresentation.toString()};
-        window.addEventListener('message',event=>{ if(event.data?.type==='engineShutdownUpdated'){applyEngineShutdownUpdate(document,event.data,${JSON.stringify({ outcomes: ENGINE_SHUTDOWN_UI_LABELS, reasons: ENGINE_LIFECYCLE_REASON_LABELS })});} else if(event.data?.type==='extensionReleaseUpdated') { applyExtensionReleaseUpdate(document,event.data); } else if(event.data?.type==='operationProgressUpdated') { applyOperationProgressUpdate(document,{type:event.data.type,html:event.data.html}); const session=sandboxSessionPresentation(event.data.sandboxSessionState); if(session) { document.querySelectorAll('[data-sandbox-session-label]').forEach(node=>{node.textContent=session.label;}); document.querySelectorAll('[data-sandbox-session-detail]').forEach(node=>{node.textContent=session.detail;}); document.querySelectorAll('[data-sandbox-session-guidance]').forEach(node=>{node.textContent=session.guidance;}); } } else if(event.data?.type==='inspectionUpdated') { const notice=document.querySelector('#inspection-draft-notice'); if(notice) notice.hidden=false; } });
+        window.addEventListener('message',event=>{ if(event.data?.type==='engineShutdownUpdated'){applyEngineShutdownUpdate(document,event.data,${JSON.stringify({ outcomes: ENGINE_SHUTDOWN_UI_LABELS, reasons: ENGINE_LIFECYCLE_REASON_LABELS })});} else if(event.data?.type==='extensionReleaseUpdated') { applyExtensionReleaseUpdate(document,event.data); } else if(event.data?.type==='operationProgressUpdated') { applyOperationProgressUpdate(document,{type:event.data.type,html:event.data.html}); const session=sandboxSessionPresentation(event.data.sandboxSessionState); if(session) { document.querySelectorAll('[data-sandbox-session-label]').forEach(node=>{node.textContent=session.label;}); document.querySelectorAll('[data-sandbox-session-detail]').forEach(node=>{node.textContent=session.detail;}); document.querySelectorAll('[data-sandbox-session-guidance]').forEach(node=>{node.textContent=session.guidance;}); } } else if(event.data?.type==='inspectionUpdated') { const notice=document.querySelector('#inspection-draft-notice'); if(notice) notice.hidden=false; } else if(event.data?.type==='valueCopied') { document.querySelectorAll('[data-copy-value]').forEach(control=>{control.textContent=control.dataset.copyValue===event.data.value?'Copied':'Copy';}); const status=document.querySelector('#copy-status'); if(status) status.textContent='Copied the full value.'; } });
         ${RESOURCE_MANAGER_SCRIPT}
         ${SUMMARY_LIST_SCRIPT}
         let displayedPage = ${JSON.stringify(activePage)};
@@ -237,6 +239,8 @@ export const renderWorkspaceController = (
         });
         document.addEventListener("click", (event) => {
           if (!(event.target instanceof Element)) return;
+          const copy = event.target.closest("[data-copy-value]");
+          if (copy) { vscode?.postMessage({type:"copyValue",value:copy.dataset.copyValue}); return; }
           const reviewed = event.target.closest("[data-open-reviewed-migration]");
           if(reviewed){ vscode?.postMessage({type:"openReviewedMigration",sourceId:reviewed.dataset.openReviewedMigration}); return; }
           const insight = event.target.closest("[data-open-migration-insight]");
@@ -305,7 +309,7 @@ export const renderWorkspaceController = (
           targetControls.forEach(control=>{if(control&&[...control.options].some(option=>option.value===scope.selectedTarget))control.value=scope.selectedTarget;});
           const profileControl=document.querySelector('#workspace-profile');if(profileControl)profileControl.value=scope.profile;
           document.querySelectorAll('[data-display-target]').forEach(row=>{row.hidden=!scope.targets.includes(row.dataset.displayTarget);});
-          const summary=scope.warning??'Displaying '+scope.targets.length+' of '+configuredTargets.length+(configuredTargets.length===1?' target':' targets')+(scope.onlyProjectOwned?' · project-owned resources only':' · shared images and engine totals remain global')+'. Display only; project operations retain the complete plan.';
+          const summary=scopeSummary(scope,configuredTargets.length);
           document.querySelectorAll('#workspace-scope-summary,[data-scope-summary]').forEach(control=>{control.textContent=summary;});
           applyMigrationView();updateResourceView();savePreferences();rememberUi();
         };
@@ -376,7 +380,22 @@ export const renderWorkspaceController = (
             return;
           }
           result.replaceChildren();
-          comparison.facts.forEach((fact) => { const row = document.createElement("p"); row.textContent = fact.label + ": " + fact.state + " — " + String(fact.left ?? "Unavailable") + " / " + String(fact.right ?? "Unavailable"); result.append(row); });
+          // A fingerprint is shown short, once when both sides match, with a button that copies all of it.
+          const comparisonValue = (value) => {
+            const node = document.createElement("span");
+            if (typeof value !== "string" || !/^[a-f0-9]{64}$/.test(value)) { node.textContent = String(value ?? "Unavailable"); return node; }
+            node.className = "copy-value";
+            const code = document.createElement("code"); code.title = value; code.textContent = value.slice(0, 12) + "…"; node.append(code);
+            const button = document.createElement("button"); button.type = "button"; button.className = "copy-value__button"; button.dataset.copyValue = value; button.setAttribute("aria-label", "Copy the full fingerprint"); button.textContent = "Copy"; node.append(button);
+            return node;
+          };
+          comparison.facts.forEach((fact) => {
+            const row = document.createElement("p");
+            const lead = document.createElement("span"); lead.textContent = fact.label + ": " + fact.state + " — "; row.append(lead);
+            row.append(comparisonValue(fact.left));
+            if (fact.state !== "equal" || typeof fact.left !== "string" || !/^[a-f0-9]{64}$/.test(fact.left)) { const divider = document.createElement("span"); divider.textContent = " / "; row.append(divider); row.append(comparisonValue(fact.right)); }
+            result.append(row);
+          });
           const note = document.createElement("p"); note.textContent = comparison.limitations.join(" "); result.append(note);
         };
         document.querySelector("#compare-left")?.addEventListener("change", compare);

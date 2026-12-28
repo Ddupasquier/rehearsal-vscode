@@ -189,12 +189,12 @@ describe("strict environment classification and controls", () => {
     expect(html).toContain('value="review-due"');
     expect(html).toContain('value="incompatible"');
     expect(html).toContain("Long-running review due");
-    expect(html).toContain("Incompatible receipt");
-    expect(html).toContain("not a disposable helper");
-    expect(html).toContain("Stop/start preserves data");
-    expect(html).toContain("reviewed reset/run can replace data and volumes");
-    expect(html).toContain("not writer-version compatibility");
-    expect(html).toContain("nothing stops automatically");
+    expect(html).toContain("Verified record can't be read");
+    expect(html).toContain("not a short-lived helper");
+    expect(html).toContain("Stopping and starting keep its data");
+    expect(html).toContain("A reset or run you approve can replace the data");
+    expect(html).toContain("not at which version wrote it");
+    expect(html).toContain("nothing stops on its own");
     for (const resourceState of [
       "created",
       "not-created",
@@ -268,7 +268,7 @@ describe("strict environment classification and controls", () => {
       expect(html).toContain(` · ${references}</p>`);
       expect(html).toContain(`<span class="state-chip">${images}</span>`);
       expect(html).toContain(
-        ` · configured cutoff ${count} ${count === 1 ? "second" : "seconds"} · `,
+        ` · the limit in your settings is ${count} ${count === 1 ? "second" : "seconds"} · `,
       );
     },
   );
@@ -492,7 +492,7 @@ describe("strict environment classification and controls", () => {
       assets,
       "runtime",
     );
-    expect(html).toContain("verified receipt unavailable · created");
-    expect(html).not.toContain("verified receipt unavailable · not created");
+    expect(html).toContain(">no verified record</span> · created");
+    expect(html).not.toContain(">no verified record</span> · not created");
   });
 });
