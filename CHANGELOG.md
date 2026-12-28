@@ -9,6 +9,11 @@
   extension's name on the Marketplace.
 - The README shows the dashboard for the sample project from the Core PostgreSQL
   tutorial, and links that tutorial.
+- The Marketplace icon, README logo and dashboard logo use Rehearsal's new icon, a pale
+  tile that stays clear on dark backgrounds. The old icon's navy half faded into dark
+  themes.
+- Automatic updates accept the small Rehearsal logo that the next release adds to the
+  dashboard, so updating to that release works with automatic updates on.
 
 ## 1.4.5 — Rehearse an applied SQLite migration again
 

@@ -172,6 +172,21 @@ describe("verified extension ZIP and manifests", () => {
     expect(result.sha256).toMatch(/^[a-f0-9]{64}$/u);
   });
 
+  it("accepts the small logo a later release adds, and still rejects other unlisted media", () => {
+    const withTile = [
+      ...fixtureEntries(),
+      { name: "extension/media/rehearsal-small-tile.svg", text: "<svg/>" },
+    ];
+    expect(verify(archive(withTile)).manifest.version).toBe(version);
+    for (const name of [
+      "extension/media/another-logo.svg",
+      "extension/media/rehearsal-small-tile.png",
+    ])
+      expect(() =>
+        verify(archive([...fixtureEntries(), { name, text: "<svg/>" }])),
+      ).toThrow("safely verified");
+  });
+
   it.each([
     { publisher: "another-publisher" },
     { name: "another-extension" },
