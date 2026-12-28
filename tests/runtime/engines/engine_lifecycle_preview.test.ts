@@ -7,6 +7,8 @@ import {
   parseNativeEngineFixture,
 } from "../../../scripts/native/engine-lifecycle-fixture.js";
 import { engineShutdownAvailable } from "../../../src/runtime/engines/engine_lifecycle_view.js";
+import { configurationMissing } from "../../../src/workspace/state/workspace_guidance.js";
+import { unconfiguredSnapshot } from "../../workspace/state/missing_configuration_fixture.js";
 
 describe("closed synthetic engine preview", () => {
   it("accepts only named fixture states", () => {
@@ -28,6 +30,16 @@ describe("closed synthetic engine preview", () => {
     expect(
       engineShutdownAvailable(enginePreviewSnapshot("already-stopped")),
     ).toBe(false);
+  });
+  it("previews a missing configuration in the shape Core reports, not as an invented error", () => {
+    const preview = enginePreviewSnapshot("missing-config");
+    expect(preview.error).toBeUndefined();
+    expect(preview.readiness).toEqual(unconfiguredSnapshot().readiness);
+    expect(preview.discovery?.profile.configuration.state).toBe("missing");
+    expect(configurationMissing(preview)).toBe(true);
+    for (const state of ENGINE_PREVIEW_STATES)
+      if (state !== "missing-config")
+        expect(configurationMissing(enginePreviewSnapshot(state))).toBe(false);
   });
   it("binds native UI input to exact artifacts and rejects extra fields", () => {
     const fixture = {
