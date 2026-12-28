@@ -56,7 +56,10 @@ it keeps current database state separate from recorded rehearsal and proof evide
 `workspace/state/count_label.ts` writes a count with its unit in the singular or the
 plural for every view rendered by the extension; the packaged browser scripts keep a
 singular label beside each plural one for the counts they rewrite.
-Existing domain views remain the owners of their specialized markup and scripts.
+`workspace/state/glossary.ts` owns the reader-facing names for Rehearsal's pieces and
+the one line that explains each; [Dashboard words and fingerprints](#dashboard-words-and-fingerprints)
+covers its rules. Existing domain views remain the owners of their specialized markup
+and scripts.
 
 | Automation parent       | Responsibility                                          |
 | ----------------------- | ------------------------------------------------------- |
@@ -172,6 +175,46 @@ refuses rather than evicting active reviews. Explicit Apply follows an exact dif
 destructive actions retain their final native confirmation. Unchanged suffixes
 align in diffs. VM reviews open Beside; other callers default to Active. Return
 navigation is bound to the owning workspace/panel and disabled while apply is pending.
+
+### Dashboard words and fingerprints
+
+Dashboard text uses the names in `workspace/state/glossary.ts`: pending migrations,
+approval code, fingerprint, verified record and privacy rules, where Core says
+candidates, candidate digest, SHA-256, verified receipt and sanitization policy.
+`termMarkup` gives a term its explanation on hover. Each page ends with one collapsed
+`glossaryNoteMarkup` note built from that page's `PAGE_TERMS`; it is the keyboard and
+screen-reader path, so a term added to a page joins that list. An explanation that
+replaces a Core name keeps that name, so readers can match the CLI and Core's
+documentation. The [workbench guide](extension-guide.md#words-the-dashboard-uses) repeats
+the same sentences.
+
+The renaming is presentation only. Snapshot and report field names, message types,
+configuration keys and CLI arguments are unchanged. In the JSON report, only the text a
+person reads follows the dashboard: comparison labels, the comparison's limitation
+sentences and one planned-check sentence. Text that Core supplies is shown as Core wrote
+it, and the diagnosis sentences in `migrations/failures/migration_failure.ts` are a
+verbatim contract with Core's output: rewording them here would reject every diagnosis.
+
+A value matching `COPYABLE_VALUE` (one SHA-256, alone, behind `sha256:` or ending an
+image reference) renders through `copyableValueMarkup`: its first 12 hexadecimal
+characters, the whole value in `title`, and a `data-copy-value` button. The page posts a
+closed `copyValue` message that carries only that value. `parseWorkspaceMessage` applies
+the same pattern before the host writes `vscode.env.clipboard`, and the host answers
+`valueCopied`. The page then labels the matching buttons Copied and says so in
+`#copy-status`. It keeps no timer; the next copy or live update restores the label. A
+page shows the approval code once: in the reviewed migration list when Core's plan
+renders, otherwise in the Migrations heading. Compared fingerprints use the same form,
+and one that is equal on both sides is shown once.
+
+`workspaceScopeSummary` in `workspace/state/workspace_view_state.ts` is the only owner of
+the sentence that says what the display scope shows. It is self-contained, so
+`workspace_controller.ts` embeds its source and the page rewrites the same words.
+
+Live progress updates stay on the allowlist in `workspace_live_update.ts`. For a recent
+command's ID it admits one button shape: `type="button"`, a 64-character hexadecimal
+`data-copy-value`, and an `aria-label` that reads "Copy the full" and a name. `title` is
+admitted on `code` for the same kind of value. Any other button, attribute or value
+still refuses the whole update.
 
 ### Update reservation ownership
 
@@ -342,8 +385,9 @@ locks, and conventional migration directories without following symlinks or runn
 
 The webview receives only normalized `ProjectSnapshot`, not raw envelopes, credentials,
 rows, source URLs, environments, or absolute paths. Closed messages carry bounded view
-preferences, validated loopback addresses, report requests, opaque IDs, or configuration
-proposals, never shell text, credentials, arbitrary paths, or executable operations.
+preferences, validated loopback addresses, report requests, opaque IDs, one fingerprint
+to copy, or configuration proposals, never shell text, credentials, arbitrary paths, or
+executable operations.
 
 Refresh terminates only owned inspection groups. Resource-scoped command timeouts are
 15–300 seconds (90 default); global multi-root refresh allows two projects concurrently.

@@ -74,12 +74,49 @@ describe("migration review rendering", () => {
       snapshot,
       normalizeWorkspacePreferences(undefined),
     );
-    expect(markup).toContain("1 required candidate");
+    expect(markup).toContain("<b>1 pending</b>");
     expect(markup).toContain("migration-from");
-    expect(markup).toContain("Required candidate — why it cannot be skipped");
-    expect(markup).toContain("SQL safety is not inferred");
-    expect(markup).toContain("filters and sorting never alter");
+    expect(markup).toContain("Why it can't be skipped");
+    expect(markup).toContain("Why it isn't waiting");
+    expect(markup).toContain("Rehearsal doesn't judge whether SQL is safe");
+    expect(markup).toContain("filters and sorting never change what runs");
     expect(markup).not.toContain("/private/example");
+  });
+  it("shows the approval code once, shortened, with a button that copies all of it", () => {
+    const markup = migrationReviewMarkup(
+      snapshotFor(),
+      normalizeWorkspacePreferences(undefined),
+    )!;
+    const full = plan().candidateSha256;
+    expect(markup).toContain(
+      `<code title="${full}">${full.slice(0, 12)}…</code>`,
+    );
+    expect(markup.split(`data-copy-value="${full}"`)).toHaveLength(2);
+    expect(markup).toContain('aria-label="Copy the full approval code"');
+    // The whole value is there to hover over and copy, never as text on the page.
+    const visible = markup.replaceAll(/<[^>]*>/gu, "");
+    expect(visible).not.toContain(full);
+    expect(visible).toContain("Approval code");
+    // Core's name for it stays in the hover explanation, not on the page.
+    expect(visible).not.toContain("digest");
+    expect(markup).toContain("Core calls it the candidate digest.");
+  });
+  it("explains each row in the dashboard's words, not Core's", () => {
+    const markup = migrationReviewMarkup(
+      snapshotFor(),
+      normalizeWorkspacePreferences(undefined),
+    )!;
+    expect(markup).toContain(
+      "Every pending migration runs, in order. Skipping or moving one would change what you approve.",
+    );
+    expect(markup).toContain(
+      "Your baseline already includes this migration, so it isn&#39;t waiting.",
+    );
+    expect(markup).toContain(
+      "Runs after: nothing; it is the first migration for this target",
+    );
+    for (const entry of plan().targets[0]!.entries)
+      expect(markup).not.toContain(entry.selectionReason);
   });
   it("fails closed on mismatched filenames or fabricated warnings", () => {
     const filename = plan();
@@ -135,7 +172,7 @@ describe("migration review rendering", () => {
     ["waiting", "Waiting first"],
     ["order", "Migration order"],
     ["name", "Name"],
-    ["date", "Version prefix"],
+    ["date", "Version date"],
     ["target", "Target"],
   ])("labels sort %s without changing its selected value", (sort, label) => {
     const markup = migrationReviewMarkup(
@@ -305,14 +342,16 @@ describe("migration review rendering", () => {
         normalizeWorkspacePreferences(undefined),
       )!;
       expect(markup.match(/data-migration-row /gu)).toHaveLength(count);
-      expect(markup).toContain(`${count} required candidates`);
+      expect(markup).toContain(`<b>${count} pending</b>`);
       expect(markup).toContain(value.candidateSha256);
       expect(
-        markup.includes("Only the first 1,000 checked migration IDs"),
+        markup.includes(
+          "Only the first 1,000 checkmarks are remembered after a refresh",
+        ),
       ).toBe(count > MIGRATION_REVIEW_PERSISTENCE_LIMIT);
       if (count > MIGRATION_REVIEW_PERSISTENCE_LIMIT) {
-        expect(markup).toContain("Additional checkmarks are not persisted");
-        expect(markup).toContain("never change the complete execution set");
+        expect(markup).toContain("Checkmarks are your own notes");
+        expect(markup).toContain("never change what runs");
       }
     },
   );
@@ -336,9 +375,8 @@ describe("migration review rendering", () => {
     );
     expect(markup).toContain('value="primary&lt;&amp;&quot;&#39;" selected');
     expect(markup).toContain('data-target="primary&lt;&amp;&quot;&#39;"');
-    expect(markup).toContain(
-      "&lt;script&gt;untrusted &quot;evidence&quot;&lt;/script&gt;",
-    );
+    // Core's reason sentence isn't shown at all; the row explains itself.
+    expect(markup).not.toContain("&lt;script&gt;");
     expect(markup).toContain("&quot;&gt;&lt;img src=&quot;untrusted&quot;&gt;");
     expect(markup).not.toContain("<script>");
     expect(markup).not.toContain("<img");

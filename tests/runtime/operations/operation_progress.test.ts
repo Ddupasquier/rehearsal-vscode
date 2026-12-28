@@ -145,9 +145,9 @@ describe("safe native operation progress", () => {
       expect(openSandboxSessionState(view)).toBeNull();
       const html = renderOperationProgress(view);
       expect(html).toContain("measure impact</h2>");
-      expect(html).toContain("Phase evidence is unavailable");
+      expect(html).toContain("Stage progress is unavailable");
       expect(html).not.toContain("Running the application proof");
-      expect(html).not.toContain("Preparing the local database runtime");
+      expect(html).not.toContain("Preparing the sandbox database");
     },
   );
 
@@ -190,11 +190,11 @@ describe("safe native operation progress", () => {
             : "Cancelled",
       );
       expect(html).not.toContain(
-        "Recent operation evidence could not be safely read",
+        "Rehearsal couldn't read the recent command records",
       );
       expect(html).not.toContain("Running the application proof");
       expect(html).toContain(
-        "A recorded stage or successful command is not a complete acceptance report",
+        "A finished stage or command isn't a full sign-off",
       );
     },
   );
@@ -271,10 +271,10 @@ describe("safe native operation progress", () => {
   );
 
   it.each([
-    [0, "0 recorded successful stages", "0 receipts"],
-    [1, "1 recorded successful stage", "1 receipt"],
-    [2, "2 recorded successful stages", "2 receipts"],
-  ])("counts %i as %s and %s", (count, stages, receipts) => {
+    [0, "0 stages passed", "0 commands"],
+    [1, "1 stage passed", "1 command"],
+    [2, "2 stages passed", "2 commands"],
+  ])("counts %i as %s and %s", (count, stages, commands) => {
     const running = progress();
     const live = renderOperationProgress(
       snapshot({
@@ -312,7 +312,7 @@ describe("safe native operation progress", () => {
         })),
       }),
     );
-    expect(history).toContain(`<span class="state-chip">${receipts}</span>`);
+    expect(history).toContain(`<span class="state-chip">${commands}</span>`);
   });
 
   it("renders an opaque exact-input link while keeping SQL line mapping unavailable", () => {
@@ -348,7 +348,10 @@ describe("safe native operation progress", () => {
       `data-open-migration-failure="${progress().operationId}"`,
     );
     expect(html).toContain(source.filename);
-    expect(html).toContain("Exact SQL line and column are unavailable");
+    expect(html).toContain(
+      `The run was applying this pending migration: <code>${source.filename}</code>. Core didn't report a line or column, and the file being applied isn't proof of where the failing SQL is.`,
+    );
+    expect(html).not.toContain("candidate input");
     expect(html).not.toContain(source.workspaceRelativePath);
     const baseline = parseActivityData({
       ...data,
@@ -366,8 +369,13 @@ describe("safe native operation progress", () => {
         },
       ],
     });
-    expect(renderOperationProgress(snapshot(baseline))).not.toContain(
-      "data-open-migration-failure",
+    const withoutPath = renderOperationProgress(snapshot(baseline));
+    expect(withoutPath).not.toContain("data-open-migration-failure");
+    expect(withoutPath).toContain(
+      `The run was applying this baseline migration: <code>${source.filename}</code>.`,
+    );
+    expect(withoutPath).toContain(
+      "Rehearsal can't open this file from here: Core recorded no path for it inside this project.",
     );
     for (const invalid of [
       { ...source, line: 7 },
@@ -467,9 +475,7 @@ describe("safe native operation progress", () => {
     });
     expect(withSource).toContain("at line 3 (migration 14 of 14 for primary)");
     expect(withSource).toContain("data-open-migration-failure=");
-    expect(withSource).not.toContain(
-      "Exact SQL line and column are unavailable",
-    );
+    expect(withSource).not.toContain("Core didn't report a line or column");
 
     const withoutDiagnosis = renderOperationProgress({
       ...snapshot(receipt()),
@@ -814,14 +820,16 @@ describe("safe native operation progress", () => {
     expect(view).toContain("1m 0s");
     expect(view).toContain("primary");
     expect(view).toContain('aria-live="polite"');
-    expect(view).toContain("Safe structured events");
-    expect(view).toContain("<dt>Last progress event from Core</dt>");
+    expect(view).toContain("<summary>Timeline</summary>");
+    expect(view).toContain("<dt>Last update from Core</dt>");
     const updatedAt = progress().updatedAt;
     expect(view).toContain(
       `<time datetime="${updatedAt}">${new Date(updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" })}</time>`,
     );
     expect(view).not.toContain(`>${updatedAt}<`);
-    expect(view).toContain("manual checks need separate observed proof");
+    expect(view).toContain(
+      "other manual checks still need you to see them work",
+    );
     expect(view).not.toContain("/private/sample");
   });
   it("labels a ready interactive sandbox and keeps duration ticks outside live announcements", () => {
@@ -854,7 +862,8 @@ describe("safe native operation progress", () => {
     expect(before.match(announcement)?.[1]).toBe(
       after.match(announcement)?.[1],
     );
-    expect(before.match(announcement)?.[1]).not.toContain("Elapsed");
+    expect(before.match(announcement)?.[1]).not.toContain("Time taken");
+    expect(before).toContain("<dt>Time taken (when last checked)</dt>");
     expect(before).not.toBe(after);
   });
   it("shows actionable unavailable/legacy/stale guidance without claiming an orphan is running", () => {
@@ -865,8 +874,8 @@ describe("safe native operation progress", () => {
         operation: { kind: "run", startedAt, rehearsalVersion: null },
       }),
     );
-    expect(legacy).toContain("owning terminal");
-    expect(legacy).toContain("does not expose phase progress");
+    expect(legacy).toContain("the terminal that started the command");
+    expect(legacy).toContain("doesn't report progress by stage");
     const unavailable = renderOperationProgress(
       snapshot({
         schemaVersion: 1,
@@ -875,7 +884,7 @@ describe("safe native operation progress", () => {
         recent: null,
       }),
     );
-    expect(unavailable).toContain("could not be safely read");
+    expect(unavailable).toContain("couldn't read the recent command records");
     expect(unavailable).toContain("Doctor");
     const stale = renderOperationProgress(
       snapshot({
@@ -890,8 +899,10 @@ describe("safe native operation progress", () => {
         recent: [],
       }),
     );
-    expect(stale).toContain("historical, not a claim");
-    expect(stale).toContain("Last recorded phase");
+    expect(stale).toContain(
+      "appears to have stopped without finishing. The progress below is a record of it",
+    );
+    expect(stale).toContain("Last stage recorded");
   });
   it("limits display to safe terminal receipts and explains truncation rather than claiming complete history", () => {
     const item = ended();
@@ -908,6 +919,8 @@ describe("safe native operation progress", () => {
     );
     expect(view).toContain("earlier stages omitted");
     expect(view).toContain("earlier events omitted");
-    expect(view).toContain("does not grant process ownership");
+    expect(view).toContain(
+      "doesn't let this window cancel one that another session started",
+    );
   });
 });

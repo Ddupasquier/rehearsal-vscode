@@ -11,6 +11,7 @@ import {
   type LastFailedMigration,
 } from "../../migrations/failures/failed_migration.js";
 import { countLabel } from "../../workspace/state/count_label.js";
+import { copyableValueMarkup } from "../../workspace/state/glossary.js";
 
 export const OPERATION_PROGRESS_PHASES = [
   "runtime-lifecycle",
@@ -425,13 +426,13 @@ export const isInteractiveSandboxSession = (
 ): boolean => openSandboxSessionState(snapshot) === "interactive";
 
 const phaseLabels: Readonly<Record<OperationProgressPhase, string>> = {
-  "runtime-lifecycle": "Preparing the local database runtime",
+  "runtime-lifecycle": "Preparing the sandbox database",
   "dependent-preparation": "Preparing a dependent target",
   "application-start": "Starting the sandbox application",
   "application-proof": "Running the application proof",
   "http-proof": "Running the configured HTTP proof",
-  "runtime-verification": "Verifying the local runtime",
-  cleanup: "Cleaning up owned temporary resources",
+  "runtime-verification": "Verifying the sandbox",
+  cleanup: "Cleaning up Rehearsal's temporary resources",
   "interactive-session": "Keeping the sandbox open for interaction",
   "source-preparation": "Preparing the reviewed safe baseline",
   "identity-association": "Reviewing local account association",
@@ -467,9 +468,9 @@ const EVENT_FORMAT: Intl.DateTimeFormatOptions = {
 const progressMarkup = (
   progress: OperationProgressSnapshot,
   live: boolean,
-): string => `<dl class="detail-list"><div><dt>Elapsed at inspection</dt><dd>${duration(progress.elapsedMilliseconds)}</dd></div><div><dt>${live ? "Current phase" : "Last recorded phase"}</dt><dd>${progress.currentStage ? html(phaseLabels[progress.currentStage.phase]) : progress.state === "completed" ? "All recorded phases finished" : "No phase evidence available"}</dd></div>${progress.currentStage ? `<div><dt>Target</dt><dd>${html(progress.currentStage.target ?? "Project-wide")}</dd></div><div><dt>Phase elapsed</dt><dd>${duration(progress.currentStage.durationMilliseconds)}</dd></div>` : ""}<div><dt>Last progress event from Core</dt><dd>${localTime(progress.updatedAt, LAST_EVENT_FORMAT)}</dd></div></dl>
-  <details class="technical-details"><summary>${countLabel(progress.completedStages.length, "recorded successful stage")}${progress.truncated.stages ? " · earlier stages omitted" : ""}</summary><ol>${progress.completedStages.map((item) => `<li>${html(phaseLabels[item.phase])} · ${html(item.target ?? "Project-wide")} · ${duration(item.durationMilliseconds)}</li>`).join("") || "<li>No successful stage completion was recorded.</li>"}</ol></details>
-  <details class="technical-details"><summary>Safe structured events${progress.truncated.events ? " · earlier events omitted" : ""}</summary><ol>${progress.events.map((item) => `<li>${localTime(item.at, EVENT_FORMAT)} · ${eventLabels[item.code]}${item.phase ? `: ${html(phaseLabels[item.phase])}` : ""}${item.target ? ` · ${html(item.target)}` : ""}</li>`).join("") || "<li>No event evidence is available.</li>"}</ol><p>Only fixed event codes and public phase/target metadata are included. Raw commands, errors, logs, paths and environment values are never rendered.</p></details>`;
+): string => `<dl class="detail-list"><div><dt>Time taken (when last checked)</dt><dd>${duration(progress.elapsedMilliseconds)}</dd></div><div><dt>${live ? "Current stage" : "Last stage recorded"}</dt><dd>${progress.currentStage ? html(phaseLabels[progress.currentStage.phase]) : progress.state === "completed" ? "Every stage finished" : "No stage was recorded"}</dd></div>${progress.currentStage ? `<div><dt>Target</dt><dd>${html(progress.currentStage.target ?? "Project-wide")}</dd></div><div><dt>Time in this stage</dt><dd>${duration(progress.currentStage.durationMilliseconds)}</dd></div>` : ""}<div><dt>Last update from Core</dt><dd>${localTime(progress.updatedAt, LAST_EVENT_FORMAT)}</dd></div></dl>
+  <details class="technical-details"><summary>${countLabel(progress.completedStages.length, "stage passed", "stages passed")}${progress.truncated.stages ? " · earlier stages omitted" : ""}</summary><ol>${progress.completedStages.map((item) => `<li>${html(phaseLabels[item.phase])} · ${html(item.target ?? "Project-wide")} · ${duration(item.durationMilliseconds)}</li>`).join("") || "<li>No stage was recorded as passed.</li>"}</ol></details>
+  <details class="technical-details"><summary>Timeline${progress.truncated.events ? " · earlier events omitted" : ""}</summary><ol>${progress.events.map((item) => `<li>${localTime(item.at, EVENT_FORMAT)} · ${eventLabels[item.code]}${item.phase ? `: ${html(phaseLabels[item.phase])}` : ""}${item.target ? ` · ${html(item.target)}` : ""}</li>`).join("") || "<li>No events were recorded.</li>"}</ol><p>The timeline lists fixed event names with their stage and target. It never shows commands, error text, logs, paths or environment values.</p></details>`;
 
 const failedMigrationMarkup = (failed: LastFailedMigration): string => {
   const point = failurePoint(failed);
@@ -483,7 +484,7 @@ const sourceMarkup = (
   operationId: string,
   failed: boolean,
 ): string =>
-  `${failed ? "" : `<p>Attempted ${html(source.kind)} input: <code>${html(source.filename)}</code>. Exact SQL line and column are unavailable; the input does not establish where the failing SQL originated.</p>`}${source.workspaceRelativePath ? `<button type="button" class="button button--secondary" data-open-migration-failure="${operationId}">Open exact migration input</button>` : '<p class="control-note">The recorded input is not available as a project-local file link.</p>'}`;
+  `${failed ? "" : `<p>The run was applying this ${source.kind === "candidate" ? "pending" : "baseline"} migration: <code>${html(source.filename)}</code>. Core didn't report a line or column, and the file being applied isn't proof of where the failing SQL is.</p>`}${source.workspaceRelativePath ? `<button type="button" class="button button--secondary" data-open-migration-failure="${operationId}">Open exact migration input</button>` : `<p class="control-note">Rehearsal can't open this file from here: Core recorded no path for it inside this project.</p>`}`;
 
 const failureMarkup = (
   diagnostic: MigrationFailureDiagnostic | undefined,
@@ -506,39 +507,39 @@ const failureMarkup = (
 export const renderOperationProgress = (snapshot: ProjectSnapshot): string => {
   const activity = snapshot.activity;
   if (!activity)
-    return '<article class="surface"><div class="empty-state"><strong>Operation evidence has not been checked</strong><p>Refresh the project or run the documented activity command. Missing information is not proof that an operation passed or is safe to cancel.</p></div></article>';
+    return `<article class="surface"><div class="empty-state"><strong>Rehearsal hasn't checked for running commands yet</strong><p>Refresh the project, or run the activity command. Having nothing to show here is not proof that a command passed or is safe to cancel.</p></div></article>`;
   const live = activity.state === "busy";
   const progress = activity.operation?.progress;
   const finishing = live && progress && progress.state !== "running";
   const interactive = isInteractiveSandboxSession(snapshot);
   const statusMessage = finishing
-    ? "Recorded stages have ended. Wait for the owning operation to release its project lock before starting another change."
+    ? "Every stage has ended. Wait for the command to release the project lock before you start another change."
     : interactive
       ? "The sandbox is ready and stays open until you close it."
       : live
-        ? "Rehearsal owns an active project operation."
-        : "The operation owner is stale. Recorded progress is historical, not a claim that a process is still running.";
+        ? "A Rehearsal command is running in this project."
+        : "The command that held this project's lock appears to have stopped without finishing. The progress below is a record of it, not a sign that anything is still running.";
   const phaseNotice =
     live && !finishing && progress?.currentStage
       ? ` ${html(phaseLabels[progress.currentStage.phase])}.`
       : "";
   const current = activity.operation
-    ? `<article class="surface"><div class="surface-heading"><span><small>Current operation</small><h2>${html(activity.operation.kind)}</h2></span><span class="state-chip">${finishing ? "Finishing" : interactive ? "Sandbox open" : live ? "Running" : "Review interrupted operation"}</span></div><div><p role="status" aria-live="polite" aria-atomic="true">${statusMessage}${phaseNotice}</p>${progress ? progressMarkup(progress, live && progress.state === "running") : `<div class="empty-state"><strong>${progress === undefined ? "This core does not expose phase progress" : "Phase evidence is unavailable"}</strong><p>Use the owning terminal for live output, then refresh. Do not infer completion, unlock the project or delete resources from missing telemetry.</p></div>`}</div></article>`
+    ? `<article class="surface"><div class="surface-heading"><span><small>Current operation</small><h2>${html(activity.operation.kind)}</h2></span><span class="state-chip">${finishing ? "Finishing" : interactive ? "Sandbox open" : live ? "Running" : "Review interrupted operation"}</span></div><div><p role="status" aria-live="polite" aria-atomic="true">${statusMessage}${phaseNotice}</p>${progress ? progressMarkup(progress, live && progress.state === "running") : `<div class="empty-state"><strong>${progress === undefined ? "This Core version doesn't report progress by stage" : "Stage progress is unavailable"}</strong><p>Watch the terminal that started the command for live output, then refresh. Missing progress isn't a reason to assume it finished, to unlock the project or to delete anything.</p></div>`}</div></article>`
     : "";
   const recent = activity.recent;
   const history =
     recent === undefined
-      ? '<div class="empty-state"><strong>Detailed operation history is unavailable in this core release</strong><p>Update the installed package for bounded structured receipts. The editor’s action history is separate from native core proof.</p></div>'
+      ? `<div class="empty-state"><strong>This Core version doesn't keep a command history</strong><p>Update Core to see recent commands here. The commands you started from this window are listed separately, below.</p></div>`
       : recent === null
-        ? '<div class="empty-state"><strong>Recent operation evidence could not be safely read</strong><p>Run Doctor or request a support report before proceeding. Existing private receipts remain untouched; no successful outcome is inferred.</p></div>'
+        ? `<div class="empty-state"><strong>Rehearsal couldn't read the recent command records</strong><p>Run Doctor or make a support report before going on. The records are left as they are, and nothing here means a command passed.</p></div>`
         : recent.length === 0
-          ? '<div class="empty-state"><strong>No recent package-owned operation receipt</strong><p>History is bounded and local. Its absence does not prove a rehearsal or manual check passed.</p></div>'
+          ? `<div class="empty-state"><strong>No recent commands recorded</strong><p>Core keeps a short history on this computer. An empty list doesn't mean a rehearsal or a manual check passed.</p></div>`
           : `<div class="version-list">${[...recent]
               .reverse()
               .map(
                 (item) =>
-                  `<article class="control-card"><div class="surface-heading"><strong>${html(item.kind)}</strong><span class="state-chip">${item.progress.state === "completed" ? "Completed" : item.progress.state === "failed" ? "Failed" : "Cancelled"}</span></div><p>Core ${html(item.rehearsalVersion ?? "version unavailable")} · ${duration(item.progress.elapsedMilliseconds)} elapsed</p>${failureMarkup(activity.recentFailures?.find(({ operationId }) => operationId === item.progress.operationId)?.diagnostic, item.progress.operationId, snapshot.lastFailedMigration?.operationId === item.progress.operationId ? snapshot.lastFailedMigration : undefined)}${progressMarkup(item.progress, false)}<details class="technical-details"><summary>Exact operation identity</summary><code>${item.progress.operationId}</code></details></article>`,
+                  `<article class="control-card"><div class="surface-heading"><strong>${html(item.kind)}</strong><span class="state-chip">${item.progress.state === "completed" ? "Completed" : item.progress.state === "failed" ? "Failed" : "Cancelled"}</span></div><p>Core ${html(item.rehearsalVersion ?? "version unavailable")} · ${duration(item.progress.elapsedMilliseconds)} elapsed</p>${failureMarkup(activity.recentFailures?.find(({ operationId }) => operationId === item.progress.operationId)?.diagnostic, item.progress.operationId, snapshot.lastFailedMigration?.operationId === item.progress.operationId ? snapshot.lastFailedMigration : undefined)}${progressMarkup(item.progress, false)}<details class="technical-details"><summary>Command ID</summary>${copyableValueMarkup(item.progress.operationId, "command ID")}</details></article>`,
               )
               .join("")}</div>`;
-  return `${current}<article class="surface"><div class="surface-heading"><span><small>Core-owned evidence</small><h2>Recent operation receipts</h2></span>${recent ? `<span class="state-chip">${countLabel(recent.length, "receipt")}</span>` : ""}</div>${history}<p class="control-note">A recorded stage or successful command is not a complete acceptance report. Real provider consent, browser behavior, account blocking, MFA and other manual checks need separate observed proof. This view does not grant process ownership or permission to cancel another session.</p></article>`;
+  return `${current}<article class="surface"><div class="surface-heading"><span><small>Recorded by Core</small><h2>Recent commands</h2></span>${recent ? `<span class="state-chip">${countLabel(recent.length, "command")}</span>` : ""}</div>${history}<p class="control-note">A finished stage or command isn't a full sign-off. Sign-in consent screens, browser behavior, account blocking, MFA and other manual checks still need you to see them work. Seeing a command here doesn't let this window cancel one that another session started.</p></article>`;
 };

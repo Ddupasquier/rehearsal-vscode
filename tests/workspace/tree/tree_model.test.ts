@@ -233,9 +233,9 @@ describe("tree model", () => {
       "Ready for rehearsal",
       "Active configuration",
       "Verified baseline",
-      "1 candidate migration",
+      "1 pending migration",
       "0 configured targets",
-      "1 disposable runtime target",
+      "1 sandbox database",
       "Sandbox application",
       "Rehearsal documentation",
     ]);

@@ -163,9 +163,9 @@ describe("configuration metadata contract", () => {
     expect(html).toContain("Empty disables automatic idle stop");
     expect(html).toContain("Rehearsal does not add instrumentation");
     expect(html).toContain(
-      "Health responses, missing activity, and resource age are not proof of inactivity",
+      "A health response, no activity or an old resource isn't proof nobody is using the app",
     );
-    expect(html).toContain("No background daemon is installed");
+    expect(html).toContain("Nothing is installed to run in the background");
     const legacy = coreConfigurationControls({
       workspaceName: "Example",
       workspaceRoot: "/not-read",

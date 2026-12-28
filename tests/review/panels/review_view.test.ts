@@ -79,7 +79,20 @@ describe("baseline and auth review presentation", () => {
     expect(html).toContain("app.widgets");
     expect(html).toContain("1 declared reference points to excluded tables");
     expect(html).toContain("did not contact or authorize a source");
-    expect(html).toContain("separate core confirmation");
+    expect(html).toContain(
+      "Replacing the baseline is a separate step that Core asks you to confirm",
+    );
+    // The privacy rules fingerprint is short on the page, with the whole value behind Copy.
+    expect(html).toContain(
+      `<code title="${"a".repeat(64)}">${"a".repeat(12)}…</code>`,
+    );
+    expect(html).toContain(
+      'aria-label="Copy the full privacy rules fingerprint"',
+    );
+    expect(html.replaceAll(/<[^>]*>/gu, "")).not.toContain("a".repeat(64));
+    expect(html).toContain("Version 2 · tied to this baseline");
+    expect(html).not.toContain("baseline-bound");
+    expect(html).not.toContain("SHA-256</dt>");
     expect(html).toMatch(
       /<div class="readiness-summary">\s+<span>1 included table<\/span>\s+<span>0 excluded tables<\/span>\s+<span>1 schema<\/span>\s+<\/div>/u,
     );
@@ -163,7 +176,7 @@ describe("baseline and auth review presentation", () => {
     expect(html).toContain(`<b>${rows}</b>`);
     expect(html).toContain(`<dd>${storage}</dd>`);
     expect(html.includes("<span>1 file · 1 byte</span>")).toBe(count > 0);
-    expect(html.includes(" to excluded tables. Review the policy")).toBe(
+    expect(html.includes(" to excluded tables. Review the privacy rules")).toBe(
       count > 0,
     );
     if (count > 0)

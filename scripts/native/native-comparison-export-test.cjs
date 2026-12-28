@@ -255,7 +255,7 @@ exports.run = async () => {
     await acknowledge(first, "active-compared");
     const second = await publish(
       "comparison-retained",
-      `Choose Second: ${retained.generationId} (retained baseline), keeping First: primary environment. Inspect Database rows: different, 10003 / 3; unavailable values must not be zero or passed. Capture the actual rendered comparison, then acknowledge action 'retained-compared'. Keep this pair selected through both exports.`,
+      `Choose Second: ${retained.generationId} (earlier baseline), keeping First: primary environment. Inspect Database rows: different, 10003 / 3; unavailable values must not be zero or passed. Capture the actual rendered comparison, then acknowledge action 'retained-compared'. Keep this pair selected through both exports.`,
     );
     await acknowledge(second, "retained-compared");
     const cancel = await publish(

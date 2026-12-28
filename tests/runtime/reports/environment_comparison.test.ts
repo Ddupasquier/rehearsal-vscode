@@ -38,7 +38,7 @@ describe("reviewed environment comparison", () => {
     expect(
       compareEnvironmentEvidence(subject(), subject({ id: "target:other" })),
     ).toEqual(result);
-    expect(result.limitations[0]).toContain("do not prove equal rows");
+    expect(result.limitations[0]).toContain("don't prove equal rows");
   });
   it("marks missing evidence unavailable, including missing equal-looking metadata", () => {
     const result = compareEnvironmentEvidence(
@@ -72,7 +72,7 @@ describe("reviewed environment comparison", () => {
     ).toBe("unavailable");
     expect(
       changed.limitations.some((limit) =>
-        limit.includes("not the complete current runtime DDL"),
+        limit.includes("not the sandbox's full current schema"),
       ),
     ).toBe(true);
   });

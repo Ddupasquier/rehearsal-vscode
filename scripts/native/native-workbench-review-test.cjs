@@ -341,7 +341,7 @@ exports.run = async () => {
       if (!guidanceOnly) {
         await publish(
           "configuration-cancel-open",
-          "In Configuration, change only Baseline versions to retain from 2 to 3 and click Review exact configuration diff. Do not apply.",
+          "In Configuration, change only Baseline versions to keep from 2 to 3 and click Review changes. Do not apply.",
         );
         await waitFor(() => reviews().length === 1);
         await unchanged();
@@ -358,7 +358,7 @@ exports.run = async () => {
 
         await publish(
           "configuration-apply-open",
-          "In Configuration, propose only Baseline versions to retain 3 again, then click Review exact configuration diff. Leave the review open.",
+          "In Configuration, propose only Baseline versions to keep 3 again, then click Review changes. Leave the review open.",
         );
         await waitFor(() => reviews().length === 1);
         await unchanged();
@@ -390,7 +390,7 @@ exports.run = async () => {
 
       await publish(
         "configuration-concurrent-review-open",
-        "In Configuration, propose only retention 2 to 3 and open Review exact configuration diff. Leave that review open; do not apply yet.",
+        "In Configuration, propose only retention 2 to 3 and open Review changes. Leave that review open; do not apply yet.",
       );
       await waitFor(() => reviews().length === 1);
       await unchanged();
@@ -444,7 +444,7 @@ exports.run = async () => {
       if (invalidBeforeReview) {
         const invalid = await publish(
           "policy-invalid-prereview",
-          `In Configuration expand All supported structured settings. Change ONLY resources.retainedEnvironmentCount from ${retainedCount.value} to 1001 and click that structured form's Review exact configuration diff. Expect refusal BEFORE any review opens; do not edit source or bypass browser validity. Capture visible field help (whole number 1 through 1000) and actual numeric validation/guidance separately without speech. Acknowledge action 'invalid-refused' after the real click/refusal. The driver checks only no review, save or terminal execution, not what you saw.`,
+          `In Configuration expand All supported settings. Change ONLY resources.retainedEnvironmentCount from ${retainedCount.value} to 1001 and click that structured form's Review changes. Expect refusal BEFORE any review opens; do not edit source or bypass browser validity. Capture visible field help (whole number 1 through 1000) and actual numeric validation/guidance separately without speech. Acknowledge action 'invalid-refused' after the real click/refusal. The driver checks only no review, save or terminal execution, not what you saw.`,
         );
         await acknowledge(invalid, "invalid-refused");
         assert.equal(reviews().length, 0);
@@ -457,7 +457,7 @@ exports.run = async () => {
       } else {
         await publish(
           "policy-invalid-review-open",
-          `In Configuration expand All supported structured settings. Change ONLY resources.retainedEnvironmentCount from ${retainedCount.value} to 1001, then click that structured form's Review exact configuration diff. This out-of-bounds policy is a review-only negative control; do not manually edit the source.`,
+          `In Configuration expand All supported settings. Change ONLY resources.retainedEnvironmentCount from ${retainedCount.value} to 1001, then click that structured form's Review changes. This out-of-bounds policy is a review-only negative control; do not manually edit the source.`,
         );
         await waitFor(() => reviews().length === 1);
         await unchanged();
@@ -483,7 +483,7 @@ exports.run = async () => {
       }
       await publish(
         "policy-valid-recovery-open",
-        `Restore resources.retainedEnvironmentCount to its saved value ${retainedCount.value} if the invalid draft remains. Then propose only cleanup.retainBaselineGenerations 3 through either the simple Baseline versions to retain field or the structured form and Review exact configuration diff. Leave this fresh valid review open.`,
+        `Restore resources.retainedEnvironmentCount to its saved value ${retainedCount.value} if the invalid draft remains. Then propose only cleanup.retainBaselineGenerations 3 through either the simple Baseline versions to keep field or the structured form and Review changes. Leave this fresh valid review open.`,
       );
       await waitFor(() => reviews().length === 1);
       await unchanged();
@@ -507,7 +507,7 @@ exports.run = async () => {
       if (!guidanceOnly) {
         await publish(
           "endpoint-review-open",
-          `In Configuration, change only Application URL to ${fixture.summaryUrl} and click Review exact configuration diff. Leave the review open; readiness must remain ${fixture.healthUrl}.`,
+          `In Configuration, change only Application URL to ${fixture.summaryUrl} and click Review changes. Leave the review open; readiness must remain ${fixture.healthUrl}.`,
         );
         await waitFor(() => reviews().length === 1);
         await unchanged();

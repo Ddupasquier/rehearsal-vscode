@@ -128,6 +128,18 @@ export const resolveWorkspaceViewScope = (
   };
 };
 
+/** Self-contained so the dashboard and the packaged webview say the same sentence. */
+export const workspaceScopeSummary = (
+  scope: {
+    readonly targets: readonly string[];
+    readonly onlyProjectOwned: boolean;
+    readonly warning: string | null;
+  },
+  configuredTargetCount: number,
+): string =>
+  scope.warning ??
+  `Showing ${scope.targets.length} of ${configuredTargetCount} ${configuredTargetCount === 1 ? "target" : "targets"}${scope.onlyProjectOwned ? " · resources from this project only" : " · shared images and engine totals still cover the whole engine"}. This changes only what you see. Commands still cover every target and every pending migration, and the approval code stays the same.`;
+
 /** Restore only current eligible full IDs; a cache is never deletion authority. */
 export const reconcileImageSelection = (
   saved: unknown,

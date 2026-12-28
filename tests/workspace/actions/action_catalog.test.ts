@@ -119,7 +119,7 @@ describe("workspace action catalog", () => {
       confirmation: {
         title: "Reset and rehearse all 2 migrations?",
         detail: expect.stringContaining(
-          "apply the same 2 migrations again (candidate set cccccccccccc)",
+          "apply the same 2 migrations again (approval code cccccccccccc)",
         ),
         confirmLabel: "Reset and Rehearse",
       },
@@ -258,18 +258,18 @@ describe("workspace action catalog", () => {
       "--config=infrastructure/rehearsal/rehearsal.config.mjs",
     ]);
     expect(plan?.confirmation).toMatchObject({
-      title: "Discard this disposable runtime?",
-      confirmLabel: "Discard Runtime",
+      title: "Discard this project's sandbox?",
+      confirmLabel: "Discard Sandbox",
       destructive: true,
     });
     expect(plan?.confirmation?.detail).toContain(
-      "deletes this project's disposable database and Storage volumes, including all current sandbox edits",
+      "deletes this project's sandbox database and Storage volumes, including all current sandbox edits",
     );
     expect(plan?.confirmation?.detail).toContain(
-      "The immutable baseline remains available to recreate the sandbox",
+      "The baseline stays, so you can create the sandbox again",
     );
     expect(plan?.confirmation?.detail).toContain(
-      "Other projects' containers and volumes are preserved",
+      "Other projects' containers and volumes are kept",
     );
     expect(plan?.confirmation?.detail).toContain(
       "The shared engine is preserved unless your explicitly enabled owner-only Colima policy verifies that Rehearsal started that exact idle engine boot and no containers are running",
@@ -351,7 +351,9 @@ describe("SQLite workspace actions", () => {
       workspaceActionPlan(sqlite(), "stopRuntime")?.confirmation?.detail,
     ).toContain("does not stop other applications");
     const discard = workspaceActionPlan(sqlite(), "discardRuntime")!;
-    expect(discard.confirmation?.detail).toContain("owned sidecars");
+    expect(discard.confirmation?.detail).toContain(
+      "the files SQLite keeps beside it",
+    );
     expect(discard.confirmation?.detail).not.toContain("Storage volumes");
     expect(discard.confirmation?.destructive).toBe(true);
     expect(workspaceActionPlan(sqlite(), "runRehearsal")?.arguments).toContain(

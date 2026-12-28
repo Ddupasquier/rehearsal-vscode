@@ -92,7 +92,7 @@ describe("baseline shape contract", () => {
     expect(html).toContain("Required");
     expect(html).toContain("not a promise");
     expect(renderBaselineShapeEvidence(null)).toContain(
-      "No measured shape receipt",
+      "No shape measurements",
     );
   });
 

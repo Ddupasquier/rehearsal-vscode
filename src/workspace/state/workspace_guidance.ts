@@ -139,7 +139,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
     return {
       label: "Offline review available",
       detail:
-        "Baseline and migration metadata were inspected. Runtime readiness is still not proven.",
+        "Rehearsal read your baseline and migrations. The sandbox isn't confirmed ready yet.",
       tone: "warning",
     };
   const sqlite = snapshot.databaseCapabilities?.engine.family === "sqlite";
@@ -147,8 +147,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
     case "loading":
       return {
         label: "Checking your project",
-        detail:
-          "Reading safe, project-local metadata. No project operation is being started.",
+        detail: "Reading this project's files. Nothing is being started.",
         tone: "active",
       };
     case "ready":
@@ -182,7 +181,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
         return {
           label: "Ready to create a sandbox",
           detail:
-            "Your project and baseline are ready. Create the disposable local runtime when you need it.",
+            "Your project and baseline are ready. Create the sandbox when you need it.",
           tone: "success",
         };
       }
@@ -190,7 +189,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
         return {
           label: "Sandbox state needs review",
           detail:
-            "The installed Rehearsal version cannot prove that a prepared runtime exists.",
+            "The installed Core can't tell whether a sandbox has been created.",
           tone: "warning",
         };
       }
@@ -210,7 +209,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
         if (execution.lastRun)
           return {
             label: `Last rehearsal ${execution.lastRun.progress.state}`,
-            detail: `${idle}This is a recorded command result, not the database lifecycle. Review its proof in Activity & reports.`,
+            detail: `${idle}This is the result of a past command, not the state of the database. See its proof in Activity & reports.`,
             tone:
               execution.lastRun.progress.state === "completed"
                 ? "success"
@@ -225,8 +224,8 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
               ? "Database sandbox running"
               : "Database sandbox prepared",
           detail: sqlite
-            ? `${idle}Owned-file readiness does not prove an application connection or a successful rehearsal.`
-            : `${idle}Database state does not prove that a rehearsal or application proof passed.`,
+            ? `${idle}A ready sandbox file doesn't mean your app is connected or that a rehearsal passed.`
+            : `${idle}A running database doesn't mean a rehearsal or its proof passed.`,
           tone: "muted",
         };
       }
@@ -249,7 +248,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
             ? "Rehearsal command running"
             : "Project command running",
         detail:
-          "A Rehearsal command is active. Database lifecycle and completed proof are separate evidence.",
+          "A Rehearsal command is running. Whether the database is running and whether the proof passed are shown separately.",
         tone: "active",
       };
     }
@@ -382,14 +381,14 @@ export const journeyFor = (
             label: "Verify",
             value:
               execution.proof === "recorded_pass"
-                ? "CLI proof passed (recorded)"
+                ? "Proof passed (recorded)"
                 : execution.proof === "recorded_failure"
-                  ? "Last CLI proof failed"
+                  ? "Last proof failed"
                   : execution.proofConfigured === true
-                    ? "CLI proof configured · not yet proven"
+                    ? "Proof set up · not run yet"
                     : execution.proofConfigured === false
-                      ? "CLI proof not configured"
-                      : "Proof evidence unavailable",
+                      ? "No proof command set"
+                      : "Proof result unavailable",
             state: execution.proof === "recorded_pass" ? "done" : "waiting",
           },
         ];

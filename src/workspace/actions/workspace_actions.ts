@@ -404,7 +404,7 @@ export class RehearsalWorkspaceActions implements vscode.Disposable {
             ? {
                 confirmation: {
                   ...plan.confirmation,
-                  detail: `${plan.confirmation.detail}\n\nSelected environment: ${environment.displayName ?? environment.target}\nImmutable ID: ${environment.projectId}\nContainers: ${environment.containerCount}\nPersistent data volumes: ${volumes.map((v) => v.name).join(", ") || "None observed"}\nShared images: preserved\nCurrent sandbox edits: ${action === "discardRuntime" ? "deleted" : "preserved"}`,
+                  detail: `${plan.confirmation.detail}\n\nSelected environment: ${environment.displayName ?? environment.target}\nPermanent ID: ${environment.projectId}\nContainers: ${environment.containerCount}\nPersistent data volumes: ${volumes.map((v) => v.name).join(", ") || "None observed"}\nShared images: preserved\nCurrent sandbox edits: ${action === "discardRuntime" ? "deleted" : "preserved"}`,
                 },
               }
             : {}),

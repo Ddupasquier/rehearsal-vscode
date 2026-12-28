@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isLocalEndpoint } from "../../runtime/transport/local_endpoint.js";
+import { isCopyableValue } from "./glossary.js";
 
 /** "waiting" lists the migrations waiting to run first, each group in migration order. */
 export const MIGRATION_SORTS = [
@@ -161,6 +162,7 @@ export type WorkspaceMessage =
   | { readonly type: "openReviewedMigration"; readonly sourceId: string }
   | { readonly type: "openMigrationInsight"; readonly findingId: string }
   | { readonly type: "openMigrationFailure"; readonly operationId: string }
+  | { readonly type: "copyValue"; readonly value: string }
   | { readonly type: "reviewStaleStop" }
   | { readonly type: "reviewVmShutdown" }
   | { readonly type: "editing"; readonly editing: boolean }
@@ -212,6 +214,11 @@ export const parseWorkspaceMessage = (
       typeof message.operationId === "string" &&
       /^[a-f0-9]{64}$/u.test(message.operationId)
       ? { type: "openMigrationFailure", operationId: message.operationId }
+      : null;
+  if (message.type === "copyValue")
+    return Object.keys(message).sort().join(",") === "type,value" &&
+      isCopyableValue(message.value)
+      ? { type: "copyValue", value: message.value }
       : null;
   if (message.type === "reviewStaleStop") return { type: "reviewStaleStop" };
   if (message.type === "reviewVmShutdown")

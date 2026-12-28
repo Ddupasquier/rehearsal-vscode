@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- The dashboard uses plain words, and the same ones on every page: **pending
+  migrations** for the candidate set, **approval code** for the approval digest,
+  **fingerprint** for a SHA-256 or digest, **verified record** for a verified receipt,
+  **privacy rules** for the policy and **stage** for a phase. One button, **Verify
+  sandbox**, replaces Verify database, Verify project and Verify runtime. **Discard
+  sandbox** replaces Discard runtime, and **Review changes** and **Review plan** replace
+  "Review exact configuration diff" and "Review exact plan".
+- A word with a dotted underline explains itself when you hover over it, and every page
+  ends with **Words on this page**, a note with the same explanations that opens with
+  the keyboard. The
+  [workbench guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#words-the-dashboard-uses)
+  lists the same words.
+- A long fingerprint shows its first 12 characters with a **Copy** button for the whole
+  value. Migrations shows the approval code once, above the list. Before, the page
+  showed it twice, once as all 64 characters.
+- The Markdown report and the comparison in Activity & reports use the same words. In
+  the JSON report, field names and each comparison fact's `key` stay as they were. The
+  text a person reads inside it follows the dashboard: each comparison fact's `label`,
+  the "(earlier baseline)" label, the comparison's limitation sentences and one
+  planned-check sentence.
 - The extension is listed as **Rehearsal: test database migrations** instead of
   **Rehearsal DB**, with the tagline "Test database migrations before you deploy" in
   its description and README. Its ID stays `rehearsal-db.rehearsal-db`, so installs,

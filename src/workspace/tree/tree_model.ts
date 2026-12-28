@@ -250,13 +250,13 @@ export const overviewItems = (
       id: "candidates",
       label:
         snapshot.candidates.count === 0
-          ? "No candidate migrations"
-          : `${snapshot.candidates.count} candidate migration${snapshot.candidates.count === 1 ? "" : "s"}`,
+          ? "No pending migrations"
+          : countLabel(snapshot.candidates.count, "pending migration"),
       description: shortDigest(snapshot.candidates.digest),
       tooltip:
         snapshot.candidates.files.length > 0
-          ? `Approval digest: ${snapshot.candidates.digest}\n${snapshot.candidates.files.join("\n")}`
-          : `Exact empty-set digest: ${snapshot.candidates.digest}`,
+          ? `Approval code: ${snapshot.candidates.digest}\n${snapshot.candidates.files.join("\n")}`
+          : `Approval code with nothing pending: ${snapshot.candidates.digest}`,
       icon: snapshot.candidates.count === 0 ? "pass" : "git-commit",
       cliCommand: configuredCoreCommand(snapshot, "candidates"),
     });
@@ -269,7 +269,7 @@ export const overviewItems = (
       tooltip: snapshot.candidates.targets
         .map(
           ({ name, configPath, count }) =>
-            `${name}: ${configPath} · ${count} candidate${count === 1 ? "" : "s"}`,
+            `${name}: ${configPath} · ${count} pending`,
         )
         .join("\n"),
       icon: "server-environment",
@@ -280,7 +280,7 @@ export const overviewItems = (
     const targetCount = snapshot.runtime.targets.length;
     items.push({
       id: "runtime",
-      label: `${targetCount} disposable runtime target${targetCount === 1 ? "" : "s"}`,
+      label: countLabel(targetCount, "sandbox database"),
       description:
         snapshot.databaseCapabilities?.engine.family === "sqlite"
           ? snapshot.runtime.targets.some(
@@ -314,7 +314,7 @@ export const overviewItems = (
       id: "application",
       label: "Sandbox application",
       description: snapshot.applicationUrl,
-      tooltip: "Configured loopback application URL",
+      tooltip: "The local address of your app, from your settings",
       icon: "globe",
       url: snapshot.applicationUrl,
       cliCommand: configuredCoreCommand(snapshot, "open"),

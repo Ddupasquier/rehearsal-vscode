@@ -366,7 +366,7 @@ export const workspaceActionPlan = (
             ["run", `--confirm-candidates=${snapshot.candidates.digest}`],
             {
               title: `Reset and rehearse all ${applied} migration${applied === 1 ? "" : "s"}?`,
-              detail: `None are waiting because the sandbox already has them. Rehearsal will reset only this project's disposable runtime to its verified baseline, then apply the same ${applied === 1 ? "migration" : `${applied} migrations`} again (candidate set ${snapshot.candidates.digest.slice(0, 12)}).`,
+              detail: `None are waiting because the sandbox already has them. Rehearsal will reset only this project's sandbox to its verified baseline, then apply the same ${applied === 1 ? "migration" : `${applied} migrations`} again (approval code ${snapshot.candidates.digest.slice(0, 12)}).`,
               confirmLabel: "Reset and Rehearse",
             },
           );
@@ -374,12 +374,12 @@ export const workspaceActionPlan = (
           snapshot,
           id,
           "Create sandbox",
-          "Restore the verified baseline and create this project's disposable runtime.",
+          "Restore the verified baseline and create this project's sandbox.",
           ["run"],
           {
             title: "Create this project's disposable sandbox?",
             detail:
-              "Rehearsal will restore the verified baseline into project-owned local resources. There are no candidate migrations waiting.",
+              "Rehearsal will restore the verified baseline into a sandbox for this project. No migrations are waiting.",
             confirmLabel: "Create Sandbox",
           },
         );
@@ -388,12 +388,11 @@ export const workspaceActionPlan = (
         snapshot,
         id,
         "Run rehearsal",
-        "Restore the baseline, apply this exact candidate set, and run verification.",
+        "Restore the baseline, apply the pending migrations and run verification.",
         ["run", `--confirm-candidates=${snapshot.candidates.digest}`],
         {
-          title: `Run ${snapshot.candidates.count} candidate migration${snapshot.candidates.count === 1 ? "" : "s"}?`,
-          detail:
-            "Rehearsal will reset only this project's disposable runtime to its verified baseline before applying the exact displayed candidate digest.",
+          title: `Run ${snapshot.candidates.count} pending migration${snapshot.candidates.count === 1 ? "" : "s"}?`,
+          detail: `Rehearsal will reset only this project's sandbox to its verified baseline, then apply the pending migrations shown (approval code ${snapshot.candidates.digest.slice(0, 12)}).`,
           confirmLabel: "Run Rehearsal",
         },
       );
@@ -409,13 +408,13 @@ export const workspaceActionPlan = (
         snapshot,
         id,
         "Apply without reset",
-        "Apply the exact candidate set to the current disposable runtime.",
+        "Apply the pending migrations to the sandbox as it is now.",
         ["migrate", `--confirm-candidates=${snapshot.candidates.digest}`],
         {
-          title: "Apply candidates without restoring the baseline?",
+          title: "Apply the pending migrations without restoring the baseline?",
           detail:
             "Existing sandbox changes will remain. Use a full rehearsal when you need a clean, reproducible result.",
-          confirmLabel: "Apply Candidates",
+          confirmLabel: "Apply Migrations",
         },
       );
     case "openSandbox":
@@ -466,7 +465,7 @@ export const workspaceActionPlan = (
         snapshot,
         id,
         "Verify sandbox",
-        "Check the current local runtime against its immutable baseline and migration history.",
+        "Check the sandbox against its baseline and migration history.",
         ["verify"],
       );
     case "reset":
@@ -476,12 +475,12 @@ export const workspaceActionPlan = (
         snapshot,
         id,
         "Reset sandbox",
-        "Restore this project's disposable runtime from its immutable baseline.",
+        "Restore this project's sandbox from its baseline.",
         ["reset"],
         {
           title: "Reset this disposable sandbox?",
           detail:
-            "This removes changes made inside the current Rehearsal runtime. It does not delete the approved baseline or another project's data.",
+            "This removes changes made inside the sandbox. It does not delete the baseline or another project's data.",
           confirmLabel: "Reset Sandbox",
           destructive: true,
         },
@@ -511,15 +510,15 @@ export const workspaceActionPlan = (
       return terminalPlan(
         snapshot,
         id,
-        "Discard runtime",
-        "Remove only this project's disposable runtime.",
+        "Discard sandbox",
+        "Remove only this project's sandbox.",
         ["discard"],
         {
-          title: "Discard this disposable runtime?",
+          title: "Discard this project's sandbox?",
           detail: sqlite
-            ? "This removes only the verified owned SQLite sandbox and its owned sidecars, including current sandbox edits. The original application database, immutable baseline and unrelated files remain intact. Close applications using the sandbox before continuing."
-            : "This deletes this project's disposable database and Storage volumes, including all current sandbox edits. The immutable baseline remains available to recreate the sandbox. Other projects' containers and volumes are preserved. The shared engine is preserved unless your explicitly enabled owner-only Colima policy verifies that Rehearsal started that exact idle engine boot and no containers are running.",
-          confirmLabel: "Discard Runtime",
+            ? "This removes only the SQLite sandbox file Rehearsal created and the files SQLite keeps beside it, including current sandbox edits. Your application's own database, the baseline and unrelated files stay as they are. Close applications using the sandbox before continuing."
+            : "This deletes this project's sandbox database and Storage volumes, including all current sandbox edits. The baseline stays, so you can create the sandbox again. Other projects' containers and volumes are kept. The shared engine is preserved unless your explicitly enabled owner-only Colima policy verifies that Rehearsal started that exact idle engine boot and no containers are running.",
+          confirmLabel: "Discard Sandbox",
           destructive: true,
         },
       );

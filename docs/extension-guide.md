@@ -33,8 +33,11 @@ database. The dashboard uses a few names for the pieces of a rehearsal.
   rows, plus a record of which migrations those rows already include.
 - **Sandbox** is the throwaway local database a rehearsal runs in. Some screens call it
   the **runtime**.
-- **Waiting** (or **pending**) migrations are the ones your baseline doesn't include
-  yet. They're what a rehearsal runs. Core calls them **candidates**.
+- **Pending migrations** are the ones your baseline doesn't include yet. A rehearsal
+  runs all of them, in order. The dashboard also says they're **waiting**. Core calls
+  them **candidates**.
+
+[Words the dashboard uses](#words-the-dashboard-uses) explains the rest.
 
 1. **Open your project and the dashboard.** Open the folder with your app's
    `package.json` and migrations. For a trusted single-folder project, the dashboard
@@ -83,7 +86,7 @@ database. The dashboard uses a few names for the pieces of a rehearsal.
 
 5. **Try your app.** If your settings say how to start your app, **Open sandbox** starts
    it against the rehearsed database. Open the local address the terminal prints.
-   Projects without an app offer **Verify database** instead.
+   Projects without an app offer **Verify sandbox** instead.
 
 Want to practice first? The
 [hands-on tutorial](https://ddupasquier.github.io/rehearsal-db/tutorial/) breaks and
@@ -110,6 +113,51 @@ The dashboard checks your project again on its own about three seconds after you
 saving, adding or removing files in a migration folder inside the workspace. The top
 bar shows when it last checked. **Refresh** reads your settings, migration files,
 baseline, sandbox status and readiness again, and changes nothing.
+
+### Words the dashboard uses
+
+A word with a dotted underline has a one-line explanation. Hover over it to read it.
+Every page also ends with **Words on this page**, a note that lists the same
+explanations and opens with the keyboard.
+
+- **Pending migrations**: The migrations your baseline doesn't include yet. A rehearsal
+  runs all of them, in order. Core calls them candidates.
+- **Approval code**: A fingerprint of the pending migrations' names and contents. You
+  approve a run by this code, so a changed file needs a new approval. Core calls it the
+  candidate digest.
+- **Fingerprint**: A code worked out from exact contents (a SHA-256 checksum). If the
+  contents change, the fingerprint changes.
+- **Baseline**: The saved starting point every rehearsal begins from: safe sample rows,
+  plus a record of which migrations those rows already include.
+- **Sandbox**: The throwaway local database a rehearsal runs in. Some screens call it
+  the runtime.
+- **Target**: One database Rehearsal manages for this project. Most projects have one.
+- **Proof**: Your project's test command, which Rehearsal runs against the sandbox after
+  the migrations.
+- **Verified record**: The local record Rehearsal keeps when a sandbox and its exact
+  migrations pass verification. Core calls it a verified receipt.
+- **Core**: The Rehearsal command-line tool: the @rehearsal-db/core package in your
+  project. The extension asks Core to do the work and shows you the results.
+- **Display profile**: A saved choice of which databases the dashboard shows. It never
+  changes what a rehearsal runs.
+- **Environment**: One target's sandbox, with the containers and data volumes that hold
+  it.
+- **Privacy rules**: Your decision for every table and column of sample data: keep the
+  value, replace it with a safe one or leave it out. Core calls them the sanitization
+  policy.
+- **Production-shaped data**: Sample data made from a copy of real data, with private
+  values replaced or left out. It is optional and needs your explicit approval.
+- **Stage**: One step of a command, such as restoring the baseline, applying migrations
+  or running the proof.
+
+A long fingerprint, such as the approval code, shows only its first 12 characters.
+**Copy** beside it puts the whole value on your clipboard, and most places show the
+whole value when you hover over the short one. **Migrations** shows the approval code
+once: above the list.
+
+Some text comes from Core word for word and keeps Core's names: Doctor's readiness
+checks, the choices on **Project setup** and a failed run's explanation. The
+[glossary](https://ddupasquier.github.io/rehearsal-db/glossary/) explains those.
 
 ## Rehearse your migrations
 
@@ -144,10 +192,10 @@ runs them again from the baseline. Overview's next step offers it too.
 4. Confirm. You get the same **Run Rehearsal** confirmation as on Overview, with a note
    naming the file and its position.
 
-Rehearsal still runs the whole waiting set, in order, with its exact fingerprint. If the
-file is already in the sandbox because the last run passed, nothing is waiting, so
-Rehearsal offers **Reset and rehearse all N** instead, which restores the baseline and
-runs them all again.
+Rehearsal still runs every pending migration, in order, under the same approval code.
+If the file is already in the sandbox because the last run passed, nothing is waiting,
+so Rehearsal offers **Reset and rehearse all N** instead, which restores the baseline
+and runs them all again.
 
 This works for plain SQL folders, Prisma 7 migrations and Drizzle migrations. For
 Prisma 8 compiled graphs, use Overview.
@@ -280,9 +328,10 @@ step shows that check while it runs.
 **Detected** values are facts Rehearsal found. **Suggested** values need your review.
 **Your decision** marks choices Rehearsal won't guess for you.
 
-On **Configuration**, you can change settings that hold plain values. Review the exact
-difference and choose **Apply changes**; **Cancel** changes nothing. Settings written as
-code expressions need **Open configuration** and a manual edit. If the file changes
+On **Configuration**, you can change settings that hold plain values. Choose
+**Review changes**, read the exact difference and choose **Apply changes**; **Cancel**
+changes nothing. Settings written as code expressions need **Open configuration** and a
+manual edit. If the file changes
 while you're reviewing, close the review, refresh and review the current file. Your
 saved and unsaved edits stay yours; nothing is overwritten.
 
@@ -300,7 +349,7 @@ readiness checks.
 **Environments** shows the resources Core manages for you, plus the CPU, memory, disk
 and retention information available.
 
-- **Sandbox maintenance** (Preview cleanup, Reset sandbox and Discard runtime) acts on
+- **Sandbox maintenance** (Preview cleanup, Reset sandbox and Discard sandbox) acts on
   this project's databases. It sits above the machine-wide list.
 - **Local Resources** lists environments, volumes, shared images and other projects'
   containers separately. Other projects' containers are read-only here. Search and sort
@@ -322,8 +371,9 @@ What happens to your sandbox data:
 | Reviewed discard      | Removed         |
 
 **Inspect environment** may show recorded restore versions, which baseline and
-migrations a sandbox holds, and configured ports. Those are records, not a fresh check,
-and they don't prove anything is listening; use **Verify** for current evidence.
+migrations a sandbox holds, and the local ports in your settings. Those are records, not
+a fresh check, and they don't prove anything is listening; use **Verify sandbox** for a
+fresh check.
 Numbers Rehearsal couldn't read show as unavailable, not zero. A different version
 alone doesn't make a resource incompatible, and age doesn't mean you stopped using it.
 
@@ -363,11 +413,16 @@ In **Activity & reports**, you can compare totals from your current or older bas
 Facts that weren't recorded stay unavailable. Matching totals don't prove that the
 schema, rows or app behave the same.
 
+Compared fingerprints are shortened like the rest; one that matches on both sides is
+shown once.
+
 You can export a report as JSON or Markdown to a file you choose. Nothing is uploaded;
-review the file before you share it. Reports keep every total but list at most 1,000
-readiness checks, 32 databases and 1,000 baseline generations, with a note when more
-were left out. If the folder's trust or the project changes while you choose where to
-save, refresh and export again.
+review the file before you share it. The Markdown report uses the dashboard's words and
+writes fingerprints in full. The JSON report keeps its technical field names, such as
+`candidates.digest`; the labels and notes inside it use the dashboard's words. Reports
+keep every total but list at most 1,000 readiness checks, 32 databases and 1,000
+baseline versions, with a note when more were left out. If the folder's trust or the
+project changes while you choose where to save, refresh and export again.
 
 ## Your database and migration tool
 

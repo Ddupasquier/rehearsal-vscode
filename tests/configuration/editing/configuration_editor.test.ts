@@ -679,6 +679,15 @@ describe("configuration proposals", () => {
     expect(result.source).toContain("retainBaselineGenerations: 4");
   });
 
+  it.each(["0", "101", "2.5", "many"])(
+    "names the form's own field when %s baseline versions are asked for",
+    (retainBaselineGenerations) => {
+      expect(() =>
+        parseConfigurationProposal({ retainBaselineGenerations }),
+      ).toThrow("Baseline versions to keep must be between 1 and 100.");
+    },
+  );
+
   it("rejects hosted addresses and unsupported expression-based fields", () => {
     expect(() =>
       parseConfigurationProposal({
