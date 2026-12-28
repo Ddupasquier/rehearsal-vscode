@@ -80,6 +80,29 @@ export const assertArchiveContents = (entries: readonly string[]): void => {
   }
 };
 
+/**
+ * Packaging turns the README's relative image paths into GitHub addresses. They
+ * must name this version's tag. An address through HEAD follows the default
+ * branch, so renaming or replacing an image there later would change or break
+ * the listing of every release already published.
+ */
+export const assertReadmeLinksPinned = (
+  readme: string,
+  version: string,
+): void => {
+  if (/\/(?:raw|blob)\/HEAD(?![\w.-])/u.test(readme))
+    throw new Error(
+      `Packaged README links through HEAD instead of the v${version} tag.`,
+    );
+  for (const [, reference] of readme.matchAll(
+    /https:\/\/github\.com\/Ddupasquier\/rehearsal-vscode\/raw\/([^/\s)"'>]+)/gu,
+  ))
+    if (reference !== `v${version}`)
+      throw new Error(
+        `Packaged README images do not load from the v${version} tag.`,
+      );
+};
+
 const main = async (): Promise<void> => {
   const suppliedCandidate = process.argv[2];
   const previousCandidate = process.argv[3]
@@ -140,6 +163,13 @@ const main = async (): Promise<void> => {
         `Packaged extension metadata does not match ${expectedIdentity}.`,
       );
     }
+
+    const { stdout: readme } = await run("unzip", [
+      "-p",
+      vsixPath,
+      "extension/readme.md",
+    ]);
+    assertReadmeLinksPinned(readme, String(expectedManifest.version));
 
     let upgradeFrom: string | null = null;
     if (previousCandidate) {

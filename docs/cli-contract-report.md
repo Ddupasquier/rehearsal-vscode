@@ -161,7 +161,7 @@ still owns which hosts are qualified.
 | `npm run check`                                                           | Types, contract/unit checks, compiled controller, and maintained checks                                                             |
 | `npm run docs:check`                                                      | Public Markdown-only formatting and Starter metadata/document checks                                                                |
 | `npm run test:lab -- /absolute/core.tgz`                                  | Read-only installed-consumer integration using disposable Lab fixtures                                                              |
-| `npm run verify:vsix -- /absolute/candidate.vsix /absolute/previous.vsix` | Exact archive allowlist, isolated installation, same-identity upgrade, and uninstall                                                |
+| `npm run verify:vsix -- /absolute/candidate.vsix /absolute/previous.vsix` | Exact archive allowlist, README images at the release tag, isolated installation, same-identity upgrade, and uninstall              |
 | Previous command with `--rollback`                                        | Reinstall and verify previous reviewed local VSIX before uninstall                                                                  |
 | `scripts/native/verify-operation-activity.ts`                             | Installed activity receipts bound to a passing Lab artifact/report                                                                  |
 | `scripts/native/verify-editor-review.ts`                                  | Config/baseline comparison and JSON/Markdown rendering                                                                              |
