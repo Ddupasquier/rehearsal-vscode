@@ -19,6 +19,12 @@
   themes.
 - Automatic updates accept the small Rehearsal logo that the next release adds to the
   dashboard, so updating to that release works with automatic updates on.
+- A project that has Core installed and no settings file yet is told **This project is
+  not set up yet**, on Overview and in the Rehearsal view, with **Open guided setup** as
+  the main action. Before, Overview said **Setup needs attention** and repeated terminal
+  commands beside the button. If Core refuses a command because the settings file is
+  missing, the dashboard gives the same guidance instead of naming an error code.
+- Overview's Readiness tile says **1 check needs attention** when one check fails.
 
 ## 1.4.5 — Rehearse an applied SQLite migration again
 
