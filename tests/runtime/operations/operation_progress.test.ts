@@ -270,6 +270,51 @@ describe("safe native operation progress", () => {
     },
   );
 
+  it.each([
+    [0, "0 recorded successful stages", "0 receipts"],
+    [1, "1 recorded successful stage", "1 receipt"],
+    [2, "2 recorded successful stages", "2 receipts"],
+  ])("counts %i as %s and %s", (count, stages, receipts) => {
+    const running = progress();
+    const live = renderOperationProgress(
+      snapshot({
+        schemaVersion: 1,
+        state: "busy",
+        operation: {
+          kind: "run",
+          startedAt,
+          rehearsalVersion: "1.2.0",
+          progress: {
+            ...running,
+            currentStage: { ...running.currentStage, id: count + 1 },
+            completedStages: Array.from({ length: count }, (_, index) => ({
+              ...running.completedStages[0]!,
+              id: index + 1,
+            })),
+          },
+        },
+        recent: [],
+      }),
+    );
+    expect(live).toContain(`<summary>${stages}</summary>`);
+    const history = renderOperationProgress(
+      snapshot({
+        schemaVersion: 1,
+        state: "idle",
+        operation: null,
+        recent: Array.from({ length: count }, (_, index) => ({
+          kind: "run",
+          rehearsalVersion: "1.2.0",
+          progress: {
+            ...ended(),
+            operationId: String(index + 1).repeat(64),
+          },
+        })),
+      }),
+    );
+    expect(history).toContain(`<span class="state-chip">${receipts}</span>`);
+  });
+
   it("renders an opaque exact-input link while keeping SQL line mapping unavailable", () => {
     const source = {
       schemaVersion: 1,

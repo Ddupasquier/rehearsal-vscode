@@ -1384,8 +1384,13 @@ describe("reviewed resource actions", () => {
       "does not prove the command started",
     );
     expect(mocks.confirm).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ modal: true }),
+      "Remove 1 selected unused image?",
+      expect.objectContaining({
+        modal: true,
+        detail: expect.stringContaining(
+          "Remove only the 1 exact image listed in the Rehearsal review.",
+        ),
+      }),
       "Remove Selected Images",
     );
     expect(mocks.execute).toHaveBeenCalledWith("npx", [
@@ -1467,12 +1472,18 @@ describe("reviewed resource actions", () => {
       expect(review.detail).toContain(
         "Container age does not prove inactivity",
       );
+      expect(review.detail).toContain("1 owned container · last start/stop");
       if (outcome === "review-cancel")
         expect(mocks.confirm).not.toHaveBeenCalled();
       else
         expect(mocks.confirm).toHaveBeenCalledWith(
           expect.any(String),
-          expect.objectContaining({ modal: true }),
+          expect.objectContaining({
+            modal: true,
+            detail: expect.stringContaining(
+              "Stop only the 1 exact environment listed in the Rehearsal review.",
+            ),
+          }),
           "Stop Reviewed Environments",
         );
       if (outcome === "approved")

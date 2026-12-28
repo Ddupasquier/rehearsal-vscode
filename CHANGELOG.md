@@ -9,6 +9,11 @@
   extension's name on the Marketplace.
 - The README shows the dashboard for the sample project from the Core PostgreSQL
   tutorial, and links that tutorial.
+- A count of one is written in the singular: **1 table**, **1 row**, **1 asset**,
+  **1 container**, **1 baseline version**, **1 of 1 target**. Before, the dashboard, the
+  Rehearsal view, the review panels and the confirmation prompts kept the plural, as in
+  **1 tables**. The Rehearsal view also groups large counts the way the dashboard does
+  (**1,204 rows**).
 - The Marketplace icon, README logo and dashboard logo use Rehearsal's new icon, a pale
   tile that stays clear on dark backgrounds. The old icon's navy half faded into dark
   themes.

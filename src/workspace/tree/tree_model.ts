@@ -5,6 +5,7 @@ import {
   configurationMissing,
   inspectionFailureCause,
 } from "../state/workspace_guidance.js";
+import { countLabel } from "../state/count_label.js";
 
 export interface OverviewItem {
   readonly id: string;
@@ -238,7 +239,7 @@ export const overviewItems = (
     items.push({
       id: "baseline",
       label: "Verified baseline",
-      description: `${snapshot.baseline.rowCount.toLocaleString()} rows · ${snapshot.baseline.tableCount.toLocaleString()} tables`,
+      description: `${countLabel(snapshot.baseline.rowCount, "row")} · ${countLabel(snapshot.baseline.tableCount, "table")}`,
       tooltip: `${snapshot.baseline.generationId}\nCreated ${snapshot.baseline.createdAt}\n${snapshot.baseline.verification}`,
       icon: "database",
       cliCommand: configuredCoreCommand(snapshot, "inspect", "baseline"),

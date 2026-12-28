@@ -1,6 +1,7 @@
 import { migrationIdentityKey } from "../native/native_migration_contract.js";
 /** Compact static warnings inside the existing migration rows, never approval controls. */
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
+import { countLabel } from "../../workspace/state/count_label.js";
 import {
   MIGRATION_INSIGHTS_LIMITATION,
   migrationInsightIndex,
@@ -74,7 +75,7 @@ export const migrationInsightsMarkup = (
       );
     }
   return {
-    summary: `<details class="technical-details"><summary>Static Migration Insights · ${report.summary.findingCount} warning${report.summary.findingCount === 1 ? "" : "s"} · ${report.summary.unknownCount} incomplete analyses</summary><p>${MIGRATION_INSIGHTS_LIMITATION}</p><p>No SQL is executed, no engine is started and no database is contacted. SQL bodies and row values are not included in findings. These hints do not change migration order, approval or rehearsal requirements.</p><p class="control-note">Bounded analysis: 1,000 candidates, 10,000 files and directory entries, 2 MiB per file, 16 MiB total input, 5,000 findings. Only the first 10 findings per migration are expanded here.</p></details>`,
+    summary: `<details class="technical-details"><summary>Static Migration Insights · ${report.summary.findingCount} warning${report.summary.findingCount === 1 ? "" : "s"} · ${countLabel(report.summary.unknownCount, "incomplete analysis", "incomplete analyses")}</summary><p>${MIGRATION_INSIGHTS_LIMITATION}</p><p>No SQL is executed, no engine is started and no database is contacted. SQL bodies and row values are not included in findings. These hints do not change migration order, approval or rehearsal requirements.</p><p class="control-note">Bounded analysis: 1,000 candidates, 10,000 files and directory entries, 2 MiB per file, 16 MiB total input, 5,000 findings. Only the first 10 findings per migration are expanded here.</p></details>`,
     entries,
   };
 };
