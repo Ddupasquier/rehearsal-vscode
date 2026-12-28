@@ -292,6 +292,30 @@ describe("tree model", () => {
     });
   });
 
+  it.each([
+    [0, "0 rows · 0 tables"],
+    [1, "1 row · 1 table"],
+    [2, "2 rows · 2 tables"],
+    [1204, "1,204 rows · 1,204 tables"],
+  ])("describes a baseline of %i as %s", (count, description) => {
+    const items = overviewItems({
+      workspaceName: "fixture",
+      workspaceRoot: "/workspace",
+      availability: "ready",
+      baseline: {
+        generationId: "baseline-1",
+        createdAt: "2026-10-09T00:00:00Z",
+        tableCount: count,
+        rowCount: count,
+        migrationCount: 2,
+        verification: "checksums_verified",
+      },
+    });
+    expect(items.find(({ id }) => id === "baseline")?.description).toBe(
+      description,
+    );
+  });
+
   it("does not surface stale project details during an active operation", () => {
     const items = overviewItems({
       workspaceName: "fixture",

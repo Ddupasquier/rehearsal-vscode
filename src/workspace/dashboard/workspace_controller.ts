@@ -305,7 +305,7 @@ export const renderWorkspaceController = (
           targetControls.forEach(control=>{if(control&&[...control.options].some(option=>option.value===scope.selectedTarget))control.value=scope.selectedTarget;});
           const profileControl=document.querySelector('#workspace-profile');if(profileControl)profileControl.value=scope.profile;
           document.querySelectorAll('[data-display-target]').forEach(row=>{row.hidden=!scope.targets.includes(row.dataset.displayTarget);});
-          const summary=scope.warning??'Displaying '+scope.targets.length+' of '+configuredTargets.length+' targets'+(scope.onlyProjectOwned?' · project-owned resources only':' · shared images and engine totals remain global')+'. Display only; project operations retain the complete plan.';
+          const summary=scope.warning??'Displaying '+scope.targets.length+' of '+configuredTargets.length+(configuredTargets.length===1?' target':' targets')+(scope.onlyProjectOwned?' · project-owned resources only':' · shared images and engine totals remain global')+'. Display only; project operations retain the complete plan.';
           document.querySelectorAll('#workspace-scope-summary,[data-scope-summary]').forEach(control=>{control.textContent=summary;});
           applyMigrationView();updateResourceView();savePreferences();rememberUi();
         };

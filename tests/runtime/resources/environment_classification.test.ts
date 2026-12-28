@@ -205,6 +205,73 @@ describe("strict environment classification and controls", () => {
         normalizeWorkspacePreferences({ resourceState }).resourceState,
       ).toBe(resourceState);
   });
+  it.each([
+    [0, "0 containers", "0 data volumes", "0 container references", "0 images"],
+    [1, "1 container", "1 data volume", "1 container reference", "1 image"],
+    [2, "2 containers", "2 data volumes", "2 container references", "2 images"],
+  ])(
+    "counts %i resource as %s, %s, %s and %s",
+    (count, containers, volumes, references, images) => {
+      const inventory = parseResourceInventoryData(rawInventory());
+      const environment = inventory.environments[0]!;
+      const html = resourceManagerMarkup(
+        {
+          ...inventory,
+          environments: [
+            {
+              ...environment,
+              containerCount: count,
+              volumeCount: count,
+              classification: {
+                ...environment.classification!,
+                review: {
+                  ...environment.classification!.review,
+                  staleAfterSeconds: count,
+                },
+              },
+            },
+          ],
+          catalog: {
+            schemaVersion: 1,
+            images: Array.from({ length: count }, (_, index) => ({
+              id: `sha256:${String(index).repeat(64)}`,
+              service: "postgres",
+              tags: [`postgres:${index}`],
+              digests: [],
+              createdAt: null,
+              bytes: 1024,
+              state: "current" as const,
+              reason: "The newest cached version is kept.",
+              references: [],
+            })),
+            volumes: [
+              {
+                name: "fixture-rehearsal-data",
+                target: "primary",
+                ownership: "project" as const,
+                purpose: "database" as const,
+                bytes: null,
+                createdAt: null,
+                lastActivityAt: null,
+                state: "attached" as const,
+                protected: true,
+                containerCount: count,
+                reason: "Owned by this project.",
+              },
+            ],
+            otherContainers: [],
+          },
+        },
+        DEFAULT_WORKSPACE_PREFERENCES,
+      );
+      expect(html).toContain(`<p>postgresql · ${containers} · ${volumes} · `);
+      expect(html).toContain(` · ${references}</p>`);
+      expect(html).toContain(`<span class="state-chip">${images}</span>`);
+      expect(html).toContain(
+        ` · configured cutoff ${count} ${count === 1 ? "second" : "seconds"} · `,
+      );
+    },
+  );
   it("refuses a not-running review on live/mixed observations and recent review without a running container", () => {
     const raw = rawInventory();
     const stoppedReview = {

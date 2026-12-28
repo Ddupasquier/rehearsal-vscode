@@ -300,6 +300,87 @@ describe("resource list pagination", () => {
     ).toBe(true);
   });
 
+  it("counts one resource, target, baseline and selected image in the singular", () => {
+    const one = harness(
+      { environment: 1, volume: 1, image: 1, other: 1 },
+      {},
+      [],
+      false,
+      {
+        targets: 1,
+        "resource-targets": 1,
+        baselines: 1,
+        "baseline-evidence": 1,
+      },
+    );
+    for (const [id, unit] of [
+      ["resource-environment-range", "environment"],
+      ["resource-volume-range", "data volume"],
+      ["resource-image-range", "image"],
+      ["resource-other-range", "other container"],
+      ["summary-targets-range", "database target"],
+      ["summary-resource-targets-range", "target resource summary"],
+      ["summary-baselines-range", "baseline version"],
+      ["summary-baseline-evidence-range", "baseline version"],
+    ] as const)
+      expect(one.control(id).textContent).toBe(
+        `1–1 of 1 ${unit} · Page 1 of 1`,
+      );
+    one.control("select-eligible-images").click();
+    expect(one.control("image-selection-summary").textContent).toContain(
+      "1 image selected · ",
+    );
+    expect(
+      harness({ environment: 1, volume: 0, image: 0, other: 0 }).control(
+        "resource-visible-count",
+      ).textContent,
+    ).toBe("1 shown on current pages · 1 of 1 resource matches");
+
+    const two = harness(
+      { environment: 2, volume: 2, image: 2, other: 2 },
+      {},
+      [],
+      false,
+      {
+        targets: 2,
+        "resource-targets": 2,
+        baselines: 2,
+        "baseline-evidence": 2,
+      },
+    );
+    for (const [id, unit] of [
+      ["resource-environment-range", "environments"],
+      ["resource-volume-range", "data volumes"],
+      ["resource-image-range", "images"],
+      ["resource-other-range", "other containers"],
+      ["summary-targets-range", "database targets"],
+      ["summary-resource-targets-range", "target resource summaries"],
+      ["summary-baselines-range", "baseline versions"],
+      ["summary-baseline-evidence-range", "baseline versions"],
+    ] as const)
+      expect(two.control(id).textContent).toBe(
+        `1–2 of 2 ${unit} · Page 1 of 1`,
+      );
+    two.control("select-eligible-images").click();
+    expect(two.control("image-selection-summary").textContent).toContain(
+      "2 images selected · ",
+    );
+    expect(two.control("resource-visible-count").textContent).toBe(
+      "8 shown on current pages · 8 of 8 resources match",
+    );
+
+    const none = harness({ environment: 0, volume: 0, image: 0, other: 0 });
+    expect(none.control("resource-environment-range").textContent).toBe(
+      "0 environments",
+    );
+    expect(none.control("image-selection-summary").textContent).toContain(
+      "0 images selected · ",
+    );
+    expect(none.control("resource-visible-count").textContent).toBe(
+      "0 shown on current pages · 0 of 0 resources match",
+    );
+  });
+
   it("scopes the complete cached target lists before slicing, without narrowing baseline evidence", () => {
     const f = harness({}, {}, [], false, {
       targets: 13,

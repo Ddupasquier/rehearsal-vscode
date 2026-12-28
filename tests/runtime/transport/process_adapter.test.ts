@@ -272,6 +272,7 @@ else process.exit(10);
     const root = await workspace("setInterval(() => {}, 1000);");
     await expect(runVersion(root, { timeoutMs: 50 })).rejects.toMatchObject({
       code: "timeout",
+      message: "The Rehearsal version check took longer than 1 second.",
     });
     for (const timeoutMs of [0, -1, NaN, Infinity, 300001])
       await expect(runVersion(root, { timeoutMs })).rejects.toMatchObject({

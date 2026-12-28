@@ -10,6 +10,7 @@ import {
   failurePoint,
   type LastFailedMigration,
 } from "../../migrations/failures/failed_migration.js";
+import { countLabel } from "../../workspace/state/count_label.js";
 
 export const OPERATION_PROGRESS_PHASES = [
   "runtime-lifecycle",
@@ -467,7 +468,7 @@ const progressMarkup = (
   progress: OperationProgressSnapshot,
   live: boolean,
 ): string => `<dl class="detail-list"><div><dt>Elapsed at inspection</dt><dd>${duration(progress.elapsedMilliseconds)}</dd></div><div><dt>${live ? "Current phase" : "Last recorded phase"}</dt><dd>${progress.currentStage ? html(phaseLabels[progress.currentStage.phase]) : progress.state === "completed" ? "All recorded phases finished" : "No phase evidence available"}</dd></div>${progress.currentStage ? `<div><dt>Target</dt><dd>${html(progress.currentStage.target ?? "Project-wide")}</dd></div><div><dt>Phase elapsed</dt><dd>${duration(progress.currentStage.durationMilliseconds)}</dd></div>` : ""}<div><dt>Last progress event from Core</dt><dd>${localTime(progress.updatedAt, LAST_EVENT_FORMAT)}</dd></div></dl>
-  <details class="technical-details"><summary>${progress.completedStages.length} recorded successful stages${progress.truncated.stages ? " · earlier stages omitted" : ""}</summary><ol>${progress.completedStages.map((item) => `<li>${html(phaseLabels[item.phase])} · ${html(item.target ?? "Project-wide")} · ${duration(item.durationMilliseconds)}</li>`).join("") || "<li>No successful stage completion was recorded.</li>"}</ol></details>
+  <details class="technical-details"><summary>${countLabel(progress.completedStages.length, "recorded successful stage")}${progress.truncated.stages ? " · earlier stages omitted" : ""}</summary><ol>${progress.completedStages.map((item) => `<li>${html(phaseLabels[item.phase])} · ${html(item.target ?? "Project-wide")} · ${duration(item.durationMilliseconds)}</li>`).join("") || "<li>No successful stage completion was recorded.</li>"}</ol></details>
   <details class="technical-details"><summary>Safe structured events${progress.truncated.events ? " · earlier events omitted" : ""}</summary><ol>${progress.events.map((item) => `<li>${localTime(item.at, EVENT_FORMAT)} · ${eventLabels[item.code]}${item.phase ? `: ${html(phaseLabels[item.phase])}` : ""}${item.target ? ` · ${html(item.target)}` : ""}</li>`).join("") || "<li>No event evidence is available.</li>"}</ol><p>Only fixed event codes and public phase/target metadata are included. Raw commands, errors, logs, paths and environment values are never rendered.</p></details>`;
 
 const failedMigrationMarkup = (failed: LastFailedMigration): string => {
@@ -539,5 +540,5 @@ export const renderOperationProgress = (snapshot: ProjectSnapshot): string => {
                   `<article class="control-card"><div class="surface-heading"><strong>${html(item.kind)}</strong><span class="state-chip">${item.progress.state === "completed" ? "Completed" : item.progress.state === "failed" ? "Failed" : "Cancelled"}</span></div><p>Core ${html(item.rehearsalVersion ?? "version unavailable")} · ${duration(item.progress.elapsedMilliseconds)} elapsed</p>${failureMarkup(activity.recentFailures?.find(({ operationId }) => operationId === item.progress.operationId)?.diagnostic, item.progress.operationId, snapshot.lastFailedMigration?.operationId === item.progress.operationId ? snapshot.lastFailedMigration : undefined)}${progressMarkup(item.progress, false)}<details class="technical-details"><summary>Exact operation identity</summary><code>${item.progress.operationId}</code></details></article>`,
               )
               .join("")}</div>`;
-  return `${current}<article class="surface"><div class="surface-heading"><span><small>Core-owned evidence</small><h2>Recent operation receipts</h2></span>${recent ? `<span class="state-chip">${recent.length} receipts</span>` : ""}</div>${history}<p class="control-note">A recorded stage or successful command is not a complete acceptance report. Real provider consent, browser behavior, account blocking, MFA and other manual checks need separate observed proof. This view does not grant process ownership or permission to cancel another session.</p></article>`;
+  return `${current}<article class="surface"><div class="surface-heading"><span><small>Core-owned evidence</small><h2>Recent operation receipts</h2></span>${recent ? `<span class="state-chip">${countLabel(recent.length, "receipt")}</span>` : ""}</div>${history}<p class="control-note">A recorded stage or successful command is not a complete acceptance report. Real provider consent, browser behavior, account blocking, MFA and other manual checks need separate observed proof. This view does not grant process ownership or permission to cancel another session.</p></article>`;
 };
