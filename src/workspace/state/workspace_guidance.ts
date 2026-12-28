@@ -36,11 +36,34 @@ export const inspectionFailureCause = (
     : `Rehearsal reported ${error.code.replaceAll("_", " ")}.${exit} Its full message is in the diagnostic log.`;
 };
 
+/**
+ * Whether Core found no configuration file for this project: a first-run state,
+ * not a failure. Doctor reports it as a failed `configuration` check beside
+ * discovery's `missing` state, and any other command refuses with
+ * CONFIGURATION_NOT_FOUND. A file that exists but is invalid, and a configured
+ * path that does not resolve, are different states with their own guidance.
+ */
+export const configurationMissing = (snapshot: ProjectSnapshot): boolean =>
+  snapshot.error
+    ? snapshot.error.code === "CONFIGURATION_NOT_FOUND"
+    : snapshot.availability === "not_ready" &&
+      snapshot.discovery?.profile.configuration.state === "missing" &&
+      snapshot.readiness?.checks.some(
+        ({ id, status }) => id === "configuration" && status === "fail",
+      ) === true;
+
 interface ProductStatus {
   readonly label: string;
   readonly detail: string;
   readonly tone: StatusTone;
 }
+
+const NOT_SET_UP: ProductStatus = {
+  label: "This project is not set up yet",
+  detail:
+    "Rehearsal has no configuration here. Guided setup creates one with your approval.",
+  tone: "muted",
+};
 
 interface JourneyStep {
   readonly label: string;
@@ -208,6 +231,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
         };
       }
     case "not_ready":
+      if (configurationMissing(snapshot)) return NOT_SET_UP;
       return {
         label: "Setup needs attention",
         detail: "Finish the remaining setup item before running a rehearsal.",
@@ -255,6 +279,7 @@ export const statusFor = (snapshot: ProjectSnapshot): ProductStatus => {
         tone: "warning",
       };
     case "error":
+      if (configurationMissing(snapshot)) return NOT_SET_UP;
       if (snapshot.error?.code === "package_link_external")
         return {
           label: "Project package link needs repair",
@@ -314,7 +339,11 @@ export const journeyFor = (
       : [
           {
             label: "Set up",
-            value: snapshot.configPath ? "Configured" : "Needs review",
+            value: snapshot.configPath
+              ? "Configured"
+              : configurationMissing(snapshot)
+                ? "Not started"
+                : "Needs review",
             state: snapshot.configPath ? "done" : "current",
           },
           {

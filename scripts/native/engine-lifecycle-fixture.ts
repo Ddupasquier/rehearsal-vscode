@@ -30,14 +30,50 @@ export function enginePreviewSnapshot(
     workspaceName: "Synthetic VM control preview · no engine operations",
     workspaceRoot: "/preview-only",
     availability: "not_ready",
+    // The shape Core reports for a project with no configuration file: Doctor's
+    // failed check beside discovery's missing state, and no error.
     ...(state === "missing-config"
       ? {
-          error: {
-            code: "CONFIG_MISSING",
-            message: "Synthetic project has no Rehearsal configuration.",
-            suggestions: [
-              "Configure the project independently of VM shutdown.",
+          readiness: {
+            state: "NOT READY",
+            passed: 0,
+            failed: 1,
+            checks: [
+              {
+                id: "configuration",
+                label: "Versioned configuration",
+                status: "fail",
+                detail:
+                  "No Rehearsal configuration was found. Checked: rehearsal.config.mjs, rehearsal.config.js, rehearsal.config.ts, infrastructure/rehearsal/rehearsal.config.mjs, infrastructure/rehearsal/rehearsal.config.ts.",
+                remediation:
+                  "Run rehearsal setup to preview first-run files for this project, then rehearsal setup --write to create them.",
+              },
             ],
+          },
+          discovery: {
+            source: "core",
+            profile: {
+              schemaVersion: 1,
+              project: {
+                name: "synthetic-project",
+                packageManifest: "present",
+              },
+              detected: [],
+              suggested: [],
+              decisions: [],
+              configuration: {
+                state: "missing",
+                activePath: null,
+                discoveredPaths: [],
+                fields: [],
+              },
+              safety: {
+                projectCodeExecuted: false,
+                environmentFilesRead: false,
+                databaseContacted: false,
+                containerEngineStarted: false,
+              },
+            },
           },
         }
       : {}),

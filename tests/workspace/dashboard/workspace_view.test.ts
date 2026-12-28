@@ -21,6 +21,12 @@ import { migrationReviewCheckboxId } from "../../../src/migrations/review/migrat
 import { parseMigrationReviewPlan } from "../../../src/migrations/review/migration_review.js";
 import { sqliteCapabilities } from "../../runtime/reports/database_capabilities_fixture.js";
 import {
+  configurationNotFoundSnapshot,
+  invalidConfigurationSnapshot,
+  SETUP_COMMAND_REMEDIATION,
+  unconfiguredSnapshot,
+} from "../state/missing_configuration_fixture.js";
+import {
   applyConfigurationProposal,
   parseConfigurationProposal,
 } from "../../../src/configuration/editing/configuration_editor.js";
@@ -3110,5 +3116,101 @@ describe("SQLite workspace presentation", () => {
     expect(html).not.toContain(
       "This core version does not expose VM shutdown controls",
     );
+  });
+});
+
+describe("a project with no configuration", () => {
+  /** The Overview's next-step card, apart from the setup page's checklist. */
+  const nextStepCard = (html: string): string =>
+    html.slice(
+      html.indexOf('<article class="next-step-card">'),
+      html.indexOf('<article class="journey-card">'),
+    );
+  const guidedSetup = `<a class="button button--primary" href="${assets.actionUris.guidedSetup}">Open guided setup</a>`;
+  const plainWords =
+    "Rehearsal has no configuration file in this project yet. Guided setup shows the files it would create and asks before writing any of them.";
+
+  it("says in plain words that it is not set up and leads with guided setup", () => {
+    const html = renderWorkspaceDocument(unconfiguredSnapshot(), assets);
+    const card = nextStepCard(html);
+    expect(card).toContain("<h2>This project is not set up yet</h2>");
+    expect(card).toContain(`<p>${plainWords}</p>`);
+    expect(card).toContain(guidedSetup);
+    expect(card.match(/button--primary/gu)).toHaveLength(1);
+    expect(card.indexOf("Open guided setup")).toBeLessThan(
+      card.indexOf("Review project setup"),
+    );
+    // Terminal instructions stay with Doctor's checklist, not beside the button.
+    expect(card).not.toContain(SETUP_COMMAND_REMEDIATION);
+    expect(card).not.toContain("Setup needs attention");
+    expect(html).toContain(`<b>Next:</b> ${SETUP_COMMAND_REMEDIATION}`);
+    expect(html).toContain("<strong>This project is not set up yet</strong>");
+    expect(html).toContain("hero-status hero-status--muted");
+    expect(html).toContain("1 check needs attention");
+    expect(html).not.toContain("1 checks need attention");
+  });
+
+  it("gives Core's refusal the same guidance, without its code as the message", () => {
+    const html = renderWorkspaceDocument(
+      configurationNotFoundSnapshot(),
+      assets,
+    );
+    const card = nextStepCard(html);
+    expect(card).toContain("<h2>This project is not set up yet</h2>");
+    expect(card).toContain(`<p>${plainWords}</p>`);
+    expect(card).toContain(guidedSetup);
+    expect(card.match(/button--primary/gu)).toHaveLength(1);
+    for (const [action, label] of [
+      ["refresh", "Try again"],
+      ["doctor", "Run Doctor"],
+      ["showOutput", "Open diagnostics"],
+    ] as const)
+      expect(card).toContain(
+        `<a class="button button--secondary" href="${assets.actionUris[action]}">${label}</a>`,
+      );
+    expect(html).not.toContain("Rehearsal reported");
+    expect(html).not.toContain("CONFIGURATION NOT FOUND");
+    expect(html).not.toContain("CONFIGURATION_NOT_FOUND");
+    expect(html).not.toContain("Project check unavailable");
+    expect(card).not.toContain("Retry the inspection");
+    // The setup page offers the same first step in this state.
+    const setup = html.slice(
+      html.indexOf('<section id="setup"'),
+      html.indexOf('<section id="migrations"'),
+    );
+    expect(setup).toContain(guidedSetup);
+  });
+
+  it("keeps Doctor's own remediation for a configuration that exists and is wrong", () => {
+    const card = nextStepCard(
+      renderWorkspaceDocument(invalidConfigurationSnapshot(), assets),
+    );
+    expect(card).toContain("<h2>Setup needs attention</h2>");
+    expect(card).toContain(
+      "Correct rehearsal.config.mjs, then run doctor again.",
+    );
+    expect(card).not.toContain("not set up yet");
+    expect(card).toContain(guidedSetup);
+  });
+
+  it("leaves every other refusal on the diagnostic card", () => {
+    const refused = configurationNotFoundSnapshot();
+    const card = nextStepCard(
+      renderWorkspaceDocument(
+        {
+          ...refused,
+          error: { ...refused.error!, code: "CONFIGURATION_INVALID" },
+        },
+        assets,
+      ),
+    );
+    expect(card).toContain("<h2>Project check unavailable</h2>");
+    expect(card).toContain(
+      "Rehearsal reported CONFIGURATION INVALID. Exit code 2. Its full message is in the diagnostic log.",
+    );
+    expect(card).toContain(
+      `<a class="button button--primary" href="${assets.actionUris.refresh}">Try again</a>`,
+    );
+    expect(card).not.toContain("Open guided setup");
   });
 });
