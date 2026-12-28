@@ -68,6 +68,8 @@ const requiredFiles = new Set([
   "extension/media/rehearsal-readme.png",
   "extension/media/workspace.css",
 ]);
+// Accepted before the release that ships it, so this version can verify that release.
+const optionalFiles = new Set(["extension/media/rehearsal-small-tile.svg"]);
 
 /** ZIP32 only: verify every entry without extraction or trusting advertised sizes. */
 const inspectArchive = (bytes: Uint8Array): Map<string, Buffer> => {
@@ -130,6 +132,7 @@ const inspectArchive = (bytes: Uint8Array): Map<string, Buffer> => {
       name.split("/").some((part) => part === "." || part === ".." || !part) ||
       canonicalNames.has(name.toLowerCase()) ||
       (!requiredFiles.has(name) &&
+        !optionalFiles.has(name) &&
         !/^extension\/dist\/src\/[a-z][a-z0-9_]*\.js$/u.test(name)) ||
       size > EXTENSION_UPDATE_LIMITS.entryBytes ||
       ((name === "extension/package.json" ||
