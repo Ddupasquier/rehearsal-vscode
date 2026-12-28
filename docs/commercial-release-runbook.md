@@ -31,9 +31,14 @@ existing coverage. Required check names and publication approvals remain unchang
    native/accessibility, security and manual gates; do not replace them with a green build.
 4. Package once with `npm run package:vsix -- --out /absolute/path/to/rehearsal-db-VERSION.vsix`
    and record its SHA-256. Packaging is not byte-reproducible, so this file is the
-   candidate from here on; never package the commit again for this release.
+   candidate from here on; never package the commit again for this release. Packaging
+   points the README's images at the `vVERSION` tag, so each listing keeps the images
+   of its own release whatever `main` holds later. They load once that tag is public,
+   and the tag must be on the packaged commit.
 5. Verify that exact file with `npm run verify:vsix -- /absolute/path/to/rehearsal-db-VERSION.vsix`.
-   Append the previous reviewed VSIX as the second path to verify an upgrade.
+   Append the previous reviewed VSIX as the second path to verify an upgrade. The check
+   fails when the packaged README links through `HEAD`, or when its images load from
+   anywhere but this version's tag.
 6. Run the Test Lab release suite with the frozen core artifact, this extension commit
    and that exact VSIX file. A failing combination of feature, database or migration
    tool holds the release. After a fix, package and verify a new file, then rerun the
@@ -78,8 +83,9 @@ After the qualified tag and its exact VSIX/`SHA256SUMS` assets are public, dispa
 existing qualification; it needs no manual VSIX upload. The workflow verifies the
 tag's protected-main ancestry, canonical free/stable identity, source manifest,
 asset identities and exact bytes again before `vsce publish --oidc --packagePath`.
-Confirm the public Marketplace version and downloaded bytes after completion;
-workflow success alone does not establish catalog availability. See Microsoft's
+Confirm the public Marketplace version and downloaded bytes after completion, and that
+the listing's images load from the release tag; workflow success alone does not
+establish catalog availability. See Microsoft's
 [Trusted Publishing instructions](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing).
 
 ## Native extension update recovery

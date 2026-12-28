@@ -25,6 +25,9 @@
   commands beside the button. If Core refuses a command because the settings file is
   missing, the dashboard gives the same guidance instead of naming an error code.
 - Overview's Readiness tile says **1 check needs attention** when one check fails.
+- The Marketplace page of each release shows the README images of that release.
+  Before, every published version loaded its images from whatever the `main` branch
+  held, so replacing an image there changed the page of releases already published.
 
 ## 1.4.5 — Rehearse an applied SQLite migration again
 
