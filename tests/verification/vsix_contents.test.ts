@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   assertArchiveContents,
+  assertReadmeLinksPinned,
   resolveVerificationVsCodeCli,
   verifyInstalledIdentity,
 } from "../../scripts/verification/verify-private-vsix.js";
@@ -75,6 +78,52 @@ describe("public VSIX archive boundary", () => {
     expect(() =>
       assertArchiveContents(publicArchive.filter((path) => path !== entry)),
     ).toThrow("Packaged extension is missing");
+  });
+});
+
+describe("packaged README links", () => {
+  const image = (reference: string): string =>
+    `![Rehearsal](https://github.com/Ddupasquier/rehearsal-vscode/raw/${reference}/media/rehearsal-readme.png)`;
+
+  it("accepts images at this version's tag beside links written in full", () => {
+    const readme = [
+      image("v1.4.6"),
+      "[guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md)",
+      "![Marketplace](https://img.shields.io/visual-studio-marketplace/v/rehearsal-db.rehearsal-db)",
+    ].join("\n");
+    expect(() => assertReadmeLinksPinned(readme, "1.4.6")).not.toThrow();
+    expect(() => assertReadmeLinksPinned("No images.", "1.4.6")).not.toThrow();
+  });
+
+  it.each([
+    ["an image", image("HEAD")],
+    [
+      "a link",
+      "[guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/HEAD/docs/extension-guide.md)",
+    ],
+  ])("refuses %s that follows HEAD", (_, line) => {
+    expect(() => assertReadmeLinksPinned(line, "1.4.6")).toThrow(
+      "links through HEAD instead of the v1.4.6 tag",
+    );
+  });
+
+  it.each([
+    ["another release's tag", image("v1.4.5")],
+    ["a branch", image("main")],
+    ["a version the shell did not fill in", image("v$npm_package_version")],
+  ])("refuses an image at %s", (_, line) => {
+    expect(() => assertReadmeLinksPinned(line, "1.4.6")).toThrow(
+      "do not load from the v1.4.6 tag",
+    );
+  });
+
+  it("packages with the README pointed at the version's tag", () => {
+    const manifest = JSON.parse(
+      readFileSync(resolve(__dirname, "../../package.json"), "utf8"),
+    ) as { scripts: Record<string, string> };
+    expect(manifest.scripts["package:vsix"]).toContain(
+      "vsce package --githubBranch v$npm_package_version",
+    );
   });
 });
 

@@ -14,6 +14,9 @@
   themes.
 - Automatic updates accept the small Rehearsal logo that the next release adds to the
   dashboard, so updating to that release works with automatic updates on.
+- The Marketplace page of each release shows the README images of that release.
+  Before, every published version loaded its images from whatever the `main` branch
+  held, so replacing an image there changed the page of releases already published.
 
 ## 1.4.5 — Rehearse an applied SQLite migration again
 

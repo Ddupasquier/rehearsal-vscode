@@ -285,7 +285,7 @@
     "verify:controller": "tsx scripts/verification/verify-packaged-controller.ts",
     "commercial:verify": "tsx scripts/verification/verify-commercial-readiness.ts",
     "docs:check": "npm run commercial:verify && vitest run tests/verification/commercial_readiness.test.ts && prettier --check \"*.md\" \"docs/**/*.md\"",
-    "package:vsix": "npm run build && vsce package",
+    "package:vsix": "npm run build && vsce package --githubBranch v$npm_package_version",
     "check": "npm run typecheck && npm test && npm run build && npm run verify:controller && npm run format:check",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
