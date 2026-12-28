@@ -1,7 +1,10 @@
 import type { ProjectSnapshot } from "../inspection/project_snapshot.js";
 import type { WorkspaceActionId } from "../actions/action_catalog.js";
 import { openSandboxSessionState } from "../../runtime/operations/operation_progress.js";
-import { inspectionFailureCause } from "../state/workspace_guidance.js";
+import {
+  configurationMissing,
+  inspectionFailureCause,
+} from "../state/workspace_guidance.js";
 
 export interface OverviewItem {
   readonly id: string;
@@ -27,6 +30,17 @@ const documentationItem = (): OverviewItem => ({
   tooltip: "Open the Rehearsal documentation website",
   icon: "book",
   url: "https://ddupasquier.github.io/rehearsal-db/",
+});
+
+/** A first-run step that starts guided setup, as a missing package offers its install. */
+const notSetUpItem = (): OverviewItem => ({
+  id: "setup",
+  label: "This project is not set up yet",
+  description: "Open guided setup",
+  tooltip:
+    "This folder has no Rehearsal configuration file. Select to review the guided setup command. It shows the files it would create and asks before writing any of them.",
+  icon: "settings-gear",
+  extensionAction: "guidedSetup",
 });
 
 const runtimeEndpoint = (
@@ -154,6 +168,9 @@ export const overviewItems = (
             : "warning",
       cliCommand: "npx @rehearsal-db/core activity",
     });
+  }
+  if (configurationMissing(snapshot)) {
+    return [...items, notSetUpItem(), documentationItem()];
   }
   if (snapshot.error) {
     const timedOut = snapshot.error.code === "timeout";

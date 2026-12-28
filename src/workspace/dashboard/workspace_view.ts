@@ -5,6 +5,7 @@ import {
   journeyFor,
   sandboxSessionPresentation,
   inspectionFailureCause,
+  configurationMissing,
   type StatusTone,
 } from "../state/workspace_guidance.js";
 export { sandboxSessionPresentation } from "../state/workspace_guidance.js";
@@ -295,6 +296,27 @@ const nextStepMarkup = (
     )
   )
     return `<p>A configured environment is protected. Review its policy before a rehearsal, reset, or discard. Starting and stopping still preserve its data.</p>${actionGroup(navigationButton("runtime", "Review protected environments"))}`;
+  if (configurationMissing(snapshot)) {
+    // First run, not a failure: the same guidance whether Doctor reported the
+    // missing file or a later command refused over it.
+    return `<p>Rehearsal has no configuration file in this project yet. Guided setup shows the files it would create and asks before writing any of them.</p>${actionGroup(
+      availableActionButton(
+        snapshot,
+        assets,
+        "guidedSetup",
+        "Open guided setup",
+        "primary",
+      ),
+      navigationButton("setup", "Review project setup"),
+      ...(snapshot.error
+        ? [
+            actionButton(assets, "refresh", "Try again"),
+            actionButton(assets, "doctor", "Run Doctor"),
+            actionButton(assets, "showOutput", "Open diagnostics"),
+          ]
+        : []),
+    )}`;
+  }
   if (snapshot.error) {
     if (snapshot.error.code === "package_link_external")
       return `<p>The workspace Rehearsal package resolves outside its repository. Install a project-local package copy or a reviewed packed candidate, then refresh.</p><ul class="recovery-list"><li>For a local source folder with npm, use <code>--install-links</code> to copy the package instead of creating an external symlink.</li><li>The repository safety boundary remains in place. No database change or editor reset is required.</li></ul>${actionGroup(actionButton(assets, "refresh", "Refresh after installing", "primary"), actionButton(assets, "showOutput", "Open diagnostics"))}`;
@@ -963,7 +985,9 @@ export const renderWorkspaceDocument = (
             "Readiness",
             readinessValue,
             readiness
-              ? `${readiness.failed} checks need attention`
+              ? readiness.failed === 1
+                ? "1 check needs attention"
+                : `${readiness.failed} checks need attention`
               : isLoading
                 ? "Reading readiness checks"
                 : snapshot.error
@@ -1214,7 +1238,7 @@ export const renderWorkspaceDocument = (
 
         <section id="setup" class="workspace-page${activePage === "setup" ? " workspace-page--active" : ""}"${activePage === "setup" ? "" : " hidden"}>
           ${pageHeader("PROJECT SETUP", "Your project, understood", "Rehearsal separates proven facts from helpful suggestions and decisions only you can make.")}
-          ${snapshot.availability === "not_ready" ? actionGroup(actionButton(assets, "guidedSetup", "Open guided setup", "primary"), actionButton(assets, "doctor", "Run Doctor")) : ""}
+          ${snapshot.availability === "not_ready" || configurationMissing(snapshot) ? actionGroup(actionButton(assets, "guidedSetup", "Open guided setup", "primary"), actionButton(assets, "doctor", "Run Doctor")) : ""}
           ${readinessMarkup(snapshot)}
           ${projectProfileMarkup(snapshot)}
         </section>
