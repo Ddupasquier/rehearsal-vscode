@@ -17,7 +17,7 @@ Rehearsal uses.
 - [Project setup and local resources](#project-setup-and-runtime-review)
 - [Stop services or shut down the VM](#stop-services-or-shut-down-the-vm)
 - [Compare and export reports](#compare-and-export-reports)
-- [SQLite, Prisma 8 and Knex](#your-database-and-migration-tool)
+- [SQLite, Prisma 8, Knex and TypeORM](#your-database-and-migration-tool)
 - [Versions and updates](#versions-and-updates)
 - [Privacy, license and support](#privacy-license-and-support)
 - [Give feedback](#give-feedback)
@@ -485,17 +485,34 @@ them. The
 [configuration guide](https://github.com/Ddupasquier/rehearsal-db/blob/main/docs/configuration.md)
 lists supported versions and limits.
 
+### TypeORM migrations
+
+With Core **2.18.0** or later and extension **1.6.0** or later, the extension reviews
+TypeORM **1.1.4** or **0.3.31** / pg **8.23.1** PostgreSQL migrations and format 8
+baselines. The dashboard lists your built JavaScript migrations by file name, such as
+`1735689600000-AddEmail.js`, which starts with TypeORM's timestamp. **Open exact
+migration input** opens the unchanged built file as text; the editor doesn't load
+TypeORM or run JavaScript. Core runs the migrations in its own isolated worker and
+handles recovery.
+
+TypeORM doesn't record checksums of the files it applied, so the editor checks today's
+built files and can't prove which code ran before. Risky-SQL warnings and impact
+analysis don't read compiled JavaScript. Date filters use the timestamp at the start of
+each file name. The
+[TypeORM walkthrough](https://ddupasquier.github.io/rehearsal-db/typeorm/) covers setup.
+
 ## Versions and updates
 
 The extension and Core have separate version numbers. The extension
 checks what your installed Core can do before it offers a feature, so a compatible
 older Core may be missing newer features without being broken.
 
-| Feature                            | Core            | Extension       |
-| ---------------------------------- | --------------- | --------------- |
-| Prisma 8.0.0-rc.25 compiled graphs | 2.4.0 or later  | 0.1.31 or later |
-| Review before the engine is ready  | 2.6 or later    | 1.1 or later    |
-| Knex 3.3.0 / pg 8.23.1             | 2.10.0 or later | 1.3.0 or later  |
+| Feature                             | Core            | Extension       |
+| ----------------------------------- | --------------- | --------------- |
+| Prisma 8.0.0-rc.25 compiled graphs  | 2.4.0 or later  | 0.1.31 or later |
+| Review before the engine is ready   | 2.6 or later    | 1.1 or later    |
+| Knex 3.3.0 / pg 8.23.1              | 2.10.0 or later | 1.3.0 or later  |
+| TypeORM 1.1.4 or 0.3.31 / pg 8.23.1 | 2.18.0 or later | 1.6.0 or later  |
 
 The [capability catalog](https://ddupasquier.github.io/rehearsal-db/capabilities/)
 lists published versions, and the

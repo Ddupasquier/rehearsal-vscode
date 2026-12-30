@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- TypeORM projects on PostgreSQL show in the dashboard, with Core 2.18.0 or later and
+  TypeORM 1.1.4 or 0.3.31 with pg 8.23.1. Migrations lists each built migration file,
+  such as `1735689600000-AddEmail.js`, and date filters and sorting use the timestamp at
+  the start of its name. **Open exact migration input** opens the built file as text;
+  the editor never runs it. SQL Insights says plainly that it doesn't read compiled
+  JavaScript, as it does for Knex. Before, the dashboard couldn't read a TypeORM
+  project's migrations. The
+  [workbench guide](https://github.com/Ddupasquier/rehearsal-vscode/blob/main/docs/extension-guide.md#typeorm-migrations)
+  lists the limits.
 - The dashboard uses plain words, and the same ones on every page: **pending
   migrations** for the candidate set, **approval code** for the approval digest,
   **fingerprint** for a SHA-256 or digest, **verified record** for a verified receipt,

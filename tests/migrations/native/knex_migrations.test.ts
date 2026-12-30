@@ -18,7 +18,7 @@ import {
 import {
   parseMigrationReviewPlan,
   assertMatchingMigrationCandidates,
-  matchingKnexBaselineReview,
+  matchingIsolatedBaselineReview,
 } from "../../../src/migrations/review/migration_review.js";
 import { parseBaselineInspectionData } from "../../../src/review/contracts/review_contract.js";
 import {
@@ -59,7 +59,9 @@ describe("explicit Knex reviewed code contracts", () => {
     expect(plan.targets[0]!.entries[1]).not.toHaveProperty("version");
     expect(plan.targets[0]!.entries[1]).not.toHaveProperty("timestamp");
     expect(baseline.historicalFileChecksums).toBe("unavailable");
-    expect(matchingKnexBaselineReview(baseline, plan.targets[0]!)).toBe(true);
+    expect(matchingIsolatedBaselineReview(baseline, plan.targets[0]!)).toBe(
+      true,
+    );
   });
   it.each([
     "version",

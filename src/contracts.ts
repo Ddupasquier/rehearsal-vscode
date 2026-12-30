@@ -92,7 +92,7 @@ export interface CandidatesData {
 }
 
 export interface BaselineData {
-  readonly formatVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  readonly formatVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   readonly engine?: SqliteBaselineEngine;
   readonly nativeMigrations?: NativeMigrationToolBinding;
   readonly generationId: string;
@@ -113,7 +113,7 @@ export interface BaselineData {
     readonly generationId: string;
     readonly createdAt: string | null;
     readonly active: boolean;
-    readonly formatVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+    readonly formatVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
     readonly engine?: SqliteBaselineEngine;
     readonly nativeMigrations?: NativeMigrationToolBinding;
     readonly rowCount: number;
@@ -774,6 +774,8 @@ const parseRuntimeEndpoint = (
 export interface RuntimeContractOptions {
   /** Set only when the installed Core advertises the Knex migrations contract. */
   readonly knexMigrations?: boolean;
+  /** Set only when the installed Core advertises the TypeORM migrations contract. */
+  readonly typeormMigrations?: boolean;
   readonly prisma8Migrations?: boolean;
   /** Set only after the installed package and target-scoped report both negotiate SQLite. */
   readonly sqliteTarget?: boolean;

@@ -81,7 +81,7 @@ import {
   parseMigrationReviewPlan,
   matchingNativeMigrationHistory,
   matchingDrizzleBaselineReview,
-  matchingKnexBaselineReview,
+  matchingIsolatedBaselineReview,
   type MigrationReviewPlan,
 } from "../../migrations/review/migration_review.js";
 import {
@@ -149,7 +149,7 @@ export interface ProjectSnapshot {
     readonly migrationCount: number;
     readonly historicalFileChecksums?: "unavailable";
     readonly verification: string;
-    readonly formatVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+    readonly formatVersion?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
     readonly engine?: SqliteBaselineEngine;
     readonly nativeMigrations?: NativeMigrationToolBinding;
     readonly migrationCutoff?: MigrationCutoff | null;
@@ -163,7 +163,7 @@ export interface ProjectSnapshot {
       readonly generationId: string;
       readonly createdAt: string | null;
       readonly active: boolean;
-      readonly formatVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+      readonly formatVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
       readonly engine?: SqliteBaselineEngine;
       readonly nativeMigrations?: NativeMigrationToolBinding;
       readonly rowCount: number;
@@ -243,7 +243,7 @@ export interface ProjectSnapshot {
     readonly configurationSha256: string | null;
     readonly baseline: {
       readonly generationId: string;
-      readonly formatVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | null;
+      readonly formatVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | null;
       readonly nativeMigrations?: NativeMigrationToolBinding;
       readonly migrationCutoff: MigrationCutoff | null;
       readonly migrationHistorySha256: string | null;
@@ -311,6 +311,7 @@ export interface SnapshotClient {
       readonly commandCapabilitiesAdvertised?: boolean;
       readonly prisma8MigrationsSchema?: 1 | null;
       readonly knexMigrationsSchema?: 1 | null;
+      readonly typeormMigrationsSchema?: 1 | null;
       readonly migrationInsightsSchema?: 1 | null;
       readonly configurationReviewSchema?: 1 | null;
       readonly engineLifecycleSchema?: 1 | null;
@@ -358,6 +359,7 @@ export const processSnapshotClient: SnapshotClient = {
           resolved.commandCapabilitiesAdvertised ?? false,
         prisma8MigrationsSchema: resolved.prisma8MigrationsSchema ?? null,
         knexMigrationsSchema: resolved.knexMigrationsSchema ?? null,
+        typeormMigrationsSchema: resolved.typeormMigrationsSchema ?? null,
         migrationInsightsSchema: resolved.migrationInsightsSchema,
         configurationReviewSchema: resolved.configurationReviewSchema,
         engineLifecycleSchema: resolved.engineLifecycleSchema,
@@ -382,6 +384,7 @@ export const processSnapshotClient: SnapshotClient = {
         resolved.commandCapabilitiesAdvertised ?? false,
       prisma8MigrationsSchema: resolved.prisma8MigrationsSchema ?? null,
       knexMigrationsSchema: resolved.knexMigrationsSchema ?? null,
+      typeormMigrationsSchema: resolved.typeormMigrationsSchema ?? null,
       migrationInsightsSchema: resolved.migrationInsightsSchema,
       configurationReviewSchema: resolved.configurationReviewSchema,
       engineLifecycleSchema: resolved.engineLifecycleSchema,
@@ -945,6 +948,7 @@ export const inspectProject = async ({
       observedDatabaseCapabilities?.engine.family === "sqlite";
     const runtimeContract = {
       knexMigrations: version.knexMigrationsSchema === 1,
+      typeormMigrations: version.typeormMigrationsSchema === 1,
       prisma8Migrations: version.prisma8MigrationsSchema === 1,
       sqliteTarget,
     };
@@ -1332,6 +1336,15 @@ export const inspectProject = async ({
         );
       if (
         parsedMigrationReview.targets.some(
+          (t) => t.migrationTool?.kind === "typeorm",
+        ) &&
+        version.typeormMigrationsSchema !== 1
+      )
+        throw new ContractError(
+          "Core does not advertise the supported TypeORM migration contract. Update Core manually and refresh.",
+        );
+      if (
+        parsedMigrationReview.targets.some(
           (t) => t.migrationTool?.kind === "drizzle",
         ) &&
         version.drizzleMigrationsSchema !== 1
@@ -1356,7 +1369,7 @@ export const inspectProject = async ({
           const migrationTarget = parsedMigrationReview.targets[index]!;
           return (
             !matchingDrizzleBaselineReview(target.baseline, migrationTarget) ||
-            !matchingKnexBaselineReview(target.baseline, migrationTarget) ||
+            !matchingIsolatedBaselineReview(target.baseline, migrationTarget) ||
             target.name !== migrationTarget.name ||
             target.provider !== migrationTarget.provider ||
             !matchingNativeMigrationHistory(
@@ -1434,6 +1447,14 @@ export const inspectProject = async ({
       throw new ContractError(
         "Core does not advertise the supported Knex migration review contract. Update Core manually and refresh.",
       );
+    if (
+      baselineExecution.result.data.formatVersion === 8 &&
+      (version.typeormMigrationsSchema !== 1 ||
+        parsedMigrationReview?.targets[0]?.migrationTool?.kind !== "typeorm")
+    )
+      throw new ContractError(
+        "Core does not advertise the supported TypeORM migration review contract. Update Core manually and refresh.",
+      );
     const baseline = {
       ...baselineExecution,
       result: {
@@ -1447,7 +1468,7 @@ export const inspectProject = async ({
     };
     if (
       parsedMigrationReview &&
-      (!matchingKnexBaselineReview(
+      (!matchingIsolatedBaselineReview(
         baseline.result.data,
         parsedMigrationReview.targets[0]!,
       ) ||

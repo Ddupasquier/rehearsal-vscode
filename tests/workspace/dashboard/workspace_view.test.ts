@@ -140,17 +140,21 @@ const exerciseViewScript = (
   },
   additionalReviewIds: readonly string[] = [],
   comparisonControls = false,
+  /** Replaces the two SQL rows, and adds the date filters, for native-row tests. */
+  migrationRowData?: readonly Record<string, string>[],
 ) => {
-  const migrationRows = ["primary", "publication"].map(
-    (target, index) =>
-      new ViewControl({
-        target,
-        name: target + "_migration",
-        status: "candidate",
-        version: "20261010000100",
-        order: String(index),
-      }),
-  );
+  const migrationRows = migrationRowData
+    ? migrationRowData.map((data) => new ViewControl({ ...data }))
+    : ["primary", "publication"].map(
+        (target, index) =>
+          new ViewControl({
+            target,
+            name: target + "_migration",
+            status: "candidate",
+            version: "20261010000100",
+            order: String(index),
+          }),
+      );
   const reviewControls = [
     ...migrationRows.map(
       (row) =>
@@ -222,6 +226,12 @@ const exerciseViewScript = (
     "select-eligible-images",
     "clear-image-selection",
   ].forEach((id) => ids.set("#" + id, new ViewControl()));
+  if (migrationRowData)
+    for (const id of ["migration-from", "migration-to"]) {
+      const control = new ViewControl();
+      control.value = "";
+      ids.set("#" + id, control);
+    }
   for (const id of ["application-url", "active-application-url"]) {
     const field = new RegExp(`<input id="${id}"[^>]*value="([^"]*)"`).exec(
       html,
@@ -1758,6 +1768,48 @@ describe("workspace control state and truthful actions", () => {
     expect(snapshot.candidates).toEqual(readySnapshot().candidates);
   });
 
+  it("filters TypeORM rows by the time in each file name, and Knex rows not at all, in the packaged controller", () => {
+    const html = renderWorkspaceDocument(readySnapshot(), assets, "migrations");
+    const row = (kind: string, name: string, order: number) => ({
+      target: "primary",
+      name: name.toLowerCase(),
+      sortName: name.toLowerCase(),
+      status: "candidate",
+      version: "",
+      nativeKind: kind,
+      nativeName: name,
+      order: String(order),
+      warning: "warnings",
+    });
+    const controller = exerciseViewScript(
+      html,
+      {},
+      false,
+      undefined,
+      [],
+      false,
+      [
+        row("typeorm", "1700000000000-CreateUsers.js", 0),
+        row("typeorm", "1735689600000-AddEmail.js", 1),
+        row("knex", "1735689600000_add_email.cjs", 2),
+      ],
+    );
+    controller.ids.get("#environment-target")!.change("all");
+    expect(controller.migrationRows.map((r) => r.hidden)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    controller.ids.get("#migration-from")!.change("2024-01-01");
+    expect(controller.migrationRows.map((r) => r.hidden)).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect(controller.ids.get("#migration-visible-count")!.textContent).toBe(
+      "1",
+    );
+  });
   it("discloses the review-memory cap without changing the complete plan or current review count", () => {
     const snapshot = readySnapshot();
     const html = renderWorkspaceDocument(snapshot, assets, "migrations");

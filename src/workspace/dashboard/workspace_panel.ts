@@ -1,5 +1,6 @@
 import {
   findReviewedMigration,
+  nativeSourceMode,
   parseReviewedMigrationSource,
   reviewedMigrationSourceCommand,
 } from "../../migrations/source/migration_source_review.js";
@@ -1088,12 +1089,18 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
         return folder.uri.fsPath;
       };
       const root = requireCurrent(),
-        resolved = await resolveWorkspaceRehearsal(root);
+        resolved = await resolveWorkspaceRehearsal(root),
+        kind = entry.nativeIdentity?.kind,
+        sourceMode = entry.nativeIdentity
+          ? nativeSourceMode(entry.nativeIdentity)
+          : true;
       requireCurrent();
       if (
-        (entry.nativeIdentity?.kind === "knex"
+        (kind === "knex"
           ? resolved.knexMigrationsSchema !== 1
-          : resolved.drizzleMigrationsSchema !== 1) ||
+          : kind === "typeorm"
+            ? resolved.typeormMigrationsSchema !== 1
+            : resolved.drizzleMigrationsSchema !== 1) ||
         resolved.version !== snapshot.version
       )
         throw new Error("Native source capability is unavailable.");
@@ -1132,11 +1139,7 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
           sha256: reference.sha256,
           workspaceRelativePath: reference.workspaceRelativePath,
         };
-      const checked = await readExactMigrationInput(
-        root,
-        source,
-        entry.nativeIdentity?.kind === "knex" ? "knex" : true,
-      );
+      const checked = await readExactMigrationInput(root, source, sourceMode);
       requireCurrent();
       const document = await vscode.workspace.openTextDocument(
         vscode.Uri.file(checked.path),
@@ -1155,11 +1158,7 @@ export class RehearsalWorkspacePanels implements vscode.Disposable {
           throw new Error("Migration document changed.");
       };
       assertDocument();
-      const confirmed = await readExactMigrationInput(
-        root,
-        source,
-        entry.nativeIdentity?.kind === "knex" ? "knex" : true,
-      );
+      const confirmed = await readExactMigrationInput(root, source, sourceMode);
       assertDocument();
       if (confirmed.identity !== checked.identity)
         throw new Error("Migration source identity changed.");

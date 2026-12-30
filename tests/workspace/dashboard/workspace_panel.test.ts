@@ -3230,3 +3230,160 @@ describe("reviewed Knex source controller", () => {
     },
   );
 });
+
+describe("reviewed TypeORM source controller", () => {
+  const filename = "1735689600000-AddEmail.js";
+  const setupTypeorm = () => {
+    const nativeIdentity = { kind: "typeorm" as const, name: filename },
+      sha = "a".repeat(64);
+    const plan = insightPlan(),
+      target = plan.targets[0]!,
+      entry = {
+        ...target.entries[0]!,
+        nativeIdentity,
+        id: `primary:typeorm:${filename}`,
+        name: filename,
+        filename,
+        sha256: sha,
+      };
+    const { version: _v, timestamp: _t, ...nativeEntry } = entry;
+    const migrationTool = {
+      schemaVersion: 1 as const,
+      kind: "typeorm" as const,
+      version: "1.1.4" as const,
+      driver: "pg" as const,
+      driverVersion: "8.23.1" as const,
+      provider: "postgresql" as const,
+      bundleSha256: sha,
+      toolchainSha256: sha,
+      isolationPolicySha256: sha,
+      historicalFileChecksums: "unavailable" as const,
+      codeFiles: [{ filename, fileSha256: sha, bytes: 34 }],
+      ledger: { schema: "public" as const, table: "migrations" as const },
+    };
+    const migrationReview = {
+      ...plan,
+      targets: [
+        {
+          ...target,
+          migrationTool,
+          baselineHistorySha256: sha,
+          baselinePrefixVerification: "exact-reviewed-code-prefix" as const,
+          entries: [nativeEntry],
+        },
+      ],
+    };
+    const snapshot = { ...ready(), version: "2.21.0", migrationReview },
+      fixture = harness(snapshot),
+      text = 'throw new Error("never execute source");',
+      path = `${snapshot.workspaceRoot}/dist/migrations/${filename}`;
+    const document = {
+      uri: editor.uri(path),
+      isDirty: false,
+      isClosed: false,
+      getText: () => text,
+    };
+    editor.resolvePackage.mockResolvedValue({
+      typeormMigrationsSchema: 1,
+      version: "2.21.0",
+    });
+    editor.read.mockImplementation(
+      async ({ expectedCommand }: { expectedCommand: string }) => ({
+        result: {
+          status: "success",
+          rehearsalVersion: "2.21.0",
+          data:
+            expectedCommand === "activity"
+              ? { schemaVersion: 1, state: "idle", operation: null }
+              : {
+                  schemaVersion: 2,
+                  evidence: "reviewed_source_input",
+                  target: "primary",
+                  candidateSha256: plan.candidateSha256,
+                  nativeIdentity,
+                  filename,
+                  sha256: sha,
+                  workspaceRelativePath: `dist/migrations/${filename}`,
+                  line: null,
+                  column: null,
+                },
+        },
+      }),
+    );
+    editor.readMigration.mockResolvedValue({
+      path,
+      text,
+      identity: "stable-file",
+    });
+    editor.module.workspace.openTextDocument.mockResolvedValue(document);
+    return { ...fixture, snapshot, document, migrationReview, nativeEntry };
+  };
+  const open = async (fixture: ReturnType<typeof setupTypeorm>) => {
+    const { migrationSourceReviewId } =
+      await import("../../../src/migrations/source/migration_source_review.js");
+    await (
+      fixture.owner as unknown as {
+        handleMessage: (p: unknown, k: string, m: unknown) => Promise<void>;
+      }
+    ).handleMessage(editor.panels[0], key, {
+      type: "openReviewedMigration",
+      sourceId: migrationSourceReviewId(
+        fixture.migrationReview,
+        fixture.nativeEntry,
+      ),
+    });
+  };
+  it("opens the compiled file after Core's source check and two exact reads with TypeORM's limits", async () => {
+    const fixture = setupTypeorm();
+    await fixture.owner.open(key);
+    await open(fixture);
+    expect(
+      editor.read.mock.calls.map(([request]) => request.expectedCommand),
+    ).toEqual(["activity", "inspect source"]);
+    expect(editor.readMigration).toHaveBeenCalledTimes(2);
+    for (const call of editor.readMigration.mock.calls)
+      expect(call.slice(1)).toEqual([
+        {
+          filename,
+          sha256: "a".repeat(64),
+          workspaceRelativePath: `dist/migrations/${filename}`,
+        },
+        "typeorm",
+      ]);
+    expect(editor.module.window.showTextDocument).toHaveBeenCalledWith(
+      fixture.document,
+      {
+        preview: true,
+        selection: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: 0 },
+        },
+      },
+    );
+    expect(editor.module.workspace.applyEdit).not.toHaveBeenCalled();
+    expect(editor.write).not.toHaveBeenCalled();
+  });
+  it.each(["older-core", "knex-only-core", "dirty", "trust"])(
+    "refuses %s before opening source",
+    async (reason) => {
+      const fixture = setupTypeorm();
+      await fixture.owner.open(key);
+      if (reason === "older-core")
+        editor.resolvePackage.mockResolvedValue({
+          typeormMigrationsSchema: null,
+          version: "2.21.0",
+        });
+      if (reason === "knex-only-core")
+        editor.resolvePackage.mockResolvedValue({
+          knexMigrationsSchema: 1,
+          drizzleMigrationsSchema: 1,
+          version: "2.21.0",
+        });
+      if (reason === "dirty") fixture.document.isDirty = true;
+      if (reason === "trust") editor.module.workspace.isTrusted = false;
+      await open(fixture);
+      expect(editor.module.window.showTextDocument).not.toHaveBeenCalled();
+      expect(editor.write).not.toHaveBeenCalled();
+    },
+  );
+});

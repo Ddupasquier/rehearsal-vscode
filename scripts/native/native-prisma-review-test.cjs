@@ -71,32 +71,58 @@ exports.snapshotObservation = (latest) => ({
   errorCode: diagnosticCode(latest?.error?.code),
   activity: enumValue(latest?.activity?.state, ["idle", "busy", "unknown"]),
   readiness: enumValue(latest?.readiness?.state, ["READY", "NOT READY"]),
-  baselineFormat: [1, 2, 3, 4, 5].includes(latest?.baseline?.formatVersion)
+  baselineFormat: [1, 2, 3, 4, 5, 8].includes(latest?.baseline?.formatVersion)
     ? latest.baseline.formatVersion
     : null,
   hasNativeBinding: Boolean(latest?.baseline?.nativeMigrations),
   insightsAvailable: latest?.migrationInsights?.state === "available",
 });
-exports.knexReviewedCandidate = (plan) => {
+/**
+ * Tools whose migrations are JavaScript that only Core's isolated worker runs: the
+ * editor reads their reviewed code as text and never analyzes or executes it.
+ */
+const isolatedTools = Object.freeze({
+  knex: {
+    label: "Knex",
+    baselineFormat: 5,
+    file: /^[A-Za-z0-9][A-Za-z0-9_-]{0,185}\.cjs$/u,
+  },
+  typeorm: {
+    label: "TypeORM",
+    baselineFormat: 8,
+    // TypeORM names each compiled migration by its 13-digit timestamp.
+    file: /^\d{13}-[A-Za-z0-9][A-Za-z0-9_-]{0,170}\.(?:c|m)?js$/u,
+  },
+});
+exports.isolatedReviewedCandidate = (plan, kind) => {
+  assert.ok(Object.hasOwn(isolatedTools, kind));
+  const tool = isolatedTools[kind];
   const entries = plan.targets
     .flatMap((target) => target.entries)
     .filter(
       (entry) =>
         entry.status === "candidate" &&
-        entry.nativeIdentity?.kind === "knex" &&
+        entry.nativeIdentity?.kind === kind &&
         entry.nativeIdentity.name === entry.filename &&
-        /^[A-Za-z0-9][A-Za-z0-9_-]{0,185}\.cjs$/u.test(entry.filename),
+        tool.file.test(entry.filename),
     );
   assert.ok(
     entries.length > 0,
-    "Require a genuine reviewed Knex candidate source.",
+    `Require a genuine reviewed ${tool.label} candidate source.`,
   );
   return entries[0];
 };
+exports.knexReviewedCandidate = (plan) =>
+  exports.isolatedReviewedCandidate(plan, "knex");
+exports.typeormReviewedCandidate = (plan) =>
+  exports.isolatedReviewedCandidate(plan, "typeorm");
 exports.run = async () => {
   const config = await readConfiguration();
   const migrationKind = config.migrationKind ?? "prisma";
-  assert.ok(["prisma", "drizzle", "knex"].includes(migrationKind));
+  assert.ok(["prisma", "drizzle", "knex", "typeorm"].includes(migrationKind));
+  const isolated = Object.hasOwn(isolatedTools, migrationKind)
+    ? isolatedTools[migrationKind]
+    : null;
   assert.equal(config.scenario, migrationKind + "-review");
   assertNativeEditorPlatform(config.host);
   assert.equal(vscode.workspace.isTrusted, true);
@@ -261,7 +287,7 @@ exports.run = async () => {
     assert.equal(latest.version, config.coreVersion);
     assert.equal(
       latest.baseline.formatVersion,
-      migrationKind === "knex" ? 5 : migrationKind === "drizzle" ? 4 : 3,
+      isolated ? isolated.baselineFormat : migrationKind === "drizzle" ? 4 : 3,
     );
     assert.ok(latest.baseline.nativeMigrations);
     const plan = latest.migrationReview;
@@ -273,13 +299,13 @@ exports.run = async () => {
           target.migrationTool?.kind === migrationKind,
       ),
     );
-    if (migrationKind === "knex") {
+    if (isolated) {
       assert.notEqual(
         latest.migrationInsights.state,
         "available",
-        "SQL Insights must not analyze Knex JavaScript.",
+        `SQL Insights must not analyze ${isolated.label} JavaScript.`,
       );
-      const entry = exports.knexReviewedCandidate(plan);
+      const entry = exports.isolatedReviewedCandidate(plan, migrationKind);
       const sourceId = runtime(
         "migration_source_review.js",
       ).migrationSourceReviewId(plan, entry);
@@ -287,13 +313,15 @@ exports.run = async () => {
         "rehearsal.openWorkspace",
         folder.uri.toString(),
       );
-      phase = "knex-reviewed-input";
+      phase = `${migrationKind}-reviewed-input`;
       await writeJson(config.phasePath, {
         state: "ready",
         sourceId,
         filename: entry.filename,
         workspaceName: latest.workspaceName,
         reviewedCodeOnly: true,
+        // Names the UI driver's screenshots for this tool.
+        migrationKind,
       });
       await wait(
         () =>
@@ -331,7 +359,7 @@ exports.run = async () => {
       };
       const exact = await runtime(
         "migration_source.js",
-      ).readExactMigrationInput(config.workspace, source, "knex");
+      ).readExactMigrationInput(config.workspace, source, migrationKind);
       assert.equal(
         vscode.window.activeTextEditor?.document.uri.fsPath,
         exact.path,
@@ -354,7 +382,7 @@ exports.run = async () => {
       );
       const rechecked = await runtime(
         "migration_source.js",
-      ).readExactMigrationInput(config.workspace, source, "knex");
+      ).readExactMigrationInput(config.workspace, source, migrationKind);
       assert.equal(rechecked.identity, exact.identity);
       assert.equal(
         hash((await readRegular(exact.path, 8 * 1024 * 1024)).bytes),
@@ -416,7 +444,7 @@ exports.run = async () => {
         coreArtifactSha256: config.coreArtifactSha256,
         coreVersion: latest.version,
         vscodeVersion: vscode.version,
-        baselineFormat: 5,
+        baselineFormat: isolated.baselineFormat,
         migrationKind,
         nativeIdentity: entry.nativeIdentity,
         baselineCutoff: latest.baseline.migrationCutoff,
@@ -445,7 +473,9 @@ exports.run = async () => {
           "no-editor-terminal-or-dirty-document",
         ],
         limitations: [
-          "Knex input read as text only; no JavaScript execution, SQL Insights or failure-position attribution. Core owns genuine database and worker isolation qualification.",
+          migrationKind === "typeorm"
+            ? "TypeORM compiled JavaScript read as text only; no JavaScript execution, SQL Insights or failure-position attribution. Core owns genuine database and worker isolation qualification."
+            : "Knex input read as text only; no JavaScript execution, SQL Insights or failure-position attribution. Core owns genuine database and worker isolation qualification.",
         ],
       });
       return;

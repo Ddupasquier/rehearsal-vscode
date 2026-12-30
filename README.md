@@ -39,11 +39,11 @@ downloads the project shown above, with fictional data.
 
 ## What it works with
 
-| What       | Support                                                                    |
-| ---------- | -------------------------------------------------------------------------- |
-| Databases  | PostgreSQL, Supabase and SQLite files                                      |
-| Migrations | Plain SQL on all three. PostgreSQL also supports Prisma, Drizzle and Knex. |
-| Computers  | macOS, Linux and Windows through WSL 2 (preview)                           |
+| What       | Support                                                                             |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Databases  | PostgreSQL, Supabase and SQLite files                                               |
+| Migrations | Plain SQL on all three. PostgreSQL also supports Prisma, Drizzle, Knex and TypeORM. |
+| Computers  | macOS, Linux and Windows through WSL 2 (preview)                                    |
 
 Each tool has its own limits. The
 [compatibility reference](https://github.com/Ddupasquier/rehearsal-db/blob/main/COMPATIBILITY.md)

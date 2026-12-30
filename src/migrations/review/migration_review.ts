@@ -5,10 +5,17 @@ import {
   type KnexMigrationToolBinding,
 } from "../native/knex_migration_contract.js";
 import {
+  matchingTypeormReviewedPrefix,
+  parseTypeormMigrationIdentity,
+  parseTypeormMigrationToolBinding,
+  type TypeormMigrationToolBinding,
+} from "../native/typeorm_migration_contract.js";
+import {
   parseDrizzleMigrationToolBinding,
   parsePrisma8MigrationToolBinding,
   parsePrisma8MigrationIdentity,
   sameNativeIdentity,
+  isIsolatedMigrationIdentity,
   type NativeMigrationIdentity,
   type Prisma8MigrationToolBinding,
   parseDrizzleMigrationIdentity,
@@ -63,7 +70,15 @@ export type NativeMigrationToolBinding =
   | PrismaMigrationToolBinding
   | DrizzleMigrationToolBinding
   | Prisma8MigrationToolBinding
-  | KnexMigrationToolBinding;
+  | KnexMigrationToolBinding
+  | TypeormMigrationToolBinding;
+/** Knex and TypeORM bindings: reviewed project JavaScript that only Core's isolated worker runs. */
+export type IsolatedMigrationToolBinding =
+  KnexMigrationToolBinding | TypeormMigrationToolBinding;
+export const isIsolatedMigrationTool = (
+  value: NativeMigrationToolBinding | undefined,
+): value is IsolatedMigrationToolBinding =>
+  value?.kind === "knex" || value?.kind === "typeorm";
 export const parseNativeMigrationToolBinding = (
   value: unknown,
 ): NativeMigrationToolBinding =>
@@ -73,13 +88,17 @@ export const parseNativeMigrationToolBinding = (
     ? parseKnexMigrationToolBinding(value)
     : value &&
         typeof value === "object" &&
-        (value as { kind?: unknown }).kind === "drizzle"
-      ? parseDrizzleMigrationToolBinding(value)
+        (value as { kind?: unknown }).kind === "typeorm"
+      ? parseTypeormMigrationToolBinding(value)
       : value &&
           typeof value === "object" &&
-          (value as { kind?: unknown }).kind === "prisma8"
-        ? parsePrisma8MigrationToolBinding(value)
-        : parsePrismaMigrationToolBinding(value);
+          (value as { kind?: unknown }).kind === "drizzle"
+        ? parseDrizzleMigrationToolBinding(value)
+        : value &&
+            typeof value === "object" &&
+            (value as { kind?: unknown }).kind === "prisma8"
+          ? parsePrisma8MigrationToolBinding(value)
+          : parsePrismaMigrationToolBinding(value);
 /** Producer bytes may differ across platforms; history identity must not. */
 export const matchingNativeMigrationHistory = (
   baseline: NativeMigrationToolBinding | undefined,
@@ -96,6 +115,8 @@ export const matchingNativeMigrationHistory = (
     );
   if (baseline.kind === "knex" && current.kind === "knex")
     return matchingKnexReviewedPrefix(baseline, current);
+  if (baseline.kind === "typeorm" && current.kind === "typeorm")
+    return matchingTypeormReviewedPrefix(baseline, current);
   if (baseline.kind === "drizzle" && current.kind === "drizzle")
     return (
       baseline.kitVersion === current.kitVersion &&
@@ -212,12 +233,15 @@ export const parseMigrationReviewPlan = (
       throw new ContractError(
         "Native migration provider does not match its target.",
       );
+    const isolated = isIsolatedMigrationTool(migrationTool);
+    const prefixed =
+      isolated ||
+      migrationTool?.kind === "drizzle" ||
+      migrationTool?.kind === "prisma8";
     if (
-      (migrationTool?.kind === "drizzle" ||
-        migrationTool?.kind === "prisma8" ||
-        migrationTool?.kind === "knex") &&
+      prefixed &&
       (target.baselinePrefixVerification !==
-        (migrationTool.kind === "knex"
+        (isolated
           ? "exact-reviewed-code-prefix"
           : "exact-native-semantic-prefix") ||
         typeof target.baselineHistorySha256 !== "string" ||
@@ -227,9 +251,7 @@ export const parseMigrationReviewPlan = (
         "Native baseline prefix verification is unavailable.",
       );
     if (
-      migrationTool?.kind !== "drizzle" &&
-      migrationTool?.kind !== "prisma8" &&
-      migrationTool?.kind !== "knex" &&
+      !prefixed &&
       (target.baselinePrefixVerification !== undefined ||
         target.baselineHistorySha256 !== undefined)
     )
@@ -251,7 +273,9 @@ export const parseMigrationReviewPlan = (
             ? parsePrisma8MigrationIdentity(entry.nativeIdentity)
             : migrationTool?.kind === "knex"
               ? parseKnexMigrationIdentity(entry.nativeIdentity)
-              : undefined;
+              : migrationTool?.kind === "typeorm"
+                ? parseTypeormMigrationIdentity(entry.nativeIdentity)
+                : undefined;
       if (nativeIdentity?.kind === "prisma8") {
         if (
           graphHashes.has(nativeIdentity.migrationHash) ||
@@ -296,7 +320,7 @@ export const parseMigrationReviewPlan = (
           entry.dependsOn[0] !==
             `${name}:${migrationIdentityKey(record(rawEntries[index - 1]) as { version?: string; nativeIdentity?: NativeMigrationIdentity })}`) ||
         !Array.isArray(entry.warnings) ||
-        (migrationTool?.kind === "knex"
+        (isolated
           ? JSON.stringify(entry.warnings) !==
             JSON.stringify([
               "historical_file_checksums_unavailable",
@@ -321,8 +345,9 @@ export const parseMigrationReviewPlan = (
       const migrationName = text(entry.name);
       const filename = text(entry.filename);
       if (
-        (migrationTool?.kind === "knex"
-          ? nativeIdentity?.kind !== "knex" ||
+        (isolated
+          ? !isIsolatedMigrationIdentity(nativeIdentity) ||
+            nativeIdentity.kind !== migrationTool.kind ||
             filename !== nativeIdentity.name ||
             migrationName !== nativeIdentity.name ||
             !migrationTool.codeFiles.some(
@@ -342,7 +367,7 @@ export const parseMigrationReviewPlan = (
                   filename !== `${version}_${migrationName}/migration.sql`
                 : !isSafeMigrationFilename(filename) ||
                   filename !== `${version}_${migrationName}.sql`) ||
-        (migrationTool?.kind !== "knex" &&
+        (!isolated &&
           (status === "candidate"
             ? entry.warnings.length !== 1
             : entry.warnings.length !== 0))
@@ -372,7 +397,7 @@ export const parseMigrationReviewPlan = (
           i > 0 &&
           (e.nativeIdentity?.kind === "prisma8"
             ? false
-            : e.nativeIdentity?.kind === "knex"
+            : isIsolatedMigrationIdentity(e.nativeIdentity)
               ? e.filename <= entries[i - 1]!.filename
               : e.nativeIdentity?.kind === "drizzle"
                 ? e.nativeIdentity.when <=
@@ -388,15 +413,12 @@ export const parseMigrationReviewPlan = (
       baselineGenerationId: text(target.baselineGenerationId),
       candidateSha256: digest(target.candidateSha256),
       ...(migrationTool ? { migrationTool } : {}),
-      ...(migrationTool?.kind === "drizzle" ||
-      migrationTool?.kind === "prisma8" ||
-      migrationTool?.kind === "knex"
+      ...(prefixed
         ? {
             baselineHistorySha256: digest(target.baselineHistorySha256),
-            baselinePrefixVerification:
-              migrationTool.kind === "knex"
-                ? ("exact-reviewed-code-prefix" as const)
-                : ("exact-native-semantic-prefix" as const),
+            baselinePrefixVerification: isolated
+              ? ("exact-reviewed-code-prefix" as const)
+              : ("exact-native-semantic-prefix" as const),
           }
         : {}),
       entries,
@@ -528,7 +550,8 @@ export const matchingDrizzleBaselineReview = (
   );
 };
 
-export const matchingKnexBaselineReview = (
+/** Knex and TypeORM: the baseline's reviewed code is an unchanged prefix of today's. */
+export const matchingIsolatedBaselineReview = (
   baseline:
     | {
         readonly nativeMigrations?: NativeMigrationToolBinding;
@@ -541,15 +564,15 @@ export const matchingKnexBaselineReview = (
     | undefined,
   target: MigrationReviewPlan["targets"][number],
 ): boolean => {
-  if (target.migrationTool?.kind !== "knex") return true;
+  if (!isIsolatedMigrationTool(target.migrationTool)) return true;
   const represented = target.entries.filter(
     (e) => e.status === "represented_by_baseline",
   );
   return (
     !!baseline &&
-    baseline.nativeMigrations?.kind === "knex" &&
+    baseline.nativeMigrations?.kind === target.migrationTool.kind &&
     baseline.historicalFileChecksums === "unavailable" &&
-    matchingKnexReviewedPrefix(
+    matchingNativeMigrationHistory(
       baseline.nativeMigrations,
       target.migrationTool,
     ) &&

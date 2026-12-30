@@ -2,6 +2,10 @@ import {
   parseKnexMigrationIdentity,
   type KnexMigrationIdentity,
 } from "./knex_migration_contract.js";
+import {
+  parseTypeormMigrationIdentity,
+  type TypeormMigrationIdentity,
+} from "./typeorm_migration_contract.js";
 /** Public native identities: journal order is never a timestamp-file version. */
 import { ContractError } from "../../contracts.js";
 export interface DrizzleMigrationIdentity {
@@ -16,8 +20,21 @@ export interface Prisma8MigrationIdentity {
   readonly to: string;
 }
 export type NativeMigrationIdentity =
-  DrizzleMigrationIdentity | Prisma8MigrationIdentity | KnexMigrationIdentity;
+  | DrizzleMigrationIdentity
+  | Prisma8MigrationIdentity
+  | KnexMigrationIdentity
+  | TypeormMigrationIdentity;
 export type MigrationCutoff = string | NativeMigrationIdentity;
+/** Knex and TypeORM migrations: project JavaScript that only Core's isolated worker runs. */
+export type IsolatedMigrationIdentity =
+  KnexMigrationIdentity | TypeormMigrationIdentity;
+export const isIsolatedMigrationIdentity = (
+  value: NativeMigrationIdentity | undefined,
+): value is IsolatedMigrationIdentity =>
+  value?.kind === "knex" || value?.kind === "typeorm";
+/** The tool's name as people write it, for notices about JavaScript migrations. */
+export const isolatedToolLabel = (kind: "knex" | "typeorm"): string =>
+  kind === "typeorm" ? "TypeORM" : "Knex";
 export interface Prisma8MigrationToolBinding {
   readonly schemaVersion: 1;
   readonly kind: "prisma8";
@@ -54,7 +71,9 @@ export const parseNativeMigrationIdentity = (
       ? parsePrisma8MigrationIdentity(value)
       : value.kind === "knex"
         ? parseKnexMigrationIdentity(value)
-        : parseDrizzleMigrationIdentity(value)
+        : value.kind === "typeorm"
+          ? parseTypeormMigrationIdentity(value)
+          : parseDrizzleMigrationIdentity(value)
     : parseDrizzleMigrationIdentity(value);
 export const parsePrisma8MigrationToolBinding = (
   value: unknown,
@@ -184,8 +203,9 @@ export const migrationIdentityKey = (entry: {
   entry.nativeIdentity
     ? entry.nativeIdentity.kind === "prisma8"
       ? `prisma8:${entry.nativeIdentity.migrationHash}:${entry.nativeIdentity.to}`
-      : entry.nativeIdentity.kind === "knex"
-        ? `knex:${entry.nativeIdentity.name}`
+      : entry.nativeIdentity.kind === "knex" ||
+          entry.nativeIdentity.kind === "typeorm"
+        ? `${entry.nativeIdentity.kind}:${entry.nativeIdentity.name}`
         : `drizzle:${entry.nativeIdentity.idx}:${entry.nativeIdentity.when}:${entry.nativeIdentity.tag}`
     : (entry.version ?? "");
 export const describeMigrationCutoff = (
@@ -198,7 +218,9 @@ export const describeMigrationCutoff = (
         ? `Prisma 8 ${value.migrationHash.slice(0, 12)} → ${value.to.slice(0, 12)}`
         : value.kind === "knex"
           ? `Knex ${value.name}`
-          : `Drizzle #${value.idx} (${value.when}, ${value.tag})`
+          : value.kind === "typeorm"
+            ? `TypeORM ${value.name}`
+            : `Drizzle #${value.idx} (${value.when}, ${value.tag})`
       : "Unavailable";
 export const sameDrizzleIdentity = (a: unknown, b: unknown): boolean => {
   try {

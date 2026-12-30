@@ -8,6 +8,7 @@ import {
 import {
   parseMigrationSourceInput,
   type MigrationSourceInput,
+  type NativeSourceMode,
 } from "./migration_source.js";
 import type {
   MigrationReviewPlan,
@@ -22,6 +23,17 @@ export interface ReviewedMigrationSource extends MigrationSourceInput {
   readonly line: null;
   readonly column: null;
 }
+/** Native kinds whose reviewed file the editor can open as text: Drizzle SQL, Knex and TypeORM JavaScript. */
+const navigableKinds: readonly string[] = ["drizzle", "knex", "typeorm"];
+export const isNavigableMigrationIdentity = (
+  value: NativeMigrationIdentity | undefined,
+): value is NativeMigrationIdentity =>
+  value !== undefined && navigableKinds.includes(value.kind);
+/** The file-name rules and limits that apply to one native migration's source. */
+export const nativeSourceMode = (
+  value: NativeMigrationIdentity,
+): NativeSourceMode =>
+  value.kind === "knex" || value.kind === "typeorm" ? value.kind : true;
 export const migrationSourceReviewId = (
   plan: MigrationReviewPlan,
   entry: MigrationReviewEntry,
@@ -38,8 +50,7 @@ export const findReviewedMigration = (
         .flatMap((t) => t.entries)
         .find(
           (e) =>
-            (e.nativeIdentity?.kind === "drizzle" ||
-              e.nativeIdentity?.kind === "knex") &&
+            isNavigableMigrationIdentity(e.nativeIdentity) &&
             migrationSourceReviewId(plan, e) === id,
         ) ?? null)
     : null;
@@ -48,12 +59,10 @@ export const reviewedMigrationSourceCommand = (
   entry: MigrationReviewEntry,
 ): readonly string[] => {
   if (
-    (entry.nativeIdentity?.kind !== "drizzle" &&
-      entry.nativeIdentity?.kind !== "knex") ||
+    !isNavigableMigrationIdentity(entry.nativeIdentity) ||
     !plan.targets.some(
       (t) =>
-        (t.migrationTool?.kind === "drizzle" ||
-          t.migrationTool?.kind === "knex") &&
+        t.migrationTool !== undefined &&
         t.migrationTool.kind === entry.nativeIdentity?.kind &&
         t.entries.includes(entry),
     )
@@ -83,8 +92,7 @@ export const parseReviewedMigrationSource = (
     x.evidence !== "reviewed_source_input" ||
     x.target !== entry.target ||
     x.candidateSha256 !== plan.candidateSha256 ||
-    (entry.nativeIdentity?.kind !== "drizzle" &&
-      entry.nativeIdentity?.kind !== "knex") ||
+    !isNavigableMigrationIdentity(entry.nativeIdentity) ||
     !sameNativeIdentity(x.nativeIdentity, entry.nativeIdentity) ||
     x.filename !== entry.filename ||
     x.sha256 !== entry.sha256 ||
@@ -98,7 +106,7 @@ export const parseReviewedMigrationSource = (
       sha256: x.sha256,
       workspaceRelativePath: x.workspaceRelativePath,
     },
-    entry.nativeIdentity.kind === "knex" ? "knex" : true,
+    nativeSourceMode(entry.nativeIdentity),
   );
   if (!source.workspaceRelativePath)
     throw new Error("Reviewed source is not project-local.");

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { knexPlan } from "../migrations/native/knex_fixture.js";
+import { typeormPlan } from "../migrations/native/typeorm_fixture.js";
 import {
   firstMatchingCandidate,
   parseNativeEditorAcceptanceArguments,
@@ -16,9 +17,16 @@ const source = readFileSync(
 const api: {
   snapshotObservation: (value: unknown) => unknown;
   knexReviewedCandidate: (value: unknown) => Record<string, unknown>;
+  typeormReviewedCandidate: (value: unknown) => Record<string, unknown>;
+  isolatedReviewedCandidate: (
+    value: unknown,
+    kind: string,
+  ) => Record<string, unknown>;
 } = {
   snapshotObservation: () => undefined,
   knexReviewedCandidate: () => ({}),
+  typeormReviewedCandidate: () => ({}),
+  isolatedReviewedCandidate: () => ({}),
 };
 runInNewContext(source, {
   exports: api,
@@ -118,6 +126,69 @@ it("native Knex source selection uses only an actual pending reviewed.cjs identi
   }
 });
 
+it("retains TypeORM format8 without inventing SQL Insights", () => {
+  expect(
+    api.snapshotObservation({
+      baseline: { formatVersion: 8, nativeMigrations: { kind: "typeorm" } },
+      migrationInsights: { state: "unavailable" },
+    }),
+  ).toMatchObject({
+    baselineFormat: 8,
+    hasNativeBinding: true,
+    insightsAvailable: false,
+  });
+});
+
+it("native TypeORM source selection uses only an actual pending timestamped file identity", () => {
+  const plan = typeormPlan();
+  const pending = plan.targets[0]!.entries[1]!;
+  expect(api.typeormReviewedCandidate(plan)).toBe(pending);
+  expect(api.isolatedReviewedCandidate(plan, "typeorm")).toBe(pending);
+  // Compiled CommonJS and ES module outputs keep the same identity rule.
+  for (const filename of [
+    "1735689600000-AddEmail.cjs",
+    "1735689600000-AddEmail.mjs",
+  ]) {
+    const changed = structuredClone(plan);
+    Object.assign(changed.targets[0]!.entries[1]!, {
+      filename,
+      nativeIdentity: { kind: "typeorm", name: filename },
+    });
+    expect(api.typeormReviewedCandidate(changed)).toBe(
+      changed.targets[0]!.entries[1],
+    );
+  }
+  for (const update of [
+    { status: "represented_by_baseline" },
+    { nativeIdentity: { kind: "knex", name: "1735689600000-AddEmail.js" } },
+    { nativeIdentity: { kind: "typeorm", name: "1735689600000-Other.js" } },
+    {
+      filename: "AddEmail.js",
+      nativeIdentity: { kind: "typeorm", name: "AddEmail.js" },
+    },
+    {
+      filename: "1735689600000-AddEmail.js.map",
+      nativeIdentity: {
+        kind: "typeorm",
+        name: "1735689600000-AddEmail.js.map",
+      },
+    },
+    {
+      filename: "1735689600000-AddEmail.ts",
+      nativeIdentity: { kind: "typeorm", name: "1735689600000-AddEmail.ts" },
+    },
+  ]) {
+    const changed = structuredClone(plan);
+    Object.assign(changed.targets[0]!.entries[1]!, update);
+    expect(() => api.typeormReviewedCandidate(changed)).toThrow();
+  }
+  // A Knex plan has no TypeORM candidate, and the reverse holds.
+  expect(() => api.typeormReviewedCandidate(knexPlan())).toThrow();
+  expect(() => api.knexReviewedCandidate(plan)).toThrow();
+  expect(() => api.isolatedReviewedCandidate(plan, "drizzle")).toThrow();
+  expect(() => api.isolatedReviewedCandidate(plan, "constructor")).toThrow();
+});
+
 it("native launcher admits only explicit Knex review mode and preserves real-consumer argument isolation", () => {
   const values = [
     "vsix",
@@ -134,23 +205,25 @@ it("native launcher admits only explicit Knex review mode and preserves real-con
       ),
       ["--code-version=1.143.0"],
     );
-  expect(
-    parseNativeEditorAcceptanceArguments([
-      ...values,
-      "--migration-kind=knex",
-    ]).get("migration-kind"),
-  ).toBe("knex");
+  for (const kind of ["knex", "typeorm"]) {
+    expect(
+      parseNativeEditorAcceptanceArguments([
+        ...values,
+        `--migration-kind=${kind}`,
+      ]).get("migration-kind"),
+    ).toBe(kind);
+    expect(() =>
+      parseNativeEditorAcceptanceArguments(
+        [...values, `--migration-kind=${kind}`],
+        "real-consumer",
+      ),
+    ).toThrow();
+  }
   expect(() =>
     parseNativeEditorAcceptanceArguments([
       ...values,
       "--migration-kind=unknown",
     ]),
-  ).toThrow();
-  expect(() =>
-    parseNativeEditorAcceptanceArguments(
-      [...values, "--migration-kind=knex"],
-      "real-consumer",
-    ),
   ).toThrow();
 });
 
