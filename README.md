@@ -19,7 +19,7 @@ a temporary local database from sample data you review, applies the migrations y
 approve and runs your tests.
 
 <p align="center">
-  <img src="media/rehearsal-dashboard.png" width="787" alt="The Rehearsal dashboard in VS Code for the sample PostgreSQL project from the Core tutorial. It shows Core 2.16.0 and extension 1.4.5, the local container engine running, and the last rehearsal completed. Four tiles read: readiness 15 of 15 checks, a baseline of 1 table, no migrations waiting, and the database stopped." />
+  <img src="media/rehearsal-dashboard.png" width="790" alt="The Rehearsal dashboard in VS Code for the sample PostgreSQL project from the Core tutorial. It shows Core 2.21.0 and extension 1.5.0, the local container engine running, and the last rehearsal completed. Four tiles read: readiness 15 of 15 checks, a baseline of 1 table, no migrations waiting, and the database stopped." />
 </p>
 
 Want to see this with a sample project first? The
