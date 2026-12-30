@@ -1,6 +1,7 @@
 import { migrationIdentityKey } from "../native/native_migration_contract.js";
 /** Compact static warnings inside the existing migration rows, never approval controls. */
 import type { ProjectSnapshot } from "../../workspace/inspection/project_snapshot.js";
+import { isIsolatedMigrationTool } from "../review/migration_review.js";
 import { countLabel } from "../../workspace/state/count_label.js";
 import {
   MIGRATION_INSIGHTS_LIMITATION,
@@ -21,14 +22,24 @@ export const migrationInsightsMarkup = (
 } => {
   const entries = new Map<string, string>();
   const state = snapshot.migrationInsights;
-  if (
-    snapshot.migrationReview?.targets.some(
-      (t) => t.migrationTool?.kind === "knex",
-    )
-  )
+  const javascript = [
+    ...new Set(
+      snapshot.migrationReview?.targets.flatMap((t) =>
+        isIsolatedMigrationTool(t.migrationTool) ? [t.migrationTool.kind] : [],
+      ),
+    ),
+  ];
+  if (javascript.length)
     return {
-      summary:
-        '<p class="control-note">Static SQL Insights does not analyze Knex JavaScript. Review the exact migration source; no SQL validity, execution safety or past applied-byte evidence is inferred.</p>',
+      summary: `<p class="control-note">Static SQL Insights does not analyze ${javascript
+        .map((kind) =>
+          kind === "typeorm"
+            ? "TypeORM's compiled JavaScript"
+            : "Knex JavaScript",
+        )
+        .join(
+          " or ",
+        )}. Review the exact migration source; no SQL validity, execution safety or past applied-byte evidence is inferred.</p>`,
       entries,
     };
   if (!state) return { summary: "", entries };

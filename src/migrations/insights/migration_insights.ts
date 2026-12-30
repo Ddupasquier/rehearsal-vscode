@@ -1,11 +1,15 @@
 import {
+  isIsolatedMigrationIdentity,
   migrationIdentityKey,
   sameDrizzleIdentity,
   type NativeMigrationIdentity,
 } from "../native/native_migration_contract.js";
 /** Optional, bounded static warnings. Never SQL validity or database safety evidence. */
 import { createHash } from "node:crypto";
-import type { MigrationReviewPlan } from "../review/migration_review.js";
+import {
+  isIsolatedMigrationTool,
+  type MigrationReviewPlan,
+} from "../review/migration_review.js";
 import {
   parseMigrationSourceInput,
   type MigrationSourceInput,
@@ -165,7 +169,9 @@ export const parseMigrationInsights = (
     MIGRATION_INSIGHTS_OUTPUT_BYTES
   )
     return fail();
-  if (plan.targets.some((t) => t.migrationTool?.kind === "knex")) return fail();
+  // Knex and TypeORM migrations are JavaScript; static SQL Insights never reads them.
+  if (plan.targets.some((t) => isIsolatedMigrationTool(t.migrationTool)))
+    return fail();
   const data = object(
     value,
     "candidateCount,candidateSha256,inspectorVersion,limitation,limits,safety,schemaVersion,summary,targets,verdict",
@@ -234,7 +240,8 @@ export const parseMigrationInsights = (
               : "coverage,filename,findings,sha256,unknownReasons,verdict,version,workspaceRelativePath",
           ),
           candidate = pending[index]!;
-        if (candidate.nativeIdentity?.kind === "knex") return fail();
+        if (isIsolatedMigrationIdentity(candidate.nativeIdentity))
+          return fail();
         const source = parseMigrationSourceInput(
           {
             filename: entry.filename,

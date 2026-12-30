@@ -638,3 +638,23 @@ loads its SDK or executes project JavaScript. SQL Insights does not analyze Knex
 JavaScript. Core doctor owns worker readiness; parsing a binding is not execution
 qualification. Core's isolated worker runs the migrations; the Test Lab's `native-editor` Knex
 group is the packaged-extension acceptance.
+
+### TypeORM reviewed-code review
+
+TypeORM review consumes public `typeormMigrations: 1` and format 8 the same way, without
+changing SQL, Prisma, Drizzle or Knex identities. Format 8 requires that capability, a
+PostgreSQL target and a closed `{kind: "typeorm", name}` cutoff.
+`src/migrations/native/typeorm_migration_contract.ts` owns the pinned TypeORM 1.1.4 or
+0.3.31 / pg 8.23.1 / `public.migrations` binding, bounded code-file receipts and
+timestamped `.js`, `.cjs` or `.mjs` filename identities; other top-level files must be a
+migration's `.map` or `.d.ts` companions. MySQL and MariaDB bindings are refused.
+`matchingIsolatedBaselineReview` checks both tools' baselines with the same prefix rule:
+version, driver, provider and isolation policy stay equal, and every baseline code file
+keeps its hash and size. Historical applied-file checksums remain explicitly
+unavailable. The 13-digit timestamp that starts each file name orders date filters and
+sorting; it comes from the file name, not from when a database applied it.
+
+Source navigation reuses the Knex path in `typeorm` mode, with 3,072-byte paths and
+8 MiB files read as text. The editor never loads TypeORM or executes project
+JavaScript, and SQL Insights does not analyze compiled JavaScript. The Test Lab's
+TypeORM editor lane is the packaged-extension acceptance.

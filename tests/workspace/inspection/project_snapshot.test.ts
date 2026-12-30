@@ -3802,3 +3802,132 @@ describe("Knex snapshot public cross-view binding", () => {
     expect(result.migrationReview).toBeUndefined();
   });
 });
+
+describe("TypeORM snapshot public cross-view binding", () => {
+  const inspectTypeorm = async (change = "valid") => {
+    const { typeormPlan: rawPlan, typeormBaseline: rawBaseline } =
+        await import("../../migrations/native/typeorm_fixture.js"),
+      base = client(),
+      plan = rawPlan(),
+      baseline = rawBaseline(),
+      candidate = plan.targets[0]!.entries[1]!;
+    if (change === "unknown-plan-schema") plan.schemaVersion = 2;
+    if (change === "cutoff-drift")
+      baseline.migrationCutoff = {
+        ...baseline.migrationCutoff,
+        name: "1700000000001-Other.js",
+      };
+    if (change === "count-drift") baseline.migrationCount = 2;
+    if (change === "append")
+      plan.targets[0]!.migrationTool.toolchainSha256 = "b".repeat(64);
+    if (change === "prefix-drift")
+      plan.targets[0]!.baselineHistorySha256 = "b".repeat(64);
+    if (change === "unverified-prefix")
+      plan.targets[0]!.baselinePrefixVerification = "unknown";
+    if (change === "version-drift") {
+      const { typeormBinding, typeormFiles } =
+        await import("../../migrations/native/typeorm_fixture.js");
+      plan.targets[0]!.migrationTool = typeormBinding(typeormFiles(), "0.3.31");
+    }
+    return inspectProject({
+      workspaceName: "fixture",
+      workspaceRoot: "/workspace",
+      trusted: true,
+      client: {
+        ...base,
+        version: async (...args) => ({
+          ...(await base.version(...args)),
+          migrationReviewSchema: 1 as const,
+          // Core's Knex contract alone doesn't cover TypeORM.
+          knexMigrationsSchema: 1,
+          ...(change === "old-core" ? {} : { typeormMigrationsSchema: 1 }),
+        }),
+        command: async <Data>(
+          options: Parameters<SnapshotClient["command"]>[0],
+        ) => {
+          if (options.expectedCommand === "inspect plan")
+            return envelope("inspect plan", plan) as {
+              result: ResultEnvelope<Data>;
+              exitCode: number;
+            };
+          if (options.expectedCommand === "inspect baseline")
+            return envelope("inspect baseline", baseline) as {
+              result: ResultEnvelope<Data>;
+              exitCode: number;
+            };
+          if (options.expectedCommand === "candidates") {
+            const c = {
+              nativeIdentity: candidate.nativeIdentity,
+              name: candidate.name,
+              filename: candidate.filename,
+              sha256: candidate.sha256,
+              status: "candidate",
+            };
+            return envelope("candidates", {
+              baselineGenerationId: "baseline-1",
+              candidateSha256: plan.candidateSha256,
+              candidateCount: 1,
+              candidates: [c],
+              targets: [
+                {
+                  name: "primary",
+                  configPath: "/workspace/rehearsal.config.mjs",
+                  candidateSha256: plan.targets[0]!.candidateSha256,
+                  candidateCount: 1,
+                  candidates: [c],
+                },
+              ],
+            }) as { result: ResultEnvelope<Data>; exitCode: number };
+          }
+          const execution = await base.command<Data>(options);
+          if (options.expectedCommand === "explain") {
+            const explained = execution.result.data as unknown as ExplainData;
+            return {
+              ...execution,
+              result: {
+                ...execution.result,
+                data: {
+                  ...explained,
+                  targets: [
+                    { name: "primary", plan: { ...explained, baseline } },
+                  ],
+                },
+              },
+            } as { result: ResultEnvelope<Data>; exitCode: number };
+          }
+          return execution;
+        },
+      },
+    });
+  };
+  it("keeps format 8, the cutoff and TypeORM candidates that match the baseline", async () => {
+    const result = await inspectTypeorm();
+    expect(result.availability).toBe("ready");
+    expect(result.baseline?.formatVersion).toBe(8);
+    expect(result.baseline?.historicalFileChecksums).toBe("unavailable");
+    expect(
+      result.migrationReview?.targets[0]!.entries[1]!.nativeIdentity,
+    ).toEqual({ kind: "typeorm", name: "1735689600000-AddEmail.js" });
+    expect(result.candidates?.files[0]).not.toHaveProperty("version");
+  });
+  it("accepts a verified append with changed platform toolchain bytes", async () =>
+    expect((await inspectTypeorm("append")).availability).toBe("ready"));
+  it.each([
+    "old-core",
+    "unknown-plan-schema",
+    "prefix-drift",
+    "unverified-prefix",
+    "cutoff-drift",
+    "count-drift",
+    "version-drift",
+  ])("fails closed for %s", async (change) => {
+    const result = await inspectTypeorm(change);
+    expect(result.availability).toBe("error");
+    expect(result.migrationReview).toBeUndefined();
+    // Without Core's TypeORM contract, the format 8 baseline itself is refused.
+    if (change === "old-core")
+      expect(result.error?.message).toBe(
+        "Native baseline format or cutoff contradicts its tool.",
+      );
+  });
+});

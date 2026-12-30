@@ -19,7 +19,8 @@ export interface MigrationFilterEntry {
         readonly when: number;
         readonly tag: string;
       }
-    | { readonly kind: "knex"; readonly name: string };
+    | { readonly kind: "knex"; readonly name: string }
+    | { readonly kind: "typeorm"; readonly name: string };
   readonly order: number;
   readonly hasWarning: boolean;
 }
@@ -42,8 +43,15 @@ export function selectMigrationView<T extends MigrationFilterEntry>(
   const query = filters.query.trim().toLowerCase();
   const from = filters.from.replaceAll("-", "");
   const to = filters.to.replaceAll("-", "");
+  // A TypeORM file name starts with its 13-digit timestamp, in milliseconds.
+  const typeormTime = (name: string): number => {
+    const stamp = /^(\d{13})-/u.exec(name)?.[1];
+    return stamp ? Number(stamp) : Number.NaN;
+  };
   const migrationTime = (entry: MigrationFilterEntry): number => {
     if (entry.nativeIdentity?.kind === "knex") return 0;
+    if (entry.nativeIdentity?.kind === "typeorm")
+      return typeormTime(entry.nativeIdentity.name);
     if (entry.nativeIdentity && "when" in entry.nativeIdentity)
       return entry.nativeIdentity.when;
     if (entry.nativeIdentity?.kind === "prisma8") return Number.NaN;
@@ -87,23 +95,29 @@ export function selectMigrationView<T extends MigrationFilterEntry>(
       );
     return left.order - right.order;
   });
+  const day = (time: number): string =>
+    Number.isNaN(time)
+      ? ""
+      : new Date(time).toISOString().slice(0, 10).replaceAll("-", "");
   const visible = ordered.filter((entry) => {
     const date =
       entry.nativeIdentity?.kind === "knex"
         ? ""
-        : entry.nativeIdentity && "when" in entry.nativeIdentity
-          ? entry.nativeIdentity.when <= 8640000000000000
-            ? new Date(entry.nativeIdentity.when)
-                .toISOString()
-                .slice(0, 10)
-                .replaceAll("-", "")
-            : ""
-          : (entry.version ?? "").slice(0, 8);
+        : entry.nativeIdentity?.kind === "typeorm"
+          ? day(typeormTime(entry.nativeIdentity.name))
+          : entry.nativeIdentity && "when" in entry.nativeIdentity
+            ? entry.nativeIdentity.when <= 8640000000000000
+              ? new Date(entry.nativeIdentity.when)
+                  .toISOString()
+                  .slice(0, 10)
+                  .replaceAll("-", "")
+              : ""
+            : (entry.version ?? "").slice(0, 8);
     return (
       filters.targets.includes(entry.target) &&
       (filters.status === "all" || filters.status === entry.status) &&
       (!query ||
-        `${entry.name} ${entry.target} ${entry.nativeIdentity ? (entry.nativeIdentity.kind === "prisma8" ? `${entry.nativeIdentity.migrationHash} ${entry.nativeIdentity.to}` : entry.nativeIdentity.kind === "knex" ? entry.nativeIdentity.name : `${entry.nativeIdentity.idx} ${entry.nativeIdentity.when} ${entry.nativeIdentity.tag}`) : (entry.version ?? "")}`
+        `${entry.name} ${entry.target} ${entry.nativeIdentity ? (entry.nativeIdentity.kind === "prisma8" ? `${entry.nativeIdentity.migrationHash} ${entry.nativeIdentity.to}` : entry.nativeIdentity.kind === "knex" || entry.nativeIdentity.kind === "typeorm" ? entry.nativeIdentity.name : `${entry.nativeIdentity.idx} ${entry.nativeIdentity.when} ${entry.nativeIdentity.tag}`) : (entry.version ?? "")}`
           .toLowerCase()
           .includes(query)) &&
       (!from || (date !== "" && date >= from)) &&

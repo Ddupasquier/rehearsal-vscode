@@ -1,4 +1,5 @@
 import {
+  isolatedToolLabel,
   parseNativeMigrationIdentity,
   type MigrationCutoff,
 } from "../../migrations/native/native_migration_contract.js";
@@ -349,7 +350,7 @@ const cutoff = (value: unknown): MigrationCutoff => {
 const formatVersion = (
   value: unknown,
   options: RuntimeContractOptions,
-): 1 | 2 | 3 | 4 | 5 | 6 | 7 => {
+): 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => {
   if (
     value !== 1 &&
     value !== 2 &&
@@ -357,7 +358,8 @@ const formatVersion = (
     value !== 4 &&
     !(value === 5 && options.knexMigrations === true) &&
     !(value === 6 && options.sqliteTarget === true) &&
-    !(value === 7 && options.prisma8Migrations === true)
+    !(value === 7 && options.prisma8Migrations === true) &&
+    !(value === 8 && options.typeormMigrations === true)
   )
     throw new ContractError("Baseline format is unsupported.");
   return value;
@@ -412,7 +414,8 @@ const baselineNativeMetadata = (
     input.formatVersion === 3 ||
     input.formatVersion === 4 ||
     input.formatVersion === 5 ||
-    input.formatVersion === 7
+    input.formatVersion === 7 ||
+    input.formatVersion === 8
   ) {
     const nativeMigrations = parseNativeMigrationToolBinding(
       input.nativeMigrations,
@@ -421,29 +424,38 @@ const baselineNativeMetadata = (
       (input.formatVersion === 4) !== (nativeMigrations.kind === "drizzle") ||
       (input.formatVersion === 5) !== (nativeMigrations.kind === "knex") ||
       (input.formatVersion === 7) !== (nativeMigrations.kind === "prisma8") ||
+      (input.formatVersion === 8) !== (nativeMigrations.kind === "typeorm") ||
       (input.formatVersion === 5 &&
         (options.knexMigrations !== true ||
           expectedProvider !== "postgresql" ||
           parseNativeMigrationIdentity(input.migrationCutoff).kind !==
             "knex")) ||
+      (input.formatVersion === 8 &&
+        (options.typeormMigrations !== true ||
+          expectedProvider !== "postgresql" ||
+          parseNativeMigrationIdentity(input.migrationCutoff).kind !==
+            "typeorm")) ||
       (input.formatVersion === 7 &&
         (options.prisma8Migrations !== true ||
           expectedProvider !== "postgresql" ||
           parseNativeMigrationIdentity(input.migrationCutoff).kind !==
             "prisma8")) ||
-      [4, 5, 7].includes(input.formatVersion) !==
+      [4, 5, 7, 8].includes(input.formatVersion) !==
         (typeof input.migrationCutoff === "object")
     )
       throw new ContractError(
         "Native baseline format or cutoff contradicts its tool.",
       );
-    if (nativeMigrations.kind === "knex") {
+    if (
+      nativeMigrations.kind === "knex" ||
+      nativeMigrations.kind === "typeorm"
+    ) {
       if (
         (!generation || input.historicalFileChecksums !== undefined) &&
         input.historicalFileChecksums !== "unavailable"
       )
         throw new ContractError(
-          "Knex historical file checksums must remain unavailable.",
+          `${isolatedToolLabel(nativeMigrations.kind)} historical file checksums must remain unavailable.`,
         );
       return {
         nativeMigrations,

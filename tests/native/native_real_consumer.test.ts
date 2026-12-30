@@ -503,7 +503,7 @@ describe("source activation and document observation aggregate budget", () => {
 });
 describe("closed real-consumer native protocol", () => {
   it("keeps native tool selectors limited to migration review", () => {
-    for (const kind of ["drizzle", "knex"]) {
+    for (const kind of ["drizzle", "knex", "typeorm"]) {
       expect(
         parseNativeEditorAcceptanceArguments([
           ...args(),

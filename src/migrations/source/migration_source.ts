@@ -1,4 +1,5 @@
 import { isSafeKnexMigrationFilename } from "../native/knex_migration_contract.js";
+import { isSafeTypeormMigrationFilename } from "../native/typeorm_migration_contract.js";
 /** One exact project-local input boundary shared by static and execution evidence. */
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
@@ -35,9 +36,21 @@ export const isSafeNativeMigrationFilename = (
   typeof value === "string" &&
   Buffer.byteLength(value) <= 255 &&
   /^\d{14}_[A-Za-z0-9_-]+\/migration\.sql$/u.test(value);
+/**
+ * Which native file names a source may have: `true` adds Drizzle SQL, and "knex" or
+ * "typeorm" adds that tool's JavaScript migration files.
+ */
+export type NativeSourceMode = boolean | "knex" | "typeorm";
+/** Knex and TypeORM JavaScript: longer project paths and larger files than SQL. */
+const isIsolatedSourceFile = (
+  mode: NativeSourceMode,
+  filename: unknown,
+): filename is string =>
+  (mode === "knex" && isSafeKnexMigrationFilename(filename)) ||
+  (mode === "typeorm" && isSafeTypeormMigrationFilename(filename));
 export const parseMigrationSourceInput = (
   value: unknown,
-  allowDrizzle: boolean | "knex" = false,
+  allowDrizzle: NativeSourceMode = false,
 ): MigrationSourceInput => {
   if (!value || typeof value !== "object" || Array.isArray(value))
     return invalid();
@@ -49,9 +62,7 @@ export const parseMigrationSourceInput = (
       !(
         allowDrizzle === true && isSafeDrizzleMigrationFilename(data.filename)
       ) &&
-      !(
-        allowDrizzle === "knex" && isSafeKnexMigrationFilename(data.filename)
-      ) &&
+      !isIsolatedSourceFile(allowDrizzle, data.filename) &&
       !isSafeNativeMigrationFilename(data.filename)) ||
     typeof data.sha256 !== "string" ||
     !/^[a-f0-9]{64}$/u.test(data.sha256)
@@ -63,9 +74,7 @@ export const parseMigrationSourceInput = (
     (typeof path !== "string" ||
       Buffer.byteLength(path) < 1 ||
       Buffer.byteLength(path) >
-        (allowDrizzle === "knex" && isSafeKnexMigrationFilename(data.filename)
-          ? 3072
-          : 1024) ||
+        (isIsolatedSourceFile(allowDrizzle, data.filename) ? 3072 : 1024) ||
       /[\\:%?#\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(
         path,
       ) ||
@@ -101,7 +110,7 @@ export const migrationSourceDocumentMatches = (
 export const readExactMigrationInput = async (
   workspaceRoot: string,
   value: unknown,
-  allowDrizzle: boolean | "knex" = false,
+  allowDrizzle: NativeSourceMode = false,
 ): Promise<{
   readonly path: string;
   readonly text: string;
@@ -138,10 +147,9 @@ export const readExactMigrationInput = async (
   );
   try {
     const stat = await handle.stat();
-    const maximumBytes =
-      allowDrizzle === "knex" && isSafeKnexMigrationFilename(source.filename)
-        ? 8 * 1024 * 1024
-        : 2 * 1024 * 1024;
+    const maximumBytes = isIsolatedSourceFile(allowDrizzle, source.filename)
+      ? 8 * 1024 * 1024
+      : 2 * 1024 * 1024;
     if (!stat.isFile() || stat.size > maximumBytes) return invalid();
     const bytes = Buffer.alloc(stat.size + 1);
     const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
