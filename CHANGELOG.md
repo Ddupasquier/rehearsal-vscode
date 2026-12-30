@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — Plain words and a new look
 
 - The dashboard uses plain words, and the same ones on every page: **pending
   migrations** for the candidate set, **approval code** for the approval digest,
